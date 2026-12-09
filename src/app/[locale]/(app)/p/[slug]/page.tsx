@@ -1,11 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { GridBoard } from "@/components/grid/grid-board";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
-import { getT } from "@/i18n/server";
+import { Link } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { toWidgetData } from "@/lib/tenant";
 
@@ -13,7 +13,7 @@ export default async function PageView({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
-  const t = await getT();
+  const t = await getTranslations();
 
   const row = await db
     .select()

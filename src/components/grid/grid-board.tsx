@@ -3,8 +3,8 @@
 import "gridstack/dist/gridstack.min.css";
 
 import type { GridStack } from "gridstack";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
 import { defaultWidgetConfig, WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
@@ -40,7 +40,7 @@ export function GridBoard({
   initialWidgets: WidgetData[];
   connections: ConnectionOption[];
 }) {
-  const t = useT();
+  const t = useTranslations();
   const [widgets, setWidgets] = useState<WidgetData[]>(initialWidgets);
   const gridEl = useRef<HTMLDivElement>(null);
   const grid = useRef<GridStack | null>(null);

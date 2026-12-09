@@ -1,0 +1,44 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import type { ReactNode } from "react";
+import { SiteHeader } from "@/components/layout/site-header";
+import { VersionLine } from "@/components/layout/version-line";
+import { redirect } from "@/i18n/navigation";
+import { getCurrentUser } from "@/lib/session";
+
+/**
+ * Защищённая группа маршрутов. Proxy занимается только языком; проверка сессии —
+ * здесь, по БД (источник истины).
+ */
+export default async function AppLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect({ href: "/login", locale });
+    return null;
+  }
+
+  const t = await getTranslations();
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <SiteHeader name={user.name} />
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+
+      <footer className="border-base-300 border-t px-4 py-6 text-base-content/60 text-xs">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center sm:justify-between sm:text-left">
+          <p>{t("footer.note")}</p>
+          <VersionLine />
+        </div>
+      </footer>
+    </div>
+  );
+}

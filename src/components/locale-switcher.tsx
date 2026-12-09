@@ -1,16 +1,18 @@
 "use client";
 
 import { Languages } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { useLocale, useT } from "@/components/providers/i18n-provider";
-import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n";
+import { LOCALE_NAMES } from "@/i18n/locale-names";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { routing } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 
 export function LocaleSwitcher() {
   const locale = useLocale();
-  const t = useT();
+  const t = useTranslations();
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -30,13 +32,6 @@ export function LocaleSwitcher() {
     };
   }, [open]);
 
-  function choose(next: Locale) {
-    setOpen(false);
-    // biome-ignore lint/suspicious/noDocumentCookie: локаль хранится в cookie; сервер читает её в getLocale()
-    document.cookie = `locale=${next}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
-  }
-
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -52,14 +47,17 @@ export function LocaleSwitcher() {
 
       {open && (
         <ul className="menu absolute right-0 z-30 mt-2 w-40 rounded-box bg-base-100 p-2 shadow-lg ring-1 ring-base-300">
-          {LOCALES.map((code) => (
+          {routing.locales.map((code) => (
             <li key={code}>
               <button
                 type="button"
                 className={cn(code === locale && "menu-active")}
-                onClick={() => choose(code)}
+                onClick={() => {
+                  setOpen(false);
+                  router.replace(pathname, { locale: code });
+                }}
               >
-                {LOCALE_NAMES[code]}
+                {LOCALE_NAMES[code] ?? code}
               </button>
             </li>
           ))}

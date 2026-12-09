@@ -27,6 +27,7 @@
     "gridstack": "14.1.1",
     "lucide-react": "1.63.0",
     "next": "16.5.1",
+    "next-intl": "4.14.9",
     "next-themes": "0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

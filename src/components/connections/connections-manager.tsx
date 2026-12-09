@@ -1,8 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
-import type { MessageKey } from "@/i18n";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
 import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
@@ -71,16 +70,12 @@ function formFromConnection(c: ConnectionSummary): FormState {
   };
 }
 
-function kindLabel(t: (key: MessageKey) => string, kind: string): string {
-  return kind === "infra" ? t("connections.kind.infra") : t("connections.kind.app");
-}
-
 export function ConnectionsManager({
   initialConnections,
 }: {
   initialConnections: ConnectionSummary[];
 }) {
-  const t = useT();
+  const t = useTranslations();
   const [connections, setConnections] = useState(initialConnections);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -225,7 +220,7 @@ export function ConnectionsManager({
         {!editingId && (
           <>
             <label className={labelClass}>
-              <span className={labelTextClass}>{t("connections.kind")}</span>
+              <span className={labelTextClass}>{t("connections.kindLabel")}</span>
               <select
                 className={selectClass}
                 value={form.kind}
@@ -400,7 +395,10 @@ export function ConnectionsManager({
                   {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
                 </span>
                 <span className="truncate text-base-content/60 text-xs">
-                  {kindLabel(t, c.providerKind)} · {c.authType} · {c.baseUrl}
+                  {c.providerKind === "infra"
+                    ? t("connections.kind.infra")
+                    : t("connections.kind.app")}{" "}
+                  · {c.authType} · {c.baseUrl}
                 </span>
               </div>
               <div className="flex gap-1">

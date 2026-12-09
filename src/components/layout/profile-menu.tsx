@@ -1,14 +1,13 @@
 "use client";
 
 import { User } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
+import { Link, useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export function ProfileMenu({ name }: { name: string }) {
-  const t = useT();
+  const t = useTranslations();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);

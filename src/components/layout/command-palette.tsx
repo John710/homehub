@@ -1,15 +1,15 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
 
 /**
  * Поиск по панели (палитра команд, Ctrl/Cmd+K). Сейчас ничего не индексирует —
  * показывает пустое состояние; сюда позже подключим страницы, виджеты и сервисы.
  */
 export function CommandPalette() {
-  const t = useT();
+  const t = useTranslations();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
