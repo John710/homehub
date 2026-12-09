@@ -1,0 +1,83 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { integrationConnection } from "@/db/schema";
+import { auth } from "@/lib/auth";
+import { connectionCreateSchema } from "@/lib/connections";
+import { encryptSecret } from "@/lib/crypto";
+import { safeJson } from "@/lib/tenant";
+
+type ConnectionRow = typeof integrationConnection.$inferSelect;
+
+function toSummary(row: ConnectionRow) {
+  return {
+    id: row.id,
+    providerKind: row.providerKind,
+    providerId: row.providerId,
+    baseUrl: row.baseUrl,
+    authType: row.authType,
+    extra: safeJson(row.extraJson),
+    hasSecret: Boolean(row.secretBlob),
+  };
+}
+
+/** GET /api/connections — подключения пользователя (без секретов). */
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const rows = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.userId, session.user.id))
+    .orderBy(asc(integrationConnection.providerKind), asc(integrationConnection.providerId));
+
+  return NextResponse.json({ connections: rows.map(toSummary) });
+}
+
+/** POST /api/connections — создать подключение (секрет шифруется). */
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const parsed = connectionCreateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+  }
+
+  const existing = await db
+    .select({ id: integrationConnection.id })
+    .from(integrationConnection)
+    .where(
+      and(
+        eq(integrationConnection.userId, session.user.id),
+        eq(integrationConnection.providerKind, parsed.data.providerKind),
+        eq(integrationConnection.providerId, parsed.data.providerId),
+      ),
+    )
+    .get();
+  if (existing) {
+    return NextResponse.json({ error: "ALREADY_EXISTS" }, { status: 409 });
+  }
+
+  const now = new Date();
+  const [created] = await db
+    .insert(integrationConnection)
+    .values({
+      id: randomUUID(),
+      userId: session.user.id,
+      providerKind: parsed.data.providerKind,
+      providerId: parsed.data.providerId,
+      baseUrl: parsed.data.baseUrl,
+      authType: parsed.data.authType,
+      secretBlob: parsed.data.secret ? encryptSecret(parsed.data.secret) : null,
+      extraJson: JSON.stringify(parsed.data.extra ?? {}),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+
+  return NextResponse.json({ connection: toSummary(created) }, { status: 201 });
+}
