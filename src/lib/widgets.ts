@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Поддерживаемые типы виджетов MVP. */
-export const WIDGET_TYPES = ["link", "note", "clock", "iframe", "status", "api"] as const;
+export const WIDGET_TYPES = ["link", "note", "clock", "iframe", "status", "api", "infra"] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export function isWidgetType(value: unknown): value is WidgetType {
@@ -42,6 +42,13 @@ export const configSchemas = {
     method: z.enum(["GET", "POST"]).optional(),
     body: z.string().max(4000).optional(),
     label: z.string().trim().max(120).optional(),
+  }),
+  infra: z.object({
+    connectionId: z.string().trim().min(1).optional(),
+    path: z.string().trim().max(200).optional(),
+    label: z.string().trim().max(120).optional(),
+    method: z.enum(["GET", "HEAD"]).optional(),
+    expectStatus: z.number().int().min(100).max(599).optional(),
   }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
@@ -97,6 +104,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { url: "https://", method: "GET", expectStatus: 200 };
     case "api":
       return { url: "https://", method: "GET" };
+    case "infra":
+      return { path: "/", method: "GET", expectStatus: 200 };
   }
 }
 

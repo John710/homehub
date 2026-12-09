@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { t } from "@/lib/i18n";
+import { INFRA_PROVIDERS } from "@/lib/infra";
 import type { WidgetData, WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
@@ -41,6 +42,14 @@ function initialForm(widget: WidgetData): Record<string, string> {
         method: get("method") || "GET",
         body: get("body"),
       };
+    case "infra":
+      return {
+        connectionId: get("connectionId"),
+        path: get("path") || "/",
+        label: get("label"),
+        method: get("method") || "GET",
+        expectStatus: get("expectStatus") || "200",
+      };
   }
 }
 
@@ -68,6 +77,14 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         method: form.method,
         connectionId: optional(form.connectionId),
         body: optional(form.body),
+      };
+    case "infra":
+      return {
+        connectionId: optional(form.connectionId),
+        path: form.path || "/",
+        label: optional(form.label),
+        method: form.method,
+        expectStatus: Number(form.expectStatus) || 200,
       };
   }
 }
@@ -323,6 +340,73 @@ function Fields({
               rows={3}
               value={form.body}
               onChange={(e) => set("body", e.target.value)}
+            />
+          </label>
+        </>
+      );
+    case "infra":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="opacity-70">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => {
+                const id = e.target.value;
+                set("connectionId", id);
+                const providerId = connections.find((c) => c.id === id)?.providerId;
+                const provider = INFRA_PROVIDERS.find((p) => p.id === providerId);
+                if (provider && (form.path.trim() === "" || form.path.trim() === "/")) {
+                  set("path", provider.statusPath);
+                }
+              }}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {connections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.providerId} — {c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            <span className="opacity-70">{t("field.path")}</span>
+            <input
+              className={inputClass}
+              value={form.path}
+              onChange={(e) => set("path", e.target.value)}
+              placeholder="/api/config"
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="opacity-70">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.label}
+              onChange={(e) => set("label", e.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="opacity-70">{t("field.method")}</span>
+            <select
+              className={inputClass}
+              value={form.method}
+              onChange={(e) => set("method", e.target.value)}
+            >
+              <option value="GET">GET</option>
+              <option value="HEAD">HEAD</option>
+            </select>
+          </label>
+          <label className={labelClass}>
+            <span className="opacity-70">{t("field.expectStatus")}</span>
+            <input
+              className={inputClass}
+              type="number"
+              min={100}
+              max={599}
+              value={form.expectStatus}
+              onChange={(e) => set("expectStatus", e.target.value)}
             />
           </label>
         </>
