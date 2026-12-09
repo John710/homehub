@@ -61,6 +61,8 @@ export function GridBoard({
   const editingRef = useRef(false);
   // id, уже превращённые в виджеты gridstack (чтобы не делать makeWidget повторно).
   const madeIds = useRef<Set<string>>(new Set());
+  // Последняя подгонка авто-высоты: ширина и подпись содержимого, чтобы не перебивать ручной ресайз.
+  const fitRef = useRef<Map<string, { w: number; key: string }>>(new Map());
   widgetsRef.current = widgets;
   editingRef.current = editing;
 
@@ -130,7 +132,7 @@ export function GridBoard({
     const colWidth = containerWidth / DEFAULT_COLUMNS;
     const CELL = 90;
     const MARGIN = 8;
-    const CONTENT_PADDING = 20;
+    const CONTENT_PADDING = 8;
     for (const item of widgetsRef.current) {
       if (item.type !== "link") continue;
       const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
@@ -138,11 +140,16 @@ export function GridBoard({
       const node = instance.engine.nodes.find((n) => n.el === el);
       if (!node || typeof node.w !== "number") continue;
       const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
+      const key = `${item.config.view ?? "cards"}:${count}`;
+      const last = fitRef.current.get(item.id);
+      // Подгоняем только при смене ширины или содержимого; ручную высоту не перебиваем.
+      if (last && last.w === node.w && last.key === key) continue;
+      fitRef.current.set(item.id, { w: node.w, key });
       const inner = el.querySelector<HTMLElement>(".hh-links");
       const measured = inner ? Math.ceil(inner.getBoundingClientRect().height) : 0;
       const desired =
         measured > 0
-          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING + MARGIN) / (CELL + MARGIN)))
+          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING) / (CELL + MARGIN)))
           : item.config.view === "list"
             ? linkListHeight(count)
             : cardsHeight(count, node.w * colWidth);
@@ -219,6 +226,7 @@ export function GridBoard({
     const el = gridEl.current?.querySelector<HTMLElement>(`[gs-id="${id}"]`);
     if (grid.current && el) grid.current.removeWidget(el, false);
     madeIds.current.delete(id);
+    fitRef.current.delete(id);
     setWidgets((prev) => prev.filter((w) => w.id !== id));
     setDirty(true);
   }
