@@ -3,12 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Link } from "@/i18n/navigation";
-import { CommandPalette } from "./command-palette";
+import { CommandPalette, CommandPaletteButton } from "./command-palette";
 import { NotificationBell } from "./notification-bell";
 import { ProfileMenu } from "./profile-menu";
 
 /** Верхняя панель (как site-header.tsx в familee). */
-export async function SiteHeader({ name }: { name: string }) {
+export async function SiteHeader({ name, image }: { name: string; image?: string | null }) {
   const t = await getTranslations();
 
   return (
@@ -32,13 +32,16 @@ export async function SiteHeader({ name }: { name: string }) {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <CommandPalette />
+          <CommandPaletteButton />
           <NotificationBell />
-          <ProfileMenu name={name} />
+          <ProfileMenu name={name} image={image} />
           <LocaleSwitcher />
           <ThemeToggle />
         </div>
       </div>
+
+      {/* Окно поиска смонтировано один раз, рядом с шапкой: сочетание работает на каждой странице. */}
+      <CommandPalette />
     </header>
   );
 }

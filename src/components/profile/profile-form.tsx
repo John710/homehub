@@ -1,56 +1,186 @@
 "use client";
 
+/**
+ * HomeHub — имя, аватар и пароль вошедшего пользователя.
+ *
+ * Имя идёт через better-auth updateUser, аватар — через /api/profile/avatar,
+ * пароль — через changePassword (нужен текущий). Прочие сессии завершаются
+ * при смене пароля.
+ */
+
+import { Check, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { type FormEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
-export function ProfileForm({ initialName }: { initialName: string }) {
+const PASSWORD_MIN = 8;
+
+export function ProfileForm({ name, image }: { name: string; image?: string | null }) {
   const t = useTranslations();
   const router = useRouter();
-  const [name, setName] = useState(initialName);
-  const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function onProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
-    setSaved(false);
+    const form = new FormData(event.currentTarget);
+    const newName = String(form.get("name") ?? "").trim();
+
     setError(null);
-    try {
-      const { error: updateError } = await authClient.updateUser({ name });
-      if (updateError) throw new Error("request failed");
-      setSaved(true);
+    setMessage(null);
+    startTransition(async () => {
+      const result = await authClient.updateUser({ name: newName });
+      if (result.error) {
+        setError(t("profile.saveFailed"));
+        return;
+      }
+      setMessage(t("common.saved"));
       router.refresh();
-    } catch {
-      setError(t("common.genericError"));
-    } finally {
-      setPending(false);
+    });
+  }
+
+  function onAvatar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const file = fileRef.current?.files?.[0];
+    if (!file) return;
+
+    setError(null);
+    setMessage(null);
+    startTransition(async () => {
+      const body = new FormData();
+      body.set("file", file);
+      const res = await fetch("/api/profile/avatar", { method: "POST", body });
+      if (!res.ok) {
+        setError(t("profile.saveFailed"));
+        return;
+      }
+      if (fileRef.current) fileRef.current.value = "";
+      setMessage(t("common.saved"));
+      router.refresh();
+    });
+  }
+
+  function onPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const current = String(form.get("currentPassword") ?? "");
+    const password = String(form.get("newPassword") ?? "");
+    const repeat = String(form.get("newPasswordRepeat") ?? "");
+
+    if (password !== repeat) {
+      setError(t("validation.passwordsDiffer"));
+      return;
     }
+
+    setError(null);
+    setMessage(null);
+    startTransition(async () => {
+      const result = await authClient.changePassword({
+        currentPassword: current,
+        newPassword: password,
+        revokeOtherSessions: true,
+      });
+      if (result.error) {
+        setError(t("profile.passwordFailed"));
+        return;
+      }
+      formElement.reset();
+      setMessage(t("profile.passwordChanged"));
+    });
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="text-base-content/60">{t("profile.name")}</span>
-        <input
-          className="input w-full max-w-sm"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setSaved(false);
-          }}
-          required
-        />
-      </label>
-      {error && <p className="text-error text-sm">{error}</p>}
-      <div className="flex items-center gap-3">
-        <button className="btn btn-primary" type="submit" disabled={pending}>
-          {t("profile.save")}
+    <div className="flex flex-col gap-8">
+      <form onSubmit={onAvatar} className="flex flex-wrap items-end gap-4">
+        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-200 text-base-content/60">
+          {image ? (
+            // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
+            <img src={image} alt={name} className="size-16 object-cover" />
+          ) : (
+            <UserRound className="size-7" aria-hidden="true" />
+          )}
+        </span>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-base-content/60">
+            {t("profile.avatar")} · {t("profile.avatarHint")}
+          </span>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="file-input file-input-sm w-full max-w-xs"
+          />
+        </label>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+          {t("profile.uploadAvatar")}
         </button>
-        {saved && <span className="text-success text-sm">{t("profile.saved")}</span>}
-      </div>
-    </form>
+      </form>
+
+      <form onSubmit={onProfile} className="flex flex-col gap-4">
+        <h2 className="font-semibold text-lg">{t("profile.details")}</h2>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-base-content/60">{t("profile.name")}</span>
+          <input name="name" defaultValue={name} required className="input w-full max-w-sm" />
+        </label>
+        <button type="submit" className="btn btn-primary self-start" disabled={pending}>
+          {t("common.save")}
+        </button>
+      </form>
+
+      <form onSubmit={onPassword} className="flex flex-col gap-4">
+        <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-base-content/60">{t("profile.currentPassword")}</span>
+          <input
+            name="currentPassword"
+            type="password"
+            required
+            className="input w-full max-w-sm"
+            autoComplete="current-password"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-base-content/60">{t("profile.newPassword")}</span>
+          <input
+            name="newPassword"
+            type="password"
+            required
+            minLength={PASSWORD_MIN}
+            className="input w-full max-w-sm"
+            autoComplete="new-password"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-base-content/60">{t("profile.passwordConfirm")}</span>
+          <input
+            name="newPasswordRepeat"
+            type="password"
+            required
+            minLength={PASSWORD_MIN}
+            className="input w-full max-w-sm"
+            autoComplete="new-password"
+          />
+        </label>
+        <button type="submit" className="btn btn-primary self-start" disabled={pending}>
+          {t("profile.changePassword")}
+        </button>
+      </form>
+
+      {message && (
+        <p role="status" className="flex items-center gap-1 text-success text-sm">
+          <Check className="size-4" />
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-error text-sm">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

@@ -6,7 +6,9 @@
     "close": "Close",
     "email": "Email",
     "password": "Password",
-    "genericError": "The request failed"
+    "genericError": "The request failed",
+    "save": "Save",
+    "saved": "Saved"
   },
   "login": {
     "title": "Sign in",
@@ -41,6 +43,24 @@
     "placeholder": "Search the dashboard…",
     "empty": "Nothing found"
   },
+  "palette": {
+    "title": "Search the dashboard",
+    "placeholder": "Where to go?",
+    "empty": "Nothing found",
+    "hint": "Start typing or pick a page.",
+    "pages": "Pages",
+    "open": "Search",
+    "openShort": "Search",
+    "commands": {
+      "dashboard": "Pages",
+      "connections": "Connections",
+      "profile": "Profile",
+      "settings": "Settings"
+    }
+  },
+  "validation": {
+    "passwordsDiffer": "Passwords do not match"
+  },
   "notifications": {
     "title": "Notifications",
     "empty": "No notifications"
@@ -57,7 +77,19 @@
     "roleAdmin": "Administrator",
     "roleUser": "User",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "details": "Details",
+    "avatar": "Avatar",
+    "uploadAvatar": "Upload photo",
+    "avatarHint": "PNG or JPG, up to 1 MB",
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "passwordConfirm": "Repeat password",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed",
+    "passwordFailed": "Could not change the password",
+    "saveFailed": "Could not save"
   },
   "pages": {
     "title": "Pages",

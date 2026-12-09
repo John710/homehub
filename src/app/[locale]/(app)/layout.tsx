@@ -21,7 +21,7 @@ export default async function AppLayout({
 
   const user = await getCurrentUser();
   if (!user) {
-    redirect({ href: "/login", locale });
+    redirect({ href: "/sign-in", locale });
     return null;
   }
 
@@ -29,7 +29,7 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader name={user.name} />
+      <SiteHeader name={user.name} image={user.image} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
 
