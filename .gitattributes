@@ -1,0 +1,16 @@
+# HomeHub — единый перевод строки везде
+#
+# Репозиторий хранит LF и при checkout отдаёт LF, независимо от core.autocrlf.
+# Иначе на Windows файлы приходят с CRLF, форматтер ругается на каждый файл,
+# а сборка, переписывающая tsconfig.json, оставляет «лишние» изменения.
+* text=auto eol=lf
+
+# Бинарные файлы хранятся побайтово.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
