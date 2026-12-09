@@ -1,7 +1,15 @@
 import { z } from "zod";
 
 /** Поддерживаемые типы виджетов MVP. */
-export const WIDGET_TYPES = ["link", "note", "clock", "status", "api", "infra"] as const;
+export const WIDGET_TYPES = [
+  "link",
+  "note",
+  "clock",
+  "status",
+  "api",
+  "infra",
+  "container",
+] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export function isWidgetType(value: unknown): value is WidgetType {
@@ -36,8 +44,15 @@ export const configSchemas = {
     view: z.enum(["digital", "analog"]).optional(),
   }),
   status: z.object({
-    url: httpUrl,
-    label: z.string().trim().max(120).optional(),
+    items: z
+      .array(
+        z.object({
+          url: httpUrl,
+          label: z.string().trim().max(120).optional(),
+        }),
+      )
+      .max(20)
+      .default([]),
     method: z.enum(["GET", "HEAD"]).optional(),
     expectStatus: z.number().int().min(100).max(599).optional(),
   }),
@@ -54,6 +69,21 @@ export const configSchemas = {
     label: z.string().trim().max(120).optional(),
     method: z.enum(["GET", "HEAD"]).optional(),
     expectStatus: z.number().int().min(100).max(599).optional(),
+  }),
+  container: z.object({
+    connectionId: z.string().trim().min(1).optional(),
+    mode: z.enum(["single", "grid"]).default("single"),
+    items: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(200),
+          name: z.string().trim().max(120).optional(),
+          icon: z.string().trim().max(400).optional(),
+          url: z.string().trim().max(2000).optional(),
+        }),
+      )
+      .max(50)
+      .default([]),
   }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
@@ -104,11 +134,13 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "clock":
       return { format: "24", view: "digital" };
     case "status":
-      return { url: "", method: "GET", expectStatus: 200 };
+      return { items: [], method: "GET", expectStatus: 200 };
     case "api":
       return { url: "", method: "GET" };
     case "infra":
       return { path: "/", method: "GET", expectStatus: 200 };
+    case "container":
+      return { mode: "single", items: [] };
   }
 }
 

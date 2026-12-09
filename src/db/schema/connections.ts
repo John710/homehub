@@ -23,10 +23,13 @@ export const integrationConnection = sqliteTable(
     updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [
-    uniqueIndex("integration_connection_user_provider_unique").on(
+    // Уникальность по URL, а не только по провайдеру: это позволяет завести
+    // несколько подключений одного провайдера (например, несколько Docker-хостов).
+    uniqueIndex("integration_connection_user_provider_url_unique").on(
       t.userId,
       t.providerKind,
       t.providerId,
+      t.baseUrl,
     ),
   ],
 );

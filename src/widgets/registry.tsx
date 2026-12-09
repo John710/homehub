@@ -3,6 +3,7 @@
 import type { WidgetType } from "@/lib/widgets";
 import { ApiWidget } from "@/widgets/api";
 import { ClockWidget } from "@/widgets/clock";
+import { ContainerWidget } from "@/widgets/container";
 import { InfraWidget } from "@/widgets/infra";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
@@ -12,17 +13,20 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   link: "Ссылка",
   note: "Заметка",
   clock: "Часы",
-  status: "Статус",
+  status: "Аптайм",
   api: "API",
   infra: "Инфра",
+  container: "Контейнер",
 };
 
 export function WidgetView({
   type,
   config,
+  id,
 }: {
   type: WidgetType;
   config: Record<string, unknown>;
+  id?: string;
 }) {
   switch (type) {
     case "link":
@@ -32,10 +36,12 @@ export function WidgetView({
     case "clock":
       return <ClockWidget config={config} />;
     case "status":
-      return <StatusWidget config={config} />;
+      return <StatusWidget config={config} id={id} />;
     case "api":
       return <ApiWidget config={config} />;
     case "infra":
       return <InfraWidget config={config} />;
+    case "container":
+      return <ContainerWidget config={config} />;
   }
 }
