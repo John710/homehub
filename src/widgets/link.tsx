@@ -30,7 +30,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
 
   if (view === "list") {
     return (
-      <ul className="flex flex-col">
+      <ul className="hh-links flex flex-col">
         {links.map((link) => (
           <li key={keyOf(link)}>
             <a
@@ -57,7 +57,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
 
   // Карточки: колонок столько, сколько помещается по ширине виджета.
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1">
+    <div className="hh-links grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1">
       {links.map((link) => (
         <a
           key={keyOf(link)}

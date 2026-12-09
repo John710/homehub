@@ -7,6 +7,13 @@ import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
 /** Углы часовых меток (12 штук по 30°). Ключ — сам угол, чтобы не использовать индекс. */
 const TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 
+/** Цвет метки: 12 — красная, 3/6/9 — зелёные (как секундная стрелка), прочие — приглушённые. */
+function tickClass(angle: number): string {
+  if (angle === 0) return "stroke-error";
+  if (angle % 90 === 0) return "stroke-primary";
+  return "stroke-base-content/40";
+}
+
 export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   const locale = useLocale();
   const tz = validTimeZone(typeof config.tz === "string" ? config.tz : undefined);
@@ -54,7 +61,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
               y1="8"
               x2="50"
               y2="14"
-              className="stroke-base-content/40"
+              className={tickClass(angle)}
               strokeWidth="2"
               transform={`rotate(${angle} 50 50)`}
             />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findFreeSlot, linkListHeight } from "@/lib/layout";
+import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
 
 describe("findFreeSlot", () => {
   it("на пустой сетке ставит в левый верхний угол", () => {
@@ -43,5 +43,19 @@ describe("linkListHeight", () => {
 
   it("не меньше одной строки", () => {
     assert.ok(linkListHeight(0) >= 1);
+  });
+});
+
+describe("cardsHeight", () => {
+  it("растёт с числом карточек", () => {
+    assert.ok(cardsHeight(12, 150) > cardsHeight(2, 150));
+  });
+
+  it("широкий виджет умещает карточки в меньшее число рядов", () => {
+    assert.ok(cardsHeight(12, 900) <= cardsHeight(12, 150));
+  });
+
+  it("не меньше двух строк", () => {
+    assert.ok(cardsHeight(1, 300) >= 2);
   });
 });

@@ -23,12 +23,29 @@ function fits(
  * чтобы список не прокручивался, а виджет рос вниз.
  */
 export function linkListHeight(count: number): number {
-  const LINK_ROW_PX = 36;
-  const PADDING_PX = 24;
+  const LINK_ROW_PX = 32;
+  const PADDING_PX = 16;
   const CELL_PX = 90;
   const MARGIN_PX = 8;
   const content = Math.max(1, count) * LINK_ROW_PX + PADDING_PX;
   return Math.max(1, Math.ceil((content + MARGIN_PX) / (CELL_PX + MARGIN_PX)));
+}
+
+/**
+ * Высота виджета-ссылки в режиме карточек (в строках сетки): сколько рядов карточек
+ * поместится при данной ширине виджета. Чем шире виджет — тем больше колонок и меньше рядов.
+ */
+export function cardsHeight(count: number, itemWidthPx: number): number {
+  const CARD_MIN_PX = 72;
+  const CARD_GAP_PX = 4;
+  const CARD_PX = 80;
+  const PADDING_PX = 16;
+  const CELL_PX = 90;
+  const MARGIN_PX = 8;
+  const cols = Math.max(1, Math.floor((itemWidthPx + CARD_GAP_PX) / (CARD_MIN_PX + CARD_GAP_PX)));
+  const rows = Math.max(1, Math.ceil(Math.max(1, count) / cols));
+  const content = rows * CARD_PX + PADDING_PX;
+  return Math.max(2, Math.ceil((content + MARGIN_PX) / (CELL_PX + MARGIN_PX)));
 }
 
 /**
