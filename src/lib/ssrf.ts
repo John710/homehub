@@ -36,13 +36,64 @@ function classifyIpv4(addr: string): IpClass {
   return "public";
 }
 
+/**
+ * Разворачивает IPv6 (включая сжатую запись `::`) в 8 групп по 16 бит.
+ * Возвращает null, если адрес записан некорректно.
+ */
+function expandIpv6(addr: string): string[] | null {
+  let zone = addr.split("%")[0];
+  // Смешанная запись вида ::ffff:192.168.50.7 — переводим хвост в hex.
+  if (zone.includes(".")) {
+    const lastColon = zone.lastIndexOf(":");
+    const v4 = lastColon === -1 ? "" : zone.slice(lastColon + 1);
+    if (!net.isIPv4(v4)) return null;
+    const [a, b, c, d] = v4.split(".").map(Number);
+    zone = `${zone.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = zone.split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (halves.length === 1 && head.length !== 8) return null;
+  const missing = 8 - head.length - tail.length;
+  if (missing < 0) return null;
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  if (groups.length !== 8) return null;
+  if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.map((g) => g.padStart(4, "0"));
+}
+
+/**
+ * IPv4-адрес, встроенный в IPv6: `::ffff:a.b.c.d` (IPv4-mapped) и
+ * `2002::/16` (6to4). Иначе null. Без этого `::ffff:127.0.0.1` выглядел
+ * как публичный адрес и обходил проверку loopback.
+ */
+function embeddedIpv4(groups: string[]): string | null {
+  const hex = groups.join("");
+  const isMapped = hex.startsWith("00000000000000000000ffff");
+  const is6to4 = hex.startsWith("2002");
+  if (!isMapped && !is6to4) return null;
+  const offset = isMapped ? 24 : 4;
+  const octets = [0, 2, 4, 6].map((i) => Number.parseInt(hex.slice(offset + i, offset + i + 2), 16));
+  if (octets.some((o) => !Number.isInteger(o))) return null;
+  return octets.join(".");
+}
+
 function classifyIpv6(addr: string): IpClass {
-  const lower = addr.toLowerCase();
-  if (lower === "::1" || lower === "::") return "loopback";
-  if (lower.startsWith("fe80")) return "linklocal";
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return "private"; // ULA fc00::/7
-  if (lower.startsWith("ff")) return "reserved"; // multicast
-  if (lower.startsWith("2001:db8")) return "reserved"; // documentation
+  const groups = expandIpv6(addr);
+  if (!groups) return "reserved";
+  const embedded = embeddedIpv4(groups);
+  if (embedded) return classifyIpv4(embedded);
+  const first = Number.parseInt(groups[0], 16);
+  const second = Number.parseInt(groups[1], 16);
+  if (first === 0 && groups.slice(1).every((g) => g === "0000")) return "loopback"; // ::
+  if (first === 0 && groups.slice(1, 7).every((g) => g === "0000") && groups[7] === "0001") {
+    return "loopback"; // ::1
+  }
+  if ((first & 0xffc0) === 0xfe80) return "linklocal"; // fe80::/10
+  if ((first & 0xfe00) === 0xfc00) return "private"; // fc00::/7 (ULA)
+  if ((first & 0xff00) === 0xff00) return "reserved"; // ff00::/8 (multicast)
+  if (first === 0x2001 && second === 0x0db8) return "reserved"; // 2001:db8::/32
   return "public";
 }
 
@@ -53,29 +104,12 @@ function classifyIp(addr: string): IpClass {
   return "reserved";
 }
 
-/** Проверка адреса против ALLOWED_HOSTS (хосты или подсети CIDR). */
-function isAllowed(addr: string, hostname: string): boolean {
-  for (const entry of allowedHosts) {
-    if (entry === hostname) return true;
-    if (entry.includes("/")) {
-      if (ipInCidr(addr, entry)) return true;
-    } else if (entry === addr) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function ipInCidr(addr: string, cidr: string): boolean {
-  const [base, prefixStr] = cidr.split("/");
-  const prefix = Number(prefixStr);
-  if (!base || !Number.isInteger(prefix)) return false;
-  const a = addrToBigInt(addr);
-  const b = addrToBigInt(base);
-  if (a === null || b === null) return false;
-  const bits = a > 0xffffffffffffffffn ? 128n : 32n;
-  const shift = bits - BigInt(prefix);
-  return (a >> shift) === (b >> shift);
+/** Разрядность адреса: 32 для IPv4, 128 для IPv6, null — не адрес. */
+function addrBits(addr: string): number | null {
+  const normalized = addr.split("%")[0];
+  if (net.isIPv4(normalized)) return 32;
+  if (net.isIPv6(normalized)) return 128;
+  return null;
 }
 
 function addrToBigInt(addr: string): bigint | null {
@@ -84,15 +118,52 @@ function addrToBigInt(addr: string): bigint | null {
     const [a, b, c, d] = normalized.split(".").map(Number);
     return (BigInt(a) << 24n) | (BigInt(b) << 16n) | (BigInt(c) << 8n) | BigInt(d);
   }
-  if (net.isIPv6(normalized)) {
-    const groups = normalized.split(":").filter((g) => g !== "" && g !== "0");
-    if (groups.length === 0) return 0n;
-    const parts = groups.flatMap((g) => (g.length === 4 ? [g] : g.padStart(4, "0").match(/.{1,2}/g) ?? []));
-    let value = 0n;
-    for (const hex of parts) value = (value << 8n) | BigInt(parseInt(hex, 16));
-    return value;
+  if (!net.isIPv6(normalized)) return null;
+  const groups = expandIpv6(normalized);
+  if (!groups) return null;
+  let value = 0n;
+  for (const g of groups) value = (value << 16n) | BigInt(Number.parseInt(g, 16));
+  return value;
+}
+
+function ipInCidr(addr: string, cidr: string): boolean {
+  const [base, prefixStr] = cidr.split("/");
+  const prefix = Number(prefixStr);
+  if (!base || !Number.isInteger(prefix) || prefix < 0) return false;
+  const bits = addrBits(addr);
+  const baseBits = addrBits(base);
+  // Сравнивать можно только адреса одного семейства: у IPv4 и IPv6 разные разрядности.
+  if (bits === null || baseBits === null || bits !== baseBits || prefix > bits) return false;
+  const a = addrToBigInt(addr);
+  const b = addrToBigInt(base);
+  if (a === null || b === null) return false;
+  const shift = BigInt(bits - prefix);
+  return a >> shift === b >> shift;
+}
+
+/** IPv4, встроенный в IPv6-адрес (::ffff:a.b.c.d, 2002::/16), либо null. */
+function embeddedIpv4Of(addr: string): string | null {
+  const normalized = addr.split("%")[0];
+  if (!net.isIPv6(normalized)) return null;
+  const groups = expandIpv6(normalized);
+  return groups ? embeddedIpv4(groups) : null;
+}
+
+/** Проверка адреса против ALLOWED_HOSTS (хосты или подсети CIDR). */
+function isAllowed(addr: string, hostname: string): boolean {
+  // ::ffff:a.b.c.d — тот же хост, что и a.b.c.d, поэтому IPv4-подсеть
+  // из ALLOWED_HOSTS должна совпадать и с такой записью адреса.
+  const embedded = embeddedIpv4Of(addr);
+  for (const entry of allowedHosts) {
+    if (entry === hostname) return true;
+    if (entry.includes("/")) {
+      if (ipInCidr(addr, entry)) return true;
+      if (embedded && ipInCidr(embedded, entry)) return true;
+    } else if (entry === addr || entry === embedded) {
+      return true;
+    }
   }
-  return null;
+  return false;
 }
 
 /**
@@ -108,20 +179,43 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new SsrfError(`Протокол не разрешён: ${parsed.protocol}`);
   }
-  const hostname = parsed.hostname.toLowerCase();
-  const addresses = net.isIP(hostname)
-    ? [hostname]
-    : (await dns.lookup(hostname, { all: true })).map((r) => r.address);
+  // URL.hostname у IPv6-литералов приходит в скобках: [::1] → ::1
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+
+  let addresses: string[];
+  if (net.isIP(hostname)) {
+    addresses = [hostname];
+  } else {
+    try {
+      addresses = (await dns.lookup(hostname, { all: true })).map((r) => r.address);
+    } catch {
+      throw new SsrfError(`Не удалось разрешить хост ${hostname}`);
+    }
+  }
+  if (addresses.length === 0) {
+    throw new SsrfError(`Хост ${hostname} не разрешается в адрес`);
+  }
 
   for (const addr of addresses) {
-    const cls = classifyIp(addr);
-    if (cls === "loopback" || cls === "linklocal") {
-      throw new SsrfError(`Адрес ${addr} запрещён (loopback/link-local)`);
-    }
-    if ((cls === "private" || cls === "cg") && !env.ALLOW_PRIVATE_NETWORKS && !isAllowed(addr, hostname)) {
-      throw new SsrfError(
-        `Адрес ${addr} приватный. Включите ALLOW_PRIVATE_NETWORKS или добавьте его в ALLOWED_HOSTS`,
-      );
-    }
+    assertAddressAllowed(addr, hostname);
+  }
+}
+
+/**
+ * Проверка уже разрешённого адреса — без DNS.
+ *
+ * Вызывается резолвером в lib/http.ts в момент установки соединения:
+ * проверяется именно тот адрес, к которому пойдёт TCP, поэтому окно
+ * DNS-rebinding (проверка и запрос резолвят имя отдельно) закрыто.
+ */
+export function assertAddressAllowed(addr: string, hostname: string): void {
+  const cls = classifyIp(addr);
+  if (cls === "loopback" || cls === "linklocal") {
+    throw new SsrfError(`Адрес ${addr} запрещён (loopback/link-local)`);
+  }
+  if ((cls === "private" || cls === "cg") && !env.ALLOW_PRIVATE_NETWORKS && !isAllowed(addr, hostname)) {
+    throw new SsrfError(
+      `Адрес ${addr} приватный. Включите ALLOW_PRIVATE_NETWORKS или добавьте его в ALLOWED_HOSTS`,
+    );
   }
 }

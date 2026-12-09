@@ -8,7 +8,11 @@ import { z } from "zod";
 const envSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_URL: z.string().default("file:./data/homehub.db"),
-  AUTH_SECRET: z.string().min(32).default("dev-only-secret-change-me-please-32chars!"),
+  // Без значения приложение не должно стартовать: дефолт означал бы
+  // публично известный секрет подписи сессий в проде.
+  AUTH_SECRET: z
+    .string({ error: "AUTH_SECRET обязателен: openssl rand -base64 32" })
+    .min(32, "AUTH_SECRET должен быть не короче 32 символов: openssl rand -base64 32"),
   REGISTRATION_MODE: z.enum(["open", "invite", "closed"]).default("invite"),
   ALLOW_PRIVATE_NETWORKS: z
     .enum(["true", "false"])

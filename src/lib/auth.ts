@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { invite, user as userTable } from "@/db/schema";
+import { invite, user as userTable, verification } from "@/db/schema";
 import { env } from "@/lib/env";
 
 /**
@@ -12,40 +13,56 @@ import { env } from "@/lib/env";
  * (databaseHooks user.create.before).
  *
  * Роль приглашения передаётся из before-хука регистрации (где известен код)
- * в databaseHooks через process-local Map по e-mail; отметка "использовано"
- * делается в after-хуке плагина на /sign-up/email — databaseHooks
- * user.create.after в better-auth 1.7.30 в production-сборке Next.js не
- * вызывается (очередь after-commit-хуков не сбрасывается).
- * Контекст: single-процессная схема SQLite. TODO: перенести на события.
+ * в databaseHooks через таблицу `verification`
+ * (identifier = `homehub:invite:<email>`). Раньше это был process-local Map:
+ * он терялся при перезапуске процесса и накапливал просроченные записи.
+ * Отметка «использовано» делается в after-хуке плагина на /sign-up/email —
+ * databaseHooks user.create.after в better-auth 1.7.30 в production-сборке
+ * Next.js не вызывается (очередь after-commit-хуков не сбрасывается).
  */
-type PendingInvite = { role: string; code: string; createdAt: number };
-const pendingInvites = new Map<string, PendingInvite>();
+const PENDING_PREFIX = "homehub:invite:";
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
-/** Чтение без удаления — используется в user.create.before (назначение роли). */
-function getPendingInvite(email: string): PendingInvite | undefined {
-  const key = email.toLowerCase();
-  const pending = pendingInvites.get(key);
-  if (!pending) return undefined;
-  if (Date.now() - pending.createdAt > PENDING_TTL_MS) return undefined;
-  return pending;
+function pendingKey(email: string): string {
+  return `${PENDING_PREFIX}${email.toLowerCase()}`;
 }
 
-/** Чтение + удаление — используется в after-хуке (отметка used). */
-function consumePendingInvite(email: string): PendingInvite | undefined {
-  const pending = getPendingInvite(email);
-  pendingInvites.delete(email.toLowerCase());
-  return pending;
+/** Запоминает подтверждённый инвайт до создания пользователя. */
+async function putPendingInvite(email: string, code: string): Promise<void> {
+  const key = pendingKey(email);
+  const now = new Date();
+  await db.delete(verification).where(eq(verification.identifier, key));
+  await db.insert(verification).values({
+    id: randomUUID(),
+    identifier: key,
+    value: code,
+    expiresAt: new Date(now.getTime() + PENDING_TTL_MS),
+    createdAt: now,
+    updatedAt: now,
+  });
 }
 
-async function validateInviteCode(code: string): Promise<PendingInvite | null> {
+async function getPendingInvite(email: string): Promise<string | undefined> {
+  const row = await db
+    .select({ value: verification.value })
+    .from(verification)
+    .where(and(eq(verification.identifier, pendingKey(email)), gt(verification.expiresAt, new Date())))
+    .get();
+  return row?.value;
+}
+
+async function clearPendingInvite(email: string): Promise<void> {
+  await db.delete(verification).where(eq(verification.identifier, pendingKey(email)));
+}
+
+/** Инвайт, который ещё можно использовать. */
+async function findUsableInvite(code: string) {
   const trimmed = code.trim();
   if (!trimmed) return null;
   const inv = await db.select().from(invite).where(eq(invite.code, trimmed)).get();
-  if (!inv) return null;
-  if (inv.usedAt) return null;
+  if (!inv || inv.usedAt) return null;
   if (inv.expiresAt && inv.expiresAt.getTime() < Date.now()) return null;
-  return { role: inv.role, code: inv.code, createdAt: Date.now() };
+  return inv;
 }
 
 /** Гейт регистрации: open | invite | closed + отметка использованного инвайта. */
@@ -65,8 +82,8 @@ const registrationGate: BetterAuthPlugin = {
           }
           const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
           if (mode === "invite") {
-            const pending = await validateInviteCode(body.inviteCode ?? "");
-            if (!pending) {
+            const inv = await findUsableInvite(body.inviteCode ?? "");
+            if (!inv) {
               throw APIError.from("BAD_REQUEST", {
                 code: "INVALID_INVITE_CODE",
                 message: "Недействительный код приглашения",
@@ -78,7 +95,7 @@ const registrationGate: BetterAuthPlugin = {
                 message: "Email обязателен",
               });
             }
-            pendingInvites.set(body.email.toLowerCase(), pending);
+            await putPendingInvite(body.email, inv.code);
           }
         }),
       },
@@ -90,13 +107,14 @@ const registrationGate: BetterAuthPlugin = {
           const newUser = ctx.context.newSession?.user;
           const email = newUser?.email;
           if (!newUser || !email) return;
-          const pending = consumePendingInvite(email);
-          if (pending) {
-            await db
-              .update(invite)
-              .set({ usedBy: newUser.id, usedAt: new Date() })
-              .where(eq(invite.code, pending.code));
-          }
+          const code = await getPendingInvite(email);
+          if (!code) return;
+          // Атомарно: код помечается использованным, только если он ещё свободен.
+          await db
+            .update(invite)
+            .set({ usedBy: newUser.id, usedAt: new Date() })
+            .where(and(eq(invite.code, code), isNull(invite.usedAt)));
+          await clearPendingInvite(email);
         }),
       },
     ],
@@ -108,7 +126,6 @@ const oidcEnabled = Boolean(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CL
 export const auth = betterAuth({
   baseURL: env.BASE_URL,
   secret: env.AUTH_SECRET,
-  trustFutureOrigins: true,
   database: drizzleAdapter(db, { provider: "sqlite", usePlural: false }),
   emailAndPassword: {
     enabled: true,
@@ -132,8 +149,11 @@ export const auth = betterAuth({
         before: async (userRecord) => {
           const email = "email" in userRecord ? String(userRecord.email) : "";
           let role = "user";
-          const pending = getPendingInvite(email);
-          if (pending) role = pending.role;
+          const pendingCode = await getPendingInvite(email);
+          if (pendingCode) {
+            const inv = await findUsableInvite(pendingCode);
+            if (inv) role = inv.role;
+          }
           const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
           if (userCount === 0) role = "admin";
           return { data: { ...userRecord, role } };
