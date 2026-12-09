@@ -32,6 +32,7 @@
   },
   "signOut": "Sign out",
   "nav": {
+    "start": "Home",
     "dashboard": "Pages",
     "connections": "Connections",
     "invites": "Invites",
@@ -93,6 +94,7 @@
   },
   "pages": {
     "title": "Pages",
+    "start": "Home",
     "subtitle": "Your dashboard pages.",
     "empty": "No pages yet. Create the first one.",
     "titlePlaceholder": "Page title",

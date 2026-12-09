@@ -24,6 +24,9 @@ export async function SiteHeader({ name, image }: { name: string; image?: string
 
         <nav className="ml-2 hidden items-center gap-1 sm:flex">
           <Link href="/" className="btn btn-ghost btn-sm">
+            {t("nav.start")}
+          </Link>
+          <Link href="/pages" className="btn btn-ghost btn-sm">
             {t("nav.dashboard")}
           </Link>
           <Link href="/connections" className="btn btn-ghost btn-sm">

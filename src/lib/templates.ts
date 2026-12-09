@@ -17,19 +17,6 @@ export interface PageTemplate {
 export const PAGE_TEMPLATES: PageTemplate[] = [
   { id: "blank", name: "Пустая", description: "Без виджетов", widgets: [] },
   {
-    id: "starter",
-    name: "Стартовая",
-    description: "Часы и заметка",
-    widgets: [
-      { type: "clock", config: { format: "24" }, layout: { x: 0, y: 0, w: 3, h: 2 } },
-      {
-        type: "note",
-        config: { text: "Добро пожаловать в HomeHub!\nДобавляйте виджеты кнопками сверху." },
-        layout: { x: 3, y: 0, w: 5, h: 2 },
-      },
-    ],
-  },
-  {
     id: "links",
     name: "Быстрые ссылки",
     description: "Ряд ссылок-плиток",
