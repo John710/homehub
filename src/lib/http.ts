@@ -104,6 +104,8 @@ export interface HttpRequestOptions {
   maxBytes?: number;
   /** Сколько редиректов разрешено пройти (0 — не следовать). По умолчанию 5. */
   maxRedirects?: number;
+  /** Не читать тело ответа (нужен только статус — например, проверка доступности). */
+  discardBody?: boolean;
 }
 
 export interface HttpResponse {
@@ -171,6 +173,7 @@ export async function httpRequest(
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxBytes = DEFAULT_MAX_BYTES,
     maxRedirects = DEFAULT_MAX_REDIRECTS,
+    discardBody = false,
   } = options;
 
   const signal = AbortSignal.timeout(timeoutMs);
@@ -208,6 +211,17 @@ export async function httpRequest(
 
     const location = response.headers.get("location");
     if (!isRedirect(response.status) || !location) {
+      // Тело не нужно (например, проверка доступности) — не качаем его.
+      if (discardBody) {
+        await response.body?.cancel();
+        return {
+          status: response.status,
+          headers: response.headers,
+          body: Buffer.alloc(0),
+          text: "",
+          url: currentUrl,
+        };
+      }
       return await readBody(response, maxBytes, currentUrl);
     }
 

@@ -76,16 +76,20 @@ export function StatusWidget({ id }: { config: Record<string, unknown>; id?: str
                 {item.percent}%
               </span>
             </div>
-            <div className="flex h-4 items-stretch gap-px">
+            <div className="flex h-9 items-stretch gap-[2px] rounded-md bg-base-200/50 p-1">
               {item.samples.length === 0 ? (
-                <span className="flex-1 rounded-sm bg-base-300" />
+                <span className="flex-1 rounded-[2px] bg-base-300" />
               ) : (
                 item.samples.map((sample, index) => (
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: сегменты шкалы не переупорядочиваются
                     key={`${sample.at}-${index}`}
-                    className={`flex-1 rounded-sm ${sample.ok ? "bg-success" : "bg-error"}`}
-                    title={new Date(sample.at).toLocaleString()}
+                    className={`min-w-[2px] flex-1 rounded-[2px] transition-opacity hover:opacity-70 ${
+                      sample.ok ? "bg-success" : "bg-error"
+                    }`}
+                    title={`${sample.ok ? "Доступно" : "Недоступно"} · ${new Date(
+                      sample.at,
+                    ).toLocaleString()}`}
                   />
                 ))
               )}
