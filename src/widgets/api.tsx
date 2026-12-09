@@ -43,7 +43,7 @@ export function ApiWidget({ config }: { config: Record<string, unknown> }) {
   }, [load]);
 
   if (error) {
-    return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
+    return <p className="text-error text-sm">{error}</p>;
   }
 
   return (

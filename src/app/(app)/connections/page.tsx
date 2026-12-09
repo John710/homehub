@@ -32,8 +32,8 @@ export default async function ConnectionsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{t("connections.title")}</h1>
-        <p className="mt-1 text-sm opacity-60">{t("connections.subtitle")}</p>
+        <h1 className="font-semibold font-serif text-2xl">{t("connections.title")}</h1>
+        <p className="mt-1 text-base-content/60 text-sm">{t("connections.subtitle")}</p>
       </div>
       <ConnectionsManager initialConnections={connections} />
     </div>

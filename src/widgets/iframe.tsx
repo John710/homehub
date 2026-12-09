@@ -5,7 +5,9 @@ export function IframeWidget({ config }: { config: Record<string, unknown> }) {
   const title = typeof config.title === "string" && config.title ? config.title : "iframe";
   if (!url || url === "https://") {
     return (
-      <div className="flex h-full items-center justify-center text-sm opacity-50">URL не задан</div>
+      <div className="flex h-full items-center justify-center text-base-content/60 text-sm">
+        URL не задан
+      </div>
     );
   }
   return (

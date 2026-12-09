@@ -38,10 +38,10 @@ export default async function PageView({ params }: { params: Promise<{ slug: str
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-4 flex items-center gap-3">
-        <Link href="/" className="text-sm underline opacity-70">
+        <Link href="/" className="link text-sm">
           ← {t("pages.title")}
         </Link>
-        <h1 className="text-xl font-semibold">{row.title}</h1>
+        <h1 className="font-semibold font-serif text-xl">{row.title}</h1>
       </div>
       <GridBoard
         pageId={row.id}

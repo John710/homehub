@@ -52,7 +52,7 @@ export function InfraWidget({ config }: { config: Record<string, unknown> }) {
     return () => window.clearInterval(id);
   }, [check]);
 
-  const color = state === "ok" ? "bg-green-500" : state === "fail" ? "bg-red-500" : "bg-yellow-500";
+  const color = state === "ok" ? "bg-success" : state === "fail" ? "bg-error" : "bg-warning";
 
   return (
     <div className="flex h-full flex-col justify-center gap-2 px-2">
@@ -60,7 +60,7 @@ export function InfraWidget({ config }: { config: Record<string, unknown> }) {
         <span className={`inline-block h-3 w-3 rounded-full ${color}`} aria-hidden />
         <span className="truncate text-sm font-medium">{label}</span>
       </div>
-      <span className="truncate text-xs opacity-60">{detail || "…"}</span>
+      <span className="truncate text-base-content/60 text-xs">{detail || "…"}</span>
     </div>
   );
 }
