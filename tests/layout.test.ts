@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findFreeSlot } from "@/lib/layout";
+import { findFreeSlot, linkListHeight } from "@/lib/layout";
 
 describe("findFreeSlot", () => {
   it("на пустой сетке ставит в левый верхний угол", () => {
@@ -33,5 +33,15 @@ describe("findFreeSlot", () => {
 
   it("ограничивает ширину колонками", () => {
     assert.equal(findFreeSlot([], 20, 2).w, 12);
+  });
+});
+
+describe("linkListHeight", () => {
+  it("растёт с числом ссылок", () => {
+    assert.ok(linkListHeight(8) > linkListHeight(2));
+  });
+
+  it("не меньше одной строки", () => {
+    assert.ok(linkListHeight(0) >= 1);
   });
 });
