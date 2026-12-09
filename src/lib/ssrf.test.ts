@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SsrfError, assertUrlAllowed } from "@/lib/ssrf";
+import { assertUrlAllowed, SsrfError } from "@/lib/ssrf";
 
 /** Все адреса в тестах — литералы, поэтому DNS не нужен. */
 async function expectBlocked(url: string): Promise<void> {

@@ -6,7 +6,9 @@ import * as schema from "./schema";
 
 function resolveDbFile(databaseUrl: string): string {
   const file = databaseUrl.replace(/^file:/, "");
-  return path.isAbsolute(file) ? file : path.resolve(/* turbopackIgnore: true */ process.cwd(), file);
+  return path.isAbsolute(file)
+    ? file
+    : path.resolve(/* turbopackIgnore: true */ process.cwd(), file);
 }
 
 const dbFile = resolveDbFile(process.env.DATABASE_URL ?? "file:./data/homehub.db");

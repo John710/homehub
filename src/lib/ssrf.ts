@@ -74,7 +74,9 @@ function embeddedIpv4(groups: string[]): string | null {
   const is6to4 = hex.startsWith("2002");
   if (!isMapped && !is6to4) return null;
   const offset = isMapped ? 24 : 4;
-  const octets = [0, 2, 4, 6].map((i) => Number.parseInt(hex.slice(offset + i, offset + i + 2), 16));
+  const octets = [0, 2, 4, 6].map((i) =>
+    Number.parseInt(hex.slice(offset + i, offset + i + 2), 16),
+  );
   if (octets.some((o) => !Number.isInteger(o))) return null;
   return octets.join(".");
 }
@@ -213,7 +215,11 @@ export function assertAddressAllowed(addr: string, hostname: string): void {
   if (cls === "loopback" || cls === "linklocal") {
     throw new SsrfError(`Адрес ${addr} запрещён (loopback/link-local)`);
   }
-  if ((cls === "private" || cls === "cg") && !env.ALLOW_PRIVATE_NETWORKS && !isAllowed(addr, hostname)) {
+  if (
+    (cls === "private" || cls === "cg") &&
+    !env.ALLOW_PRIVATE_NETWORKS &&
+    !isAllowed(addr, hostname)
+  ) {
     throw new SsrfError(
       `Адрес ${addr} приватный. Включите ALLOW_PRIVATE_NETWORKS или добавьте его в ALLOWED_HOSTS`,
     );
