@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { betterAuth, type BetterAuthPlugin } from "better-auth";
+import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins";
@@ -46,7 +46,9 @@ async function getPendingInvite(email: string): Promise<string | undefined> {
   const row = await db
     .select({ value: verification.value })
     .from(verification)
-    .where(and(eq(verification.identifier, pendingKey(email)), gt(verification.expiresAt, new Date())))
+    .where(
+      and(eq(verification.identifier, pendingKey(email)), gt(verification.expiresAt, new Date())),
+    )
     .get();
   return row?.value;
 }
@@ -82,20 +84,25 @@ const registrationGate: BetterAuthPlugin = {
           }
           const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
           if (mode === "invite") {
-            const inv = await findUsableInvite(body.inviteCode ?? "");
-            if (!inv) {
-              throw APIError.from("BAD_REQUEST", {
-                code: "INVALID_INVITE_CODE",
-                message: "Недействительный код приглашения",
-              });
+            // Первый пользователь создаётся без инвайта: гейт иначе не даёт
+            // поднять панель «с нуля» (админа, который выдаст инвайт, ещё нет).
+            const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+            if (userCount > 0) {
+              const inv = await findUsableInvite(body.inviteCode ?? "");
+              if (!inv) {
+                throw APIError.from("BAD_REQUEST", {
+                  code: "INVALID_INVITE_CODE",
+                  message: "Недействительный код приглашения",
+                });
+              }
+              if (!body.email) {
+                throw APIError.from("BAD_REQUEST", {
+                  code: "EMAIL_REQUIRED",
+                  message: "Email обязателен",
+                });
+              }
+              await putPendingInvite(body.email, inv.code);
             }
-            if (!body.email) {
-              throw APIError.from("BAD_REQUEST", {
-                code: "EMAIL_REQUIRED",
-                message: "Email обязателен",
-              });
-            }
-            await putPendingInvite(body.email, inv.code);
           }
         }),
       },
@@ -121,10 +128,31 @@ const registrationGate: BetterAuthPlugin = {
   },
 };
 
-const oidcEnabled = Boolean(env.OIDC_ISSUER && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
+const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET } = env;
+
+const oidcPlugin =
+  OIDC_ISSUER && OIDC_CLIENT_ID && OIDC_CLIENT_SECRET
+    ? genericOAuth({
+        config: [
+          {
+            providerId: "oidc",
+            name: "OIDC",
+            discoveryUrl: OIDC_ISSUER,
+            clientId: OIDC_CLIENT_ID,
+            clientSecret: OIDC_CLIENT_SECRET,
+            scopes: ["openid", "profile", "email"],
+          },
+        ],
+      })
+    : undefined;
+
+const trustedOrigins = env.TRUSTED_ORIGINS.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 export const auth = betterAuth({
   baseURL: env.BASE_URL,
+  trustedOrigins,
   secret: env.AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "sqlite", usePlural: false }),
   emailAndPassword: {
@@ -161,25 +189,7 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [
-    registrationGate,
-    ...(oidcEnabled
-      ? [
-          genericOAuth({
-            config: [
-              {
-                providerId: "oidc",
-                name: "OIDC",
-                discoveryUrl: env.OIDC_ISSUER!,
-                clientId: env.OIDC_CLIENT_ID!,
-                clientSecret: env.OIDC_CLIENT_SECRET!,
-                scopes: ["openid", "profile", "email"],
-              },
-            ],
-          }),
-        ]
-      : []),
-  ],
+  plugins: [registrationGate, ...(oidcPlugin ? [oidcPlugin] : [])],
 });
 
 export type Session = typeof auth.$Infer.Session;
