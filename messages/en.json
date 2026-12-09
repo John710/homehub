@@ -8,7 +8,9 @@
     "password": "Password",
     "genericError": "The request failed",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   },
   "login": {
     "title": "Sign in",

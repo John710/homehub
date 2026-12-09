@@ -6,6 +6,7 @@ import type { GridStack } from "gridstack";
 import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import { findFreeSlot } from "@/lib/layout";
 import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
@@ -42,6 +43,7 @@ export function GridBoard({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const [widgets, setWidgets] = useState<WidgetData[]>(initialWidgets);
   // Просмотр/редактирование как в Home Assistant: виджеты меняются только в режиме правки.
   const [editing, setEditing] = useState(false);
@@ -73,6 +75,7 @@ export function GridBoard({
           margin: 8,
           mode: "top",
           draggable: { handle: ".widget-handle", cancel: ".widget-no-drag" },
+          resizable: { handles: "se" },
           columnOpts: {
             breakpointForWindow: true,
             breakpoints: [
@@ -118,7 +121,13 @@ export function GridBoard({
     for (const item of widgetsRef.current) {
       const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
       if (!el || known.has(el)) continue;
-      instance.makeWidget(el);
+      instance.makeWidget(el, {
+        id: item.id,
+        x: item.layout.x,
+        y: item.layout.y,
+        w: item.layout.w,
+        h: item.layout.h,
+      });
       (
         instance as unknown as { refreshDragHandles?: (el: HTMLElement) => void }
       ).refreshDragHandles?.(el);
@@ -177,13 +186,13 @@ export function GridBoard({
   }
 
   /** Включить/выключить правку. На выходе, если были изменения, спрашиваем подтверждение. */
-  function toggleEditing() {
+  async function toggleEditing() {
     if (!editing) {
       setDirty(false);
       setEditing(true);
       return;
     }
-    if (dirty && !window.confirm(t("builder.confirmDone"))) return;
+    if (dirty && !(await confirm({ description: t("builder.confirmDone") }))) return;
     setEditing(false);
   }
 
@@ -246,7 +255,7 @@ export function GridBoard({
       <button
         type="button"
         className="widget-no-drag btn btn-primary fixed right-6 bottom-6 z-30 gap-2 shadow-lg"
-        onClick={toggleEditing}
+        onClick={() => void toggleEditing()}
         title={editing ? t("builder.done") : t("builder.editPage")}
       >
         {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}
