@@ -4,7 +4,7 @@ import { Languages } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useT } from "@/components/providers/i18n-provider";
-import { LOCALE_NAMES, LOCALES, type Locale } from "@/lib/i18n";
+import { LOCALE_NAMES, LOCALES, type Locale } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export function LocaleSwitcher() {

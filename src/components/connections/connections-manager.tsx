@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useT } from "@/components/providers/i18n-provider";
+import type { MessageKey } from "@/i18n";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
-import type { MessageKey } from "@/lib/i18n";
 import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
 import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
 

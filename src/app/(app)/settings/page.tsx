@@ -5,10 +5,10 @@ import { InvitesManager } from "@/components/admin/invites-manager";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { db } from "@/db";
 import { invite } from "@/db/schema";
+import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { getRegistrationMode } from "@/lib/config";
 import { toInviteSummary } from "@/lib/invites";
-import { getT } from "@/lib/locale";
 
 export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });

@@ -5,8 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { GridBoard } from "@/components/grid/grid-board";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
+import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
-import { getT } from "@/lib/locale";
 import { toWidgetData } from "@/lib/tenant";
 
 export default async function PageView({ params }: { params: Promise<{ slug: string }> }) {

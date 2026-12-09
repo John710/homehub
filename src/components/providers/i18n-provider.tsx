@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { DEFAULT_LOCALE, type Locale, type MessageKey, translate } from "@/lib/i18n";
+import { DEFAULT_LOCALE, type Locale, type MessageKey, translate } from "@/i18n";
 
 const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
 

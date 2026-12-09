@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Literata } from "next/font/google";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
-import { getLocale } from "@/lib/locale";
+import { getLocale } from "@/i18n/server";
 import "./globals.css";
 
 /** Inter — интерфейс, Literata — заголовки (засечки, как в familee). */

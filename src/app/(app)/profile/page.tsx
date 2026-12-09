@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { ProfileForm } from "@/components/profile-form";
+import { ProfileForm } from "@/components/profile/profile-form";
+import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
-import { getT } from "@/lib/locale";
 
 export default async function ProfilePage() {
   const session = await auth.api.getSession({ headers: await headers() });

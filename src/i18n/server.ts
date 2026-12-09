@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { DEFAULT_LOCALE, isLocale, type Locale, type MessageKey, translate } from "@/lib/i18n";
+import { DEFAULT_LOCALE, isLocale, type Locale, type MessageKey, translate } from "@/i18n";
 
 export const LOCALE_COOKIE = "locale";
 
