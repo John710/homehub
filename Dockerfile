@@ -22,4 +22,4 @@ COPY --from=build /app ./
 RUN npm prune --omit=dev
 VOLUME /app/data
 EXPOSE 3000
-CMD ["sh", "-c", "node scripts/migrate.mjs && npm start"]
+CMD ["node", "scripts/entrypoint.mjs"]

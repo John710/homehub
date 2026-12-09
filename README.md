@@ -4,9 +4,10 @@
 с конструктором страниц, провайдерами инфраструктуры (Home Assistant, Proxmox,
 OpenWrt, Docker) и пакетами интеграций (finapp, familee).
 
-Статус: **ранняя разработка** (MVP, Этап 1 по плану).
+Статус: **MVP** — базовая функциональность готова (панель, конструктор страниц,
+виджеты, подключения, инвайты).
 
-## Возможности (цель)
+## Возможности
 
 - Панель изначально пустая — пользователь собирает её сам.
 - У каждого пользователя свои страницы, виджеты, подключения и секреты.
@@ -27,18 +28,34 @@ Node.js: **26 LTS** в контейнере (`node:26-alpine`). На хоста�
 сейчас Node 24 (нужен другому проекту) — `engines` допускает `>=24`.
 TypeScript 7 пока не используется: eslint-config-next требует `typescript <6.1.0`.
 
-## Разработка
-
-Код пишется локально, установка и запуск — **на сервере** (`docker`,
-`/home/john710/server/pack/homehub/`).
+## Быстрый старт
 
 ```bash
-# на сервере:
-git clone <repo> /home/john710/server/pack/homehub
-cd /home/john710/server/pack/homehub
+git clone <repo> && cd homehub
+docker compose up -d --build
+```
+
+Откройте `http://localhost:3000` (или адрес хоста) и **зарегистрируйтесь** —
+**первый пользователь автоматически становится администратором**. Дальше он
+создаёт приглашения для остальных (`/admin/invites`) и подключает сервисы
+(`/connections`).
+
+Секреты (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) необязательны: если не заданы,
+контейнер генерирует их при первом запуске и сохраняет в `./data` (переживают
+перезапуск). Файл `.env` необязателен; при необходимости скопируйте
+`.env.example` → `.env` и настройте `BASE_URL`, `REGISTRATION_MODE`, `HOST_PORT`,
+OIDC и SSRF-allowlist.
+
+> `BASE_URL` должен совпадать с адресом, по которому открывают панель:
+> better-auth сверяет origin запросов.
+
+## Разработка
+
+Код пишется локально, установка и проверки — **на сервере** (`docker`).
+
+```bash
 npm ci
-cp .env.example .env        # заполнить AUTH_SECRET, APP_ENCRYPTION_KEY
-docker compose up -d
+npm run check && npm run typecheck && npm run test && npm run build
 ```
 
 Локально: только редактор кода и git. Никаких `npm install`/`npm run` на
@@ -48,14 +65,13 @@ docker compose up -d
 
 ```
 src/
-  app/          (auth), (app), api/auth, api/proxy
-  components/   grid
-  lib/          auth, crypto, ssrf, http, env, i18n
+  app/          (auth) вход/регистрация, (app) панель, api/*
+  components/   grid, auth, pages, connections, admin
+  lib/          auth, crypto, ssrf, http, env, i18n, widgets, connections, infra
   db/           schema, index
-  widgets/      link, note, clock, iframe, status, api, infra/*
-integrations/   пакеты (familee, finapp) и infra-манифесты
+  widgets/      link, note, clock, iframe, status, api
 drizzle/        SQL-миграции
-scripts/        migrate.mjs (runtime-мигратор)
+scripts/        entrypoint.mjs, migrate.mjs
 ```
 
 ## Лицензия

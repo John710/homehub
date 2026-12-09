@@ -4,8 +4,12 @@ services:
     build: .
     container_name: homehub
     ports:
-      - "3000:3000"
-    env_file: .env
+      # Хостовый порт настраивается через HOST_PORT (по умолчанию 3000).
+      - "${HOST_PORT:-3000}:3000"
+    env_file:
+      # .env необязателен: секреты сгенерируются автоматически (см. scripts/entrypoint.mjs).
+      - path: .env
+        required: false
     volumes:
       - ./data:/app/data
       # Опционально, только если нужен виджет docker:
