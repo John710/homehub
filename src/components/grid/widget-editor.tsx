@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { INFRA_PROVIDERS } from "@/lib/infra";
+import { cityFromZone } from "@/lib/time";
 import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
@@ -130,7 +131,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "note":
       return { text: get("text") };
     case "clock":
-      return { tz: get("tz"), format: get("format") || "24" };
+      return { tz: get("tz"), format: get("format") || "24", view: get("view") || "digital" };
     case "status":
       return {
         url: get("url"),
@@ -177,7 +178,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "note":
       return { text: form.text };
     case "clock":
-      return { tz: optional(form.tz), format: form.format };
+      return { tz: optional(form.tz), format: form.format, view: form.view };
     case "status":
       return {
         url: form.url,
@@ -297,6 +298,11 @@ function Fields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const [zones, setZones] = useState<string[]>([]);
+  useEffect(() => {
+    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+    if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
+  }, []);
   switch (type) {
     case "link":
       return (
@@ -331,14 +337,32 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.view")}</span>
+            <select
+              className={inputClass}
+              value={form.view}
+              onChange={(e) => set("view", e.target.value)}
+            >
+              <option value="digital">{t("field.view.digital")}</option>
+              <option value="analog">{t("field.view.analog")}</option>
+            </select>
+          </label>
+          <label className={labelClass}>
             <span className="text-base-content/60">{t("field.tz")}</span>
             <input
               className={inputClass}
+              list="tz-list"
               placeholder="Europe/Moscow"
               value={form.tz}
               onChange={(e) => set("tz", e.target.value)}
             />
+            <span className="text-base-content/60 text-xs">{cityFromZone(form.tz) || "—"}</span>
           </label>
+          <datalist id="tz-list">
+            {zones.map((zone) => (
+              <option key={zone} value={zone} />
+            ))}
+          </datalist>
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.format")}</span>
             <select

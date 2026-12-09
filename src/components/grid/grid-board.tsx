@@ -193,7 +193,9 @@ export function GridBoard({
       w: w.layout.w,
       h: w.layout.h,
     }));
-    setCreate({ type, layout: findFreeSlot(existing, 3, 2) });
+    // У часов карточка квадратная.
+    const [w, h] = type === "clock" ? [3, 3] : [3, 2];
+    setCreate({ type, layout: findFreeSlot(existing, w, h) });
   }
 
   async function deleteWidget(id: string) {
