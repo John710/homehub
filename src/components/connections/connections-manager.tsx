@@ -3,16 +3,8 @@
 import { useState } from "react";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { t } from "@/lib/i18n";
-import { INFRA_PROVIDERS } from "@/lib/infra";
-import { INTEGRATION_PACKS } from "@/lib/integrations";
-
-type Preset = (typeof INFRA_PROVIDERS)[number] | (typeof INTEGRATION_PACKS)[number];
-
-function presetsFor(kind: string): Preset[] {
-  if (kind === "infra") return INFRA_PROVIDERS;
-  if (kind === "pack") return INTEGRATION_PACKS;
-  return [];
-}
+import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
+import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
 
 const inputClass =
   "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
@@ -30,9 +22,15 @@ const AUTH_TYPE_LABELS: Record<AuthType, string> = {
   token_query: "token (query)",
 };
 
+const CUSTOM = "__custom__";
+
+type Kind = "infra" | "pack";
+type Preset = (typeof INFRA_PROVIDERS)[number] | (typeof INTEGRATION_PACKS)[number];
+
 interface FormState {
-  providerKind: string;
+  kind: Kind;
   providerId: string;
+  custom: boolean;
   baseUrl: string;
   authType: AuthType;
   secret: string;
@@ -42,8 +40,9 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  providerKind: "infra",
+  kind: "infra",
   providerId: "",
+  custom: false,
   baseUrl: "",
   authType: "none",
   secret: "",
@@ -54,9 +53,15 @@ const EMPTY_FORM: FormState = {
 
 function formFromConnection(c: ConnectionSummary): FormState {
   const extra = c.extra as Record<string, unknown>;
+  const kind: Kind = c.providerKind === "infra" ? "infra" : "pack";
+  const isPreset =
+    kind === "infra"
+      ? Boolean(findInfraProvider(c.providerId))
+      : Boolean(findIntegrationPack(c.providerId));
   return {
-    providerKind: c.providerKind,
+    kind,
     providerId: c.providerId,
+    custom: kind === "pack" && !isPreset,
     baseUrl: c.baseUrl,
     authType: c.authType,
     secret: "",
@@ -64,6 +69,10 @@ function formFromConnection(c: ConnectionSummary): FormState {
     paramName: typeof extra.paramName === "string" ? extra.paramName : "",
     username: typeof extra.username === "string" ? extra.username : "",
   };
+}
+
+function kindLabel(kind: string): string {
+  return kind === "infra" ? t("connections.kind.infra") : t("connections.kind.app");
 }
 
 export function ConnectionsManager({
@@ -81,18 +90,45 @@ export function ConnectionsManager({
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  function onProviderChange(providerId: string) {
-    const provider = presetsFor(form.providerKind).find((p) => p.id === providerId);
-    if (!provider) {
-      set("providerId", providerId);
-      return;
-    }
+  function onKindChange(kind: Kind) {
+    setForm((prev) => ({
+      ...prev,
+      kind,
+      providerId: "",
+      custom: false,
+      baseUrl: "",
+      authType: "none",
+      headerName: "",
+      paramName: "",
+      username: "",
+    }));
+  }
+
+  function onInfraProvider(providerId: string) {
+    const provider = findInfraProvider(providerId);
     setForm((prev) => ({
       ...prev,
       providerId,
-      baseUrl: provider.defaultBaseUrl,
-      authType: provider.authType,
-      headerName: provider.defaultExtra.headerName ?? "",
+      custom: false,
+      baseUrl: provider?.defaultBaseUrl ?? "",
+      authType: provider?.authType ?? "none",
+      headerName: provider?.defaultExtra.headerName ?? "",
+    }));
+  }
+
+  function onPackPreset(choice: string) {
+    if (choice === CUSTOM) {
+      setForm((prev) => ({ ...prev, custom: true, providerId: "", baseUrl: "" }));
+      return;
+    }
+    const pack = findIntegrationPack(choice);
+    setForm((prev) => ({
+      ...prev,
+      custom: false,
+      providerId: choice,
+      baseUrl: pack?.defaultBaseUrl ?? "",
+      authType: pack?.authType ?? "none",
+      headerName: pack?.defaultExtra.headerName ?? "",
     }));
   }
 
@@ -140,7 +176,7 @@ export function ConnectionsManager({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            providerKind: form.providerKind,
+            providerKind: form.kind,
             providerId: form.providerId,
             baseUrl: form.baseUrl,
             authType: form.authType,
@@ -168,7 +204,12 @@ export function ConnectionsManager({
     if (editingId === id) reset();
   }
 
-  const selectedPreset = presetsFor(form.providerKind).find((p) => p.id === form.providerId);
+  const selectedPreset: Preset | undefined =
+    form.kind === "infra"
+      ? findInfraProvider(form.providerId)
+      : form.custom
+        ? undefined
+        : findIntegrationPack(form.providerId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,12 +227,11 @@ export function ConnectionsManager({
               <span className="opacity-70">{t("connections.kind")}</span>
               <select
                 className={inputClass}
-                value={form.providerKind}
-                onChange={(e) => set("providerKind", e.target.value)}
+                value={form.kind}
+                onChange={(e) => onKindChange(e.target.value as Kind)}
               >
                 <option value="infra">{t("connections.kind.infra")}</option>
-                <option value="pack">{t("connections.kind.pack")}</option>
-                <option value="generic">{t("connections.kind.generic")}</option>
+                <option value="pack">{t("connections.kind.app")}</option>
               </select>
             </label>
 
@@ -199,31 +239,50 @@ export function ConnectionsManager({
               <label htmlFor="connection-provider" className="opacity-70">
                 {t("connections.provider")}
               </label>
-              {presetsFor(form.providerKind).length > 0 ? (
+              {form.kind === "infra" ? (
                 <select
                   id="connection-provider"
                   className={inputClass}
                   value={form.providerId}
-                  onChange={(e) => onProviderChange(e.target.value)}
+                  onChange={(e) => onInfraProvider(e.target.value)}
                   required
                 >
                   <option value="">—</option>
-                  {presetsFor(form.providerKind).map((p) => (
+                  {INFRA_PROVIDERS.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
                 </select>
               ) : (
-                <input
+                <select
                   id="connection-provider"
+                  className={inputClass}
+                  value={form.custom ? CUSTOM : form.providerId}
+                  onChange={(e) => onPackPreset(e.target.value)}
+                >
+                  <option value="">—</option>
+                  {INTEGRATION_PACKS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                  <option value={CUSTOM}>{t("connections.providerCustom")}</option>
+                </select>
+              )}
+            </div>
+
+            {form.kind === "pack" && form.custom && (
+              <label className={labelClass}>
+                <span className="opacity-70">{t("connections.providerId")}</span>
+                <input
                   className={inputClass}
                   value={form.providerId}
                   onChange={(e) => set("providerId", e.target.value)}
                   required
                 />
-              )}
-            </div>
+              </label>
+            )}
           </>
         )}
 
@@ -270,7 +329,7 @@ export function ConnectionsManager({
           </label>
         )}
 
-        {/* Свой заголовок/параметр — только для «прочих» подключений. */}
+        {/* Свой заголовок/параметр — только для произвольных подключений. */}
         {!selectedPreset && form.authType === "apikey_header" && (
           <label className={labelClass}>
             <span className="opacity-70">{t("connections.headerName")}</span>
@@ -340,7 +399,7 @@ export function ConnectionsManager({
                   {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
                 </span>
                 <span className="truncate text-xs opacity-60">
-                  {c.providerKind} · {c.authType} · {c.baseUrl}
+                  {kindLabel(c.providerKind)} · {c.authType} · {c.baseUrl}
                 </span>
               </div>
               <div className="flex gap-2">
