@@ -23,8 +23,9 @@ Next.js 16 (App Router) · React 19 · TypeScript 5 · Drizzle ORM + SQLite
 (better-sqlite3) · better-auth · Tailwind CSS 4 · gridstack.js · zod ·
 Vitest · Biome.
 
-Node.js: **26 LTS** (локально и в Docker `node:26-alpine`). TypeScript 7 пока не
-используется: eslint-config-next требует `typescript <6.1.0`.
+Node.js: **26 LTS** в контейнере (`node:26-alpine`). На хостах разработки/сборки
+сейчас Node 24 (нужен другому проекту) — `engines` допускает `>=24`.
+TypeScript 7 пока не используется: eslint-config-next требует `typescript <6.1.0`.
 
 ## Разработка
 
