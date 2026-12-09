@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useT } from "@/components/providers/i18n-provider";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 
 const inputClass = "input w-full";
 const buttonClass = "btn btn-primary w-full";
@@ -16,6 +16,7 @@ export function LoginForm({
   next?: string;
   showRegisterLink: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

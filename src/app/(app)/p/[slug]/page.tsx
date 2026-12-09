@@ -6,13 +6,14 @@ import { GridBoard } from "@/components/grid/grid-board";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
 import { toWidgetData } from "@/lib/tenant";
 
 export default async function PageView({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
+  const t = await getT();
 
   const row = await db
     .select()

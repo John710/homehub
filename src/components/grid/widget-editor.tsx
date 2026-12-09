@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/providers/i18n-provider";
 import { INFRA_PROVIDERS } from "@/lib/infra";
 import type { WidgetData, WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
@@ -98,6 +98,7 @@ export function WidgetEditor({
   onClose: () => void;
   onSaved: (widget: WidgetData) => void;
 }) {
+  const t = useT();
   const [form, setForm] = useState<Record<string, string>>(() => initialForm(widget));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +160,7 @@ function Fields({
   set: (key: string, value: string) => void;
   connections: ConnectionOption[];
 }) {
+  const t = useT();
   switch (type) {
     case "link":
       return (

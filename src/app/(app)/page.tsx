@@ -5,11 +5,12 @@ import { PagesManager } from "@/components/pages/pages-manager";
 import { db } from "@/db";
 import { page } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
 
 export default async function HomePage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
+  const t = await getT();
 
   const pages = await db
     .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })

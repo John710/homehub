@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/providers/i18n-provider";
 import type { WidgetData } from "@/lib/widgets";
 import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
@@ -20,6 +20,7 @@ export function WidgetCard({
   onUpdate: (widget: WidgetData) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
 
   return (
