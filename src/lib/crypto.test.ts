@@ -26,7 +26,9 @@ describe("crypto: AES-256-GCM", () => {
   });
 
   it("не принимает обрезанный blob", () => {
-    expect(() => decryptSecret(Buffer.alloc(8).toString("base64"))).toThrow(/Некорректный secret blob/);
+    expect(() => decryptSecret(Buffer.alloc(8).toString("base64"))).toThrow(
+      /Некорректный secret blob/,
+    );
   });
 
   it("падает, если ключ не задан", () => {

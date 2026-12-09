@@ -1,7 +1,7 @@
 import dns from "node:dns";
-import { Agent, ProxyAgent, fetch } from "undici";
+import { Agent, fetch, ProxyAgent } from "undici";
 import { env } from "@/lib/env";
-import { SsrfError, assertAddressAllowed, assertUrlAllowed } from "@/lib/ssrf";
+import { assertAddressAllowed, assertUrlAllowed, SsrfError } from "@/lib/ssrf";
 
 /** Тип ответа undici-fetch (совместим с ProxyAgent). */
 type FetchResponse = Awaited<ReturnType<typeof fetch>>;
@@ -115,7 +115,11 @@ export interface HttpResponse {
   url: string;
 }
 
-async function readBody(response: FetchResponse, maxBytes: number, url: string): Promise<HttpResponse> {
+async function readBody(
+  response: FetchResponse,
+  maxBytes: number,
+  url: string,
+): Promise<HttpResponse> {
   const contentLength = Number(response.headers.get("content-length") ?? "0");
   if (contentLength > maxBytes) {
     await response.body?.cancel();
@@ -123,7 +127,13 @@ async function readBody(response: FetchResponse, maxBytes: number, url: string):
   }
 
   if (!response.body) {
-    return { status: response.status, headers: response.headers, body: Buffer.alloc(0), text: "", url };
+    return {
+      status: response.status,
+      headers: response.headers,
+      body: Buffer.alloc(0),
+      text: "",
+      url,
+    };
   }
 
   const reader = response.body.getReader();
@@ -150,7 +160,10 @@ async function readBody(response: FetchResponse, maxBytes: number, url: string):
   };
 }
 
-export async function httpRequest(url: string, options: HttpRequestOptions = {}): Promise<HttpResponse> {
+export async function httpRequest(
+  url: string,
+  options: HttpRequestOptions = {},
+): Promise<HttpResponse> {
   const {
     method = "GET",
     headers,
@@ -187,7 +200,10 @@ export async function httpRequest(url: string, options: HttpRequestOptions = {})
       if (err instanceof SsrfError) throw err;
       const cause = err instanceof Error ? (err as { cause?: unknown }).cause : undefined;
       if (cause instanceof SsrfError) throw cause;
-      throw new HttpError(502, `Ошибка запроса: ${err instanceof Error ? err.message : String(err)}`);
+      throw new HttpError(
+        502,
+        `Ошибка запроса: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
 
     const location = response.headers.get("location");
