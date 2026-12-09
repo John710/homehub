@@ -16,6 +16,22 @@ const ghostButtonClass =
 export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) {
   const [pages, setPages] = useState<PageSummary[]>(initialPages);
 
+  async function move(id: string, dir: -1 | 1) {
+    const index = pages.findIndex((p) => p.id === id);
+    const target = index + dir;
+    if (index < 0 || target < 0 || target >= pages.length) return;
+    const next = [...pages];
+    const swapped = next[index];
+    next[index] = next[target];
+    next[target] = swapped;
+    setPages(next);
+    await fetch("/api/pages/reorder", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids: next.map((p) => p.id) }),
+    });
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <CreatePageForm onCreated={(created) => setPages((prev) => [...prev, created])} />
@@ -24,10 +40,13 @@ export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) 
         <p className="text-sm opacity-60">{t("pages.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {pages.map((item) => (
+          {pages.map((item, index) => (
             <PageRow
               key={item.id}
               page={item}
+              canUp={index > 0}
+              canDown={index < pages.length - 1}
+              onMove={(dir) => void move(item.id, dir)}
               onRenamed={(updated) =>
                 setPages((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
               }
@@ -100,10 +119,16 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
 
 function PageRow({
   page,
+  canUp,
+  canDown,
+  onMove,
   onRenamed,
   onDeleted,
 }: {
   page: PageSummary;
+  canUp: boolean;
+  canDown: boolean;
+  onMove: (dir: -1 | 1) => void;
   onRenamed: (page: PageSummary) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -186,6 +211,24 @@ function PageRow({
         {page.title}
       </Link>
       <div className="flex gap-2">
+        <button
+          type="button"
+          className={ghostButtonClass}
+          disabled={!canUp}
+          title={t("pages.moveUp")}
+          onClick={() => onMove(-1)}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          className={ghostButtonClass}
+          disabled={!canDown}
+          title={t("pages.moveDown")}
+          onClick={() => onMove(1)}
+        >
+          ↓
+        </button>
         <button type="button" className={ghostButtonClass} onClick={() => setEditing(true)}>
           {t("pages.rename")}
         </button>

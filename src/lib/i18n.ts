@@ -35,6 +35,8 @@ const ru = {
   "pages.empty": "Пока нет страниц. Создайте первую.",
   "pages.titlePlaceholder": "Название страницы",
   "pages.template": "Шаблон",
+  "pages.moveUp": "Выше",
+  "pages.moveDown": "Ниже",
   "pages.create": "Создать",
   "pages.creating": "Создание…",
   "pages.open": "Открыть",
