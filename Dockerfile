@@ -9,6 +9,10 @@ FROM node:26-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# Next.js читает env при сборке route handlers. Значение нужно только для
+# сборки и в runtime-образ не попадает: стадия run переменные не наследует,
+# там AUTH_SECRET приходит из .env.
+ENV AUTH_SECRET=build-only-placeholder-not-a-real-secret
 RUN npm run build
 
 FROM node:26-alpine AS run

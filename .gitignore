@@ -39,6 +39,9 @@ yarn-error.log*
 /data
 /tmp
 
+# локальные скрипты проверки (Sharrowkin)
+/.sharrowkin
+
 # vercel
 .vercel
 
