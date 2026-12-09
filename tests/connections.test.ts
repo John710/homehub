@@ -1,12 +1,13 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { buildAuth, sameOrigin } from "@/lib/connections";
 
 describe("sameOrigin", () => {
   it("совпадает по схеме/хосту/порту", () => {
-    expect(sameOrigin("https://ha.local/api", "https://ha.local")).toBe(true);
-    expect(sameOrigin("https://ha.local:8443/api", "https://ha.local")).toBe(false);
-    expect(sameOrigin("http://ha.local/api", "https://ha.local")).toBe(false);
-    expect(sameOrigin("https://evil.local/api", "https://ha.local")).toBe(false);
+    assert.equal(sameOrigin("https://ha.local/api", "https://ha.local"), true);
+    assert.equal(sameOrigin("https://ha.local:8443/api", "https://ha.local"), false);
+    assert.equal(sameOrigin("http://ha.local/api", "https://ha.local"), false);
+    assert.equal(sameOrigin("https://evil.local/api", "https://ha.local"), false);
   });
 });
 
@@ -14,22 +15,25 @@ describe("buildAuth", () => {
   const extra = {};
 
   it("bearer добавляет Authorization только для своего origin", () => {
-    expect(
+    assert.deepEqual(
       buildAuth("bearer", "s3cr3t", extra, "https://ha.local/api", "https://ha.local").headers,
-    ).toEqual({ Authorization: "Bearer s3cr3t" });
-    expect(
+      { Authorization: "Bearer s3cr3t" },
+    );
+    assert.deepEqual(
       buildAuth("bearer", "s3cr3t", extra, "https://evil.local/api", "https://ha.local").headers,
-    ).toEqual({});
+      {},
+    );
   });
 
   it("apikey_header использует свой или дефолтный заголовок", () => {
-    expect(buildAuth("apikey_header", "k", {}, "https://x/api", "https://x").headers).toEqual({
+    assert.deepEqual(buildAuth("apikey_header", "k", {}, "https://x/api", "https://x").headers, {
       "X-API-Key": "k",
     });
-    expect(
+    assert.deepEqual(
       buildAuth("apikey_header", "k", { headerName: "X-Token" }, "https://x/api", "https://x")
         .headers,
-    ).toEqual({ "X-Token": "k" });
+      { "X-Token": "k" },
+    );
   });
 
   it("token_query добавляет параметр к URL", () => {
@@ -40,13 +44,13 @@ describe("buildAuth", () => {
       "https://x/api?q=1",
       "https://x",
     );
-    expect(headers).toEqual({});
-    expect(url).toContain("access_token=t");
-    expect(url).toContain("q=1");
+    assert.deepEqual(headers, {});
+    assert.ok(url.includes("access_token=t"));
+    assert.ok(url.includes("q=1"));
   });
 
   it("без секрета или при none ничего не добавляет", () => {
-    expect(buildAuth("bearer", null, {}, "https://x/api", "https://x").headers).toEqual({});
-    expect(buildAuth("none", "s", {}, "https://x/api", "https://x").headers).toEqual({});
+    assert.deepEqual(buildAuth("bearer", null, {}, "https://x/api", "https://x").headers, {});
+    assert.deepEqual(buildAuth("none", "s", {}, "https://x/api", "https://x").headers, {});
   });
 });
