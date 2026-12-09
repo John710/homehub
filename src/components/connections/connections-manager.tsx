@@ -4,6 +4,15 @@ import { useState } from "react";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { t } from "@/lib/i18n";
 import { INFRA_PROVIDERS } from "@/lib/infra";
+import { INTEGRATION_PACKS } from "@/lib/integrations";
+
+type Preset = (typeof INFRA_PROVIDERS)[number] | (typeof INTEGRATION_PACKS)[number];
+
+function presetsFor(kind: string): Preset[] {
+  if (kind === "infra") return INFRA_PROVIDERS;
+  if (kind === "pack") return INTEGRATION_PACKS;
+  return [];
+}
 
 const inputClass =
   "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
@@ -73,7 +82,7 @@ export function ConnectionsManager({
   }
 
   function onProviderChange(providerId: string) {
-    const provider = INFRA_PROVIDERS.find((p) => p.id === providerId);
+    const provider = presetsFor(form.providerKind).find((p) => p.id === providerId);
     if (!provider) {
       set("providerId", providerId);
       return;
@@ -159,10 +168,7 @@ export function ConnectionsManager({
     if (editingId === id) reset();
   }
 
-  const selectedProvider =
-    form.providerKind === "infra"
-      ? INFRA_PROVIDERS.find((p) => p.id === form.providerId)
-      : undefined;
+  const selectedPreset = presetsFor(form.providerKind).find((p) => p.id === form.providerId);
 
   return (
     <div className="flex flex-col gap-6">
@@ -193,7 +199,7 @@ export function ConnectionsManager({
               <label htmlFor="connection-provider" className="opacity-70">
                 {t("connections.provider")}
               </label>
-              {form.providerKind === "infra" ? (
+              {presetsFor(form.providerKind).length > 0 ? (
                 <select
                   id="connection-provider"
                   className={inputClass}
@@ -202,7 +208,7 @@ export function ConnectionsManager({
                   required
                 >
                   <option value="">—</option>
-                  {INFRA_PROVIDERS.map((p) => (
+                  {presetsFor(form.providerKind).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -231,9 +237,9 @@ export function ConnectionsManager({
           />
         </label>
 
-        {selectedProvider ? (
+        {selectedPreset ? (
           <p className="text-sm opacity-60">
-            {t("connections.authPreset")}: {AUTH_TYPE_LABELS[selectedProvider.authType]}
+            {t("connections.authPreset")}: {AUTH_TYPE_LABELS[selectedPreset.authType]}
           </p>
         ) : (
           <label className={labelClass}>
@@ -265,7 +271,7 @@ export function ConnectionsManager({
         )}
 
         {/* Свой заголовок/параметр — только для «прочих» подключений. */}
-        {!selectedProvider && form.authType === "apikey_header" && (
+        {!selectedPreset && form.authType === "apikey_header" && (
           <label className={labelClass}>
             <span className="opacity-70">{t("connections.headerName")}</span>
             <input
@@ -275,7 +281,7 @@ export function ConnectionsManager({
             />
           </label>
         )}
-        {!selectedProvider && form.authType === "token_query" && (
+        {!selectedPreset && form.authType === "token_query" && (
           <label className={labelClass}>
             <span className="opacity-70">{t("connections.paramName")}</span>
             <input
@@ -289,7 +295,7 @@ export function ConnectionsManager({
         {form.authType !== "none" && (
           <label className={labelClass}>
             <span className="opacity-70">
-              {selectedProvider?.secretLabel ?? t("connections.secret")}
+              {selectedPreset?.secretLabel ?? t("connections.secret")}
               {editingId ? ` (${t("connections.secretKeep")})` : ""}
             </span>
             <input
@@ -297,10 +303,10 @@ export function ConnectionsManager({
               type="password"
               value={form.secret}
               onChange={(e) => set("secret", e.target.value)}
-              placeholder={selectedProvider?.secretPlaceholder}
+              placeholder={selectedPreset?.secretPlaceholder}
             />
-            {selectedProvider?.secretHelp && (
-              <span className="text-xs opacity-60">{selectedProvider.secretHelp}</span>
+            {selectedPreset?.secretHelp && (
+              <span className="text-xs opacity-60">{selectedPreset.secretHelp}</span>
             )}
           </label>
         )}
