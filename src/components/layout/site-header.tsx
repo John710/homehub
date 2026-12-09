@@ -1,6 +1,5 @@
 import { LayoutGrid } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Link } from "@/i18n/navigation";
 import { CommandPalette, CommandPaletteButton } from "./command-palette";
@@ -38,7 +37,6 @@ export async function SiteHeader({ name, image }: { name: string; image?: string
           <CommandPaletteButton />
           <NotificationBell />
           <ProfileMenu name={name} image={image} />
-          <LocaleSwitcher />
           <ThemeToggle />
         </div>
       </div>

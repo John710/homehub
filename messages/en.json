@@ -67,7 +67,13 @@
     "empty": "No notifications"
   },
   "language": {
-    "label": "Language"
+    "label": "Language",
+    "theme": "Theme",
+    "mode": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    }
   },
   "profile": {
     "title": "Profile",
