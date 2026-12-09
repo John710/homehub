@@ -144,7 +144,12 @@
     "connection": "Connection",
     "connectionNone": "No connection",
     "body": "Request body",
-    "path": "Path"
+    "path": "Path",
+    "view": "View",
+    "view.list": "List",
+    "view.cards": "Cards",
+    "linkTitle": "Text",
+    "addLink": "Add link"
   },
   "connections": {
     "title": "Connections",

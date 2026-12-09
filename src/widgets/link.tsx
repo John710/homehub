@@ -1,18 +1,63 @@
 "use client";
 
+interface LinkItem {
+  url?: string;
+  title?: string;
+  icon?: string;
+}
+
+function readLinks(config: Record<string, unknown>): LinkItem[] {
+  return Array.isArray(config.links) ? (config.links as LinkItem[]) : [];
+}
+
 export function LinkWidget({ config }: { config: Record<string, unknown> }) {
-  const url = typeof config.url === "string" ? config.url : "#";
-  const label = typeof config.label === "string" && config.label ? config.label : url;
-  const icon = typeof config.icon === "string" ? config.icon : "";
+  const links = readLinks(config);
+  const view = config.view === "list" ? "list" : "cards";
+  const keyOf = (link: LinkItem) => `${link.url ?? ""}|${link.title ?? ""}|${link.icon ?? ""}`;
+
+  if (links.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center text-base-content/60 text-sm">
+        Нет ссылок
+      </div>
+    );
+  }
+
+  if (view === "list") {
+    return (
+      <ul className="flex flex-col">
+        {links.map((link) => (
+          <li key={keyOf(link)}>
+            <a
+              href={link.url || "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="widget-no-drag flex items-center gap-2 rounded-field px-2 py-1.5 hover:bg-base-200"
+            >
+              {link.icon ? <span className="text-lg leading-none">{link.icon}</span> : null}
+              <span className="truncate text-sm">{link.title || link.url}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  // Карточки: сетка максимум 3 в ширину виджета.
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="widget-no-drag flex h-full flex-col items-center justify-center gap-1 text-center hover:underline"
-    >
-      {icon ? <span className="text-2xl">{icon}</span> : null}
-      <span className="truncate px-2 text-sm font-medium">{label}</span>
-    </a>
+    <div className="grid grid-cols-3 gap-1">
+      {links.map((link) => (
+        <a
+          key={keyOf(link)}
+          href={link.url || "#"}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center hover:bg-base-200"
+        >
+          <span className="text-2xl leading-none">{link.icon || "🔗"}</span>
+          <span className="line-clamp-2 text-xs">{link.title || link.url}</span>
+        </a>
+      ))}
+    </div>
   );
 }

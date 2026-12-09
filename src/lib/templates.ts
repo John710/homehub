@@ -23,18 +23,15 @@ export const PAGE_TEMPLATES: PageTemplate[] = [
     widgets: [
       {
         type: "link",
-        config: { url: "https://example.com", label: "Ссылка 1" },
-        layout: { x: 0, y: 0, w: 2, h: 2 },
-      },
-      {
-        type: "link",
-        config: { url: "https://example.com", label: "Ссылка 2" },
-        layout: { x: 2, y: 0, w: 2, h: 2 },
-      },
-      {
-        type: "link",
-        config: { url: "https://example.com", label: "Ссылка 3" },
-        layout: { x: 4, y: 0, w: 2, h: 2 },
+        config: {
+          links: [
+            { url: "https://example.com", title: "Ссылка 1" },
+            { url: "https://example.com", title: "Ссылка 2" },
+            { url: "https://example.com", title: "Ссылка 3" },
+          ],
+          view: "cards",
+        },
+        layout: { x: 0, y: 0, w: 3, h: 2 },
       },
     ],
   },

@@ -15,9 +15,17 @@ const httpUrl = z
 
 export const configSchemas = {
   link: z.object({
-    url: httpUrl,
-    label: z.string().trim().max(120).optional(),
-    icon: z.string().trim().max(64).optional(),
+    links: z
+      .array(
+        z.object({
+          url: httpUrl,
+          title: z.string().trim().max(120).optional(),
+          icon: z.string().trim().max(64).optional(),
+        }),
+      )
+      .min(1)
+      .max(30),
+    view: z.enum(["cards", "list"]).default("cards"),
   }),
   note: z.object({
     text: z.string().max(4000),
@@ -93,7 +101,7 @@ export function validateWidgetConfig(
 export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case "link":
-      return { url: "", label: "" };
+      return { links: [{ url: "", title: "", icon: "" }], view: "cards" };
     case "note":
       return { text: "" };
     case "clock":
