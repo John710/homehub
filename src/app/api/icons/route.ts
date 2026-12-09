@@ -1,0 +1,115 @@
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { headers } from "next/headers";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { HttpError, httpRequest } from "@/lib/http";
+import {
+  guessIconRef,
+  type IconVariant,
+  SELFHST_INDEX_URL,
+  type SelfhstIcon,
+  searchIcons,
+  selfhstIconUrl,
+} from "@/lib/selfhst";
+import { SsrfError } from "@/lib/ssrf";
+import { uploadsDir } from "@/lib/uploads";
+
+/** Индекс selfh.st кэшируется в памяти процесса (живёт недолго, меняется редко). */
+let indexCache: { at: number; icons: SelfhstIcon[] } | null = null;
+const INDEX_TTL_MS = 12 * 60 * 60 * 1000;
+
+interface RawIcon {
+  Name?: string;
+  Reference?: string;
+  SVG?: string;
+  Light?: string;
+  Dark?: string;
+  Category?: string;
+  Tags?: string;
+}
+
+async function loadIcons(): Promise<SelfhstIcon[]> {
+  const now = Date.now();
+  if (indexCache && now - indexCache.at < INDEX_TTL_MS) return indexCache.icons;
+  const res = await httpRequest(SELFHST_INDEX_URL, {
+    timeoutMs: 15_000,
+    maxBytes: 4 * 1024 * 1024,
+  });
+  const raw = JSON.parse(res.text) as RawIcon[];
+  const icons: SelfhstIcon[] = raw
+    .filter((r) => typeof r.Reference === "string" && r.Reference.length > 0)
+    .map((r) => ({
+      name: r.Name ?? r.Reference ?? "",
+      ref: String(r.Reference),
+      svg: r.SVG === "Yes",
+      light: r.Light === "Yes",
+      dark: r.Dark === "Yes",
+      category: r.Category ?? "",
+      tags: r.Tags ?? "",
+    }));
+  indexCache = { at: now, icons };
+  return icons;
+}
+
+/** GET /api/icons?q=… — поиск по коллекции selfh.st. */
+export async function GET(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const q = new URL(request.url).searchParams.get("q") ?? "";
+  try {
+    const icons = await loadIcons();
+    return NextResponse.json({ icons: searchIcons(icons, q) });
+  } catch {
+    return NextResponse.json({ error: "INDEX_UNAVAILABLE" }, { status: 502 });
+  }
+}
+
+const installSchema = z
+  .object({
+    ref: z.string().trim().max(120).optional(),
+    image: z.string().trim().max(300).optional(),
+    variant: z.enum(["default", "light", "dark"]).optional(),
+  })
+  .refine((d) => Boolean(d.ref || d.image), { message: "Нужен ref или image" });
+
+const REF_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * POST /api/icons — скачать иконку selfh.st в наше хранилище (/api/uploads).
+ * Просим PNG: он есть у всех иконок и безопасен при прямой отдаче (в отличие от SVG).
+ */
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const parsed = installSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+  }
+
+  const ref = (parsed.data.ref ?? guessIconRef(parsed.data.image ?? "") ?? "").toLowerCase();
+  if (!REF_RE.test(ref)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+  const variant: IconVariant = parsed.data.variant ?? "default";
+  const url = selfhstIconUrl(ref, "png", variant);
+
+  try {
+    const res = await httpRequest(url, { timeoutMs: 10_000, maxBytes: 2 * 1024 * 1024 });
+    if (res.status !== 200) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    const filename = `${randomUUID()}.png`;
+    fs.writeFileSync(path.join(uploadsDir(), filename), res.body);
+    return NextResponse.json({ url: `/api/uploads/${filename}`, ref });
+  } catch (err) {
+    if (err instanceof SsrfError) {
+      return NextResponse.json({ error: "SSRF", message: err.message }, { status: 400 });
+    }
+    if (err instanceof HttpError) {
+      return NextResponse.json({ error: "HTTP", message: err.message }, { status: err.status });
+    }
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+}

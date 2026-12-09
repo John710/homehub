@@ -60,6 +60,19 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretPlaceholder: "пароль от LuCI",
     secretHelp: "HTTP Basic: имя пользователя ниже + пароль.",
   },
+  {
+    id: "docker",
+    name: "Docker",
+    description: "Контейнеры",
+    // Рекомендуется docker-socket-proxy (см. docker-compose.yml), а не прямой сокет.
+    defaultBaseUrl: "http://docker-socket-proxy:2375",
+    authType: "none",
+    defaultExtra: {},
+    statusPath: "/version",
+    secretLabel: "Токен",
+    secretHelp: "Оставьте пустым для socket-proxy без авторизации.",
+    docsUrl: "https://docs.docker.com/engine/api/",
+  },
 ];
 
 export function findInfraProvider(id: string): InfraProvider | undefined {

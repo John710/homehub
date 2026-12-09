@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { INFRA_PROVIDERS } from "@/lib/infra";
+import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
@@ -141,13 +143,25 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return { text: get("text") };
     case "clock":
       return { tz: get("tz"), format: get("format") || "24", view: get("view") || "digital" };
-    case "status":
+    case "status": {
+      const legacyUrl = get("url");
+      const rows = (Array.isArray(config.items) ? config.items : []).map((it) => {
+        const item = (it ?? {}) as { url?: unknown; label?: unknown };
+        return {
+          id: uid(),
+          url: item.url ? String(item.url) : "",
+          label: item.label ? String(item.label) : "",
+        };
+      });
+      if (rows.length === 0 && legacyUrl) {
+        rows.push({ id: uid(), url: legacyUrl, label: get("label") });
+      }
       return {
-        url: get("url"),
-        label: get("label"),
+        items: JSON.stringify(rows),
         method: get("method") || "GET",
         expectStatus: get("expectStatus") || "200",
       };
+    }
     case "api":
       return {
         url: get("url"),
@@ -162,6 +176,27 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         label: get("label"),
         method: get("method") || "GET",
         expectStatus: get("expectStatus") || "200",
+      };
+    case "container":
+      return {
+        connectionId: get("connectionId"),
+        mode: get("mode") || "single",
+        items: JSON.stringify(
+          (Array.isArray(config.items) ? config.items : []).map((it) => {
+            const item = (it ?? {}) as {
+              id?: unknown;
+              name?: unknown;
+              icon?: unknown;
+              url?: unknown;
+            };
+            return {
+              id: item.id ? String(item.id) : "",
+              name: item.name ? String(item.name) : "",
+              icon: item.icon ? String(item.icon) : "",
+              url: item.url ? String(item.url) : "",
+            };
+          }),
+        ),
       };
   }
 }
@@ -190,13 +225,22 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return { text: form.text };
     case "clock":
       return { tz: optional(form.tz), format: form.format, view: form.view };
-    case "status":
-      return {
-        url: form.url,
-        label: optional(form.label),
-        method: form.method,
-        expectStatus: Number(form.expectStatus) || 200,
-      };
+    case "status": {
+      let rows: StatusRow[] = [];
+      try {
+        const parsed = JSON.parse(form.items || "[]");
+        if (Array.isArray(parsed)) rows = parsed as StatusRow[];
+      } catch {
+        rows = [];
+      }
+      const items = rows
+        .map((row) => ({
+          url: normalizeUrl(row.url ?? ""),
+          label: row.label?.trim() ? row.label : undefined,
+        }))
+        .filter((row) => row.url.length > 0);
+      return { items, method: form.method, expectStatus: Number(form.expectStatus) || 200 };
+    }
     case "api":
       return {
         url: form.url,
@@ -212,6 +256,24 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         method: form.method,
         expectStatus: Number(form.expectStatus) || 200,
       };
+    case "container": {
+      let rows: ContainerRow[] = [];
+      try {
+        const parsed = JSON.parse(form.items || "[]");
+        if (Array.isArray(parsed)) rows = parsed as ContainerRow[];
+      } catch {
+        rows = [];
+      }
+      const items = rows
+        .filter((row) => row.id)
+        .map((row) => ({
+          id: row.id,
+          name: row.name?.trim() ? row.name : undefined,
+          icon: row.icon?.trim() ? row.icon : undefined,
+          url: normalizeUrl(row.url ?? "") || undefined,
+        }));
+      return { connectionId: optional(form.connectionId), mode: form.mode || "single", items };
+    }
   }
 }
 
@@ -386,23 +448,7 @@ function Fields({
     case "status":
       return (
         <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.url")}</span>
-            <input
-              className={inputClass}
-              value={form.url}
-              onChange={(e) => set("url", e.target.value)}
-              required
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.label}
-              onChange={(e) => set("label", e.target.value)}
-            />
-          </label>
+          <StatusRows form={form} set={set} />
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.method")}</span>
             <select
@@ -543,5 +589,346 @@ function Fields({
           </label>
         </>
       );
+    case "container":
+      return <ContainerFields form={form} set={set} connections={connections} />;
   }
+}
+
+interface ContainerRow {
+  id: string;
+  name: string;
+  icon: string;
+  url: string;
+  image?: string;
+}
+
+interface ContainerListItem {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+}
+
+function parseRows(value: string): ContainerRow[] {
+  try {
+    const parsed = JSON.parse(value || "[]");
+    if (Array.isArray(parsed)) {
+      return (parsed as ContainerRow[]).map((row) => ({
+        id: String(row.id ?? ""),
+        name: row.name ? String(row.name) : "",
+        icon: row.icon ? String(row.icon) : "",
+        url: row.url ? String(row.url) : "",
+        image: row.image ? String(row.image) : undefined,
+      }));
+    }
+  } catch {
+    // пустой/битый JSON — считаем, что строк нет
+  }
+  return [];
+}
+
+function stateDot(state: string): string {
+  if (state === "running") return "bg-success";
+  if (state === "paused" || state === "restarting") return "bg-warning";
+  if (state === "exited" || state === "dead" || state === "created") return "bg-error";
+  return "bg-base-content/40";
+}
+
+interface StatusRow {
+  id: string;
+  url: string;
+  label: string;
+}
+
+/** Редактор списка адресов виджета «Аптайм». */
+function StatusRows({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  let rows: StatusRow[] = [];
+  try {
+    const parsed = JSON.parse(form.items || "[]");
+    if (Array.isArray(parsed)) rows = parsed as StatusRow[];
+  } catch {
+    rows = [];
+  }
+
+  function update(next: StatusRow[]) {
+    set("items", JSON.stringify(next));
+  }
+
+  function change(id: string, key: "url" | "label", value: string) {
+    update(rows.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.map((row) => (
+        <div key={row.id} className="flex flex-col gap-2 rounded-box border border-base-300 p-2">
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.url")}</span>
+            <input
+              className={inputClass}
+              value={row.url}
+              onChange={(e) => change(row.id, "url", e.target.value)}
+              required
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={row.label}
+              onChange={(e) => change(row.id, "label", e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={`${ghostButtonClass} self-end text-error`}
+            onClick={() => update(rows.filter((one) => one.id !== row.id))}
+          >
+            {t("builder.delete")}
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className={`${ghostButtonClass} self-start`}
+        onClick={() => update([...rows, { id: uid(), url: "", label: "" }])}
+      >
+        {t("field.addLink")}
+      </button>
+    </div>
+  );
+}
+
+/** Поля виджета «Контейнеры»: подключение, режим и выбор контейнеров с иконками. */
+function ContainerFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const dockerConnections = connections.filter((c) => c.providerId === "docker");
+  const [rows, setRows] = useState<ContainerRow[]>(() => parseRows(form.items));
+  const [available, setAvailable] = useState<ContainerListItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+
+  function commit(next: ContainerRow[]) {
+    rowsRef.current = next;
+    setRows(next);
+    set("items", JSON.stringify(next));
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: перезагрузка по смене подключения
+  useEffect(() => {
+    if (!form.connectionId) {
+      setAvailable([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void (async () => {
+      try {
+        const res = await fetch("/api/docker", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ connectionId: form.connectionId, op: "list" }),
+        });
+        const data = (await res.json()) as { containers?: ContainerListItem[]; message?: string };
+        if (!active) return;
+        if (!res.ok) {
+          setError(data.message ?? t("common.genericError"));
+          setAvailable([]);
+          return;
+        }
+        setAvailable(data.containers ?? []);
+      } catch {
+        if (active) setError(t("common.genericError"));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [form.connectionId]);
+
+  /** Скачивает угаданную иконку selfh.st и подставляет её в строку. */
+  async function autoIcon(id: string, image: string) {
+    const ref = guessIconRef(image);
+    if (!ref) return;
+    try {
+      const res = await fetch("/api/icons", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ image }),
+      });
+      const data = (await res.json()) as { url?: string };
+      if (!res.ok || !data.url) return;
+      commit(rowsRef.current.map((r) => (r.id === id ? { ...r, icon: data.url as string } : r)));
+    } catch {
+      // иконку не нашли — пользователь выберет вручную
+    }
+  }
+
+  function toggle(container: ContainerListItem) {
+    const id = container.name || container.id;
+    const single = form.mode !== "grid";
+    const exists = rowsRef.current.find((r) => r.id === id);
+    if (exists) {
+      commit(single ? [] : rowsRef.current.filter((r) => r.id !== id));
+      return;
+    }
+    const row: ContainerRow = {
+      id,
+      name: container.name,
+      icon: "",
+      url: "",
+      image: container.image,
+    };
+    commit(single ? [row] : [...rowsRef.current, row]);
+    void autoIcon(id, container.image);
+  }
+
+  const selectedIds = new Set(rows.map((r) => r.id));
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">Подключение Docker</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => set("connectionId", e.target.value)}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {dockerConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {dockerConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">
+          Добавьте подключение Docker в «Настройки → Подключения».
+        </p>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">Режим</span>
+        <select
+          className={inputClass}
+          value={form.mode}
+          onChange={(e) => set("mode", e.target.value)}
+        >
+          <option value="single">Один контейнер</option>
+          <option value="grid">Иконки</option>
+        </select>
+      </label>
+
+      {rows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <div
+              key={row.id}
+              className="flex flex-col gap-2 rounded-box border border-base-300 p-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-sm">{row.name || row.id}</span>
+                <button
+                  type="button"
+                  className={`${ghostButtonClass} text-error`}
+                  onClick={() => commit(rowsRef.current.filter((r) => r.id !== row.id))}
+                >
+                  {t("builder.delete")}
+                </button>
+              </div>
+              <label className={labelClass}>
+                <span className="text-base-content/60">Название</span>
+                <input
+                  className={inputClass}
+                  value={row.name}
+                  onChange={(e) =>
+                    commit(
+                      rowsRef.current.map((r) =>
+                        r.id === row.id ? { ...r, name: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">Ссылка на веб-интерфейс</span>
+                <input
+                  className={inputClass}
+                  placeholder="https://…"
+                  value={row.url}
+                  onChange={(e) =>
+                    commit(
+                      rowsRef.current.map((r) =>
+                        r.id === row.id ? { ...r, url: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <div className={labelClass}>
+                <span className="text-base-content/60">{t("field.icon")}</span>
+                <IconPicker
+                  value={row.icon}
+                  query={guessIconRef(row.image ?? row.name)}
+                  onChange={(url) =>
+                    commit(rowsRef.current.map((r) => (r.id === row.id ? { ...r, icon: url } : r)))
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1">
+        <span className="text-base-content/60 text-xs">{loading ? "Загрузка…" : "Контейнеры"}</span>
+        {error && <span className="text-error text-xs">{error}</span>}
+        {!loading && !error && form.connectionId && available.length === 0 && (
+          <span className="text-base-content/60 text-xs">Контейнеры не найдены</span>
+        )}
+        <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
+          {available.map((c) => {
+            const id = c.name || c.id;
+            const selected = selectedIds.has(id);
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className={`flex w-full items-center gap-2 rounded-field px-2 py-1 text-left text-sm hover:bg-base-200 ${selected ? "bg-base-200" : ""}`}
+                  onClick={() => toggle(c)}
+                >
+                  <span
+                    className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${stateDot(c.state)}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="shrink-0 text-base-content/50 text-xs">{c.state}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
 }

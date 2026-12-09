@@ -215,8 +215,8 @@ export function GridBoard({
       w: w.layout.w,
       h: w.layout.h,
     }));
-    // У часов карточка квадратная.
-    const [w, h] = type === "clock" ? [3, 3] : [3, 2];
+    // У часов карточка квадратная; контейнеру нужно чуть больше места.
+    const [w, h] = type === "clock" ? [3, 3] : type === "container" ? [4, 3] : [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });
   }
 
