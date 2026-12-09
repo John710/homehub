@@ -15,8 +15,7 @@ export interface ConnectionOption {
   baseUrl: string;
 }
 
-const toolButtonClass =
-  "rounded-md border border-black/10 px-3 py-1.5 text-sm transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10";
+const toolButtonClass = "btn btn-ghost btn-sm";
 
 /** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
 const DEFAULT_COLUMNS = 12;
@@ -159,7 +158,7 @@ export function GridBoard({
   return (
     <div className="flex flex-col gap-4">
       <div className="widget-no-drag flex flex-wrap items-center gap-2">
-        <span className="text-sm opacity-60">{t("builder.add")}:</span>
+        <span className="text-base-content/60 text-sm">{t("builder.add")}:</span>
         {WIDGET_TYPES.map((type) => (
           <button
             key={type}
@@ -187,7 +186,7 @@ export function GridBoard({
         ))}
       </div>
 
-      {widgets.length === 0 && <p className="text-sm opacity-60">{t("builder.empty")}</p>}
+      {widgets.length === 0 && <p className="text-base-content/60 text-sm">{t("builder.empty")}</p>}
     </div>
   );
 }

@@ -2,10 +2,10 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-3xl font-semibold">404</h1>
-      <p className="opacity-60">Страница не найдена.</p>
-      <Link href="/" className="text-sm underline">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="font-semibold font-serif text-3xl">404</h1>
+      <p className="text-base-content/60">Страница не найдена.</p>
+      <Link href="/" className="btn btn-primary btn-sm">
         На главную
       </Link>
     </div>

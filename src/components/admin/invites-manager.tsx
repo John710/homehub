@@ -4,19 +4,24 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import type { InviteSummary } from "@/lib/invites";
 
-const inputClass =
-  "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
+const inputClass = "input w-full";
+const selectClass = "select w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
-const buttonClass =
-  "rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
-const ghostButtonClass =
-  "rounded-md border border-black/10 px-3 py-2 text-sm transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/15 dark:hover:bg-white/10";
+const labelTextClass = "text-base-content/60";
+const buttonClass = "btn btn-primary";
+const ghostButtonClass = "btn btn-ghost btn-sm";
 
 const STATUS_LABELS = {
   active: "invites.statusActive",
   used: "invites.statusUsed",
   expired: "invites.statusExpired",
 } as const;
+
+const STATUS_BADGE: Record<InviteSummary["status"], string> = {
+  active: "badge badge-success",
+  used: "badge badge-ghost",
+  expired: "badge badge-warning",
+};
 
 export function InvitesManager({ initialInvites }: { initialInvites: InviteSummary[] }) {
   const [invites, setInvites] = useState(initialInvites);
@@ -56,17 +61,17 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
     <div className="flex flex-col gap-6">
       <form
         onSubmit={create}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-black/10 p-4 dark:border-white/15"
+        className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-4"
       >
-        <label className={labelClass}>
-          <span className="opacity-70">{t("invites.role")}</span>
-          <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value)}>
+        <label className={`${labelClass} max-w-48`}>
+          <span className={labelTextClass}>{t("invites.role")}</span>
+          <select className={selectClass} value={role} onChange={(e) => setRole(e.target.value)}>
             <option value="user">{t("invites.roleUser")}</option>
             <option value="admin">{t("invites.roleAdmin")}</option>
           </select>
         </label>
-        <label className={labelClass}>
-          <span className="opacity-70">{t("invites.expiresDays")}</span>
+        <label className={`${labelClass} max-w-56`}>
+          <span className={labelTextClass}>{t("invites.expiresDays")}</span>
           <input
             className={inputClass}
             type="number"
@@ -78,25 +83,26 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
         <button type="submit" className={buttonClass} disabled={pending}>
           {t("invites.create")}
         </button>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-error text-sm">{error}</p>}
       </form>
 
       {invites.length === 0 ? (
-        <p className="text-sm opacity-60">{t("invites.empty")}</p>
+        <p className="text-base-content/60 text-sm">{t("invites.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {invites.map((inv) => (
             <li
               key={inv.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-black/10 px-3 py-2 dark:border-white/15"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2"
             >
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col gap-1">
                 <code className="truncate text-sm">{inv.code}</code>
-                <span className="text-xs opacity-60">
-                  {inv.role} · {t(STATUS_LABELS[inv.status])}
+                <span className="flex items-center gap-2 text-base-content/60 text-xs">
+                  {inv.role}
+                  <span className={STATUS_BADGE[inv.status]}>{t(STATUS_LABELS[inv.status])}</span>
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-1">
                 <button
                   type="button"
                   className={ghostButtonClass}
@@ -106,7 +112,7 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
                 </button>
                 <button
                   type="button"
-                  className={`${ghostButtonClass} text-red-600 dark:text-red-400`}
+                  className={`${ghostButtonClass} text-error`}
                   onClick={() => void remove(inv.id)}
                 >
                   {t("invites.delete")}

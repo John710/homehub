@@ -6,13 +6,12 @@ import { t } from "@/lib/i18n";
 import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
 import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
 
-const inputClass =
-  "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
+const inputClass = "input w-full";
+const selectClass = "select w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
-const buttonClass =
-  "rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
-const ghostButtonClass =
-  "rounded-md border border-black/10 px-3 py-2 text-sm transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/15 dark:hover:bg-white/10";
+const labelTextClass = "text-base-content/60";
+const buttonClass = "btn btn-primary";
+const ghostButtonClass = "btn btn-ghost btn-sm";
 
 const AUTH_TYPE_LABELS: Record<AuthType, string> = {
   none: "нет",
@@ -215,18 +214,18 @@ export function ConnectionsManager({
     <div className="flex flex-col gap-6">
       <form
         onSubmit={submit}
-        className="flex flex-col gap-3 rounded-xl border border-black/10 p-4 dark:border-white/15"
+        className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4"
       >
-        <h2 className="text-base font-semibold">
+        <h2 className="font-serif text-base font-semibold">
           {editingId ? t("connections.edit") : t("connections.new")}
         </h2>
 
         {!editingId && (
           <>
             <label className={labelClass}>
-              <span className="opacity-70">{t("connections.kind")}</span>
+              <span className={labelTextClass}>{t("connections.kind")}</span>
               <select
-                className={inputClass}
+                className={selectClass}
                 value={form.kind}
                 onChange={(e) => onKindChange(e.target.value as Kind)}
               >
@@ -236,13 +235,13 @@ export function ConnectionsManager({
             </label>
 
             <div className={labelClass}>
-              <label htmlFor="connection-provider" className="opacity-70">
+              <label htmlFor="connection-provider" className={labelTextClass}>
                 {t("connections.provider")}
               </label>
               {form.kind === "infra" ? (
                 <select
                   id="connection-provider"
-                  className={inputClass}
+                  className={selectClass}
                   value={form.providerId}
                   onChange={(e) => onInfraProvider(e.target.value)}
                   required
@@ -257,7 +256,7 @@ export function ConnectionsManager({
               ) : (
                 <select
                   id="connection-provider"
-                  className={inputClass}
+                  className={selectClass}
                   value={form.custom ? CUSTOM : form.providerId}
                   onChange={(e) => onPackPreset(e.target.value)}
                 >
@@ -274,7 +273,7 @@ export function ConnectionsManager({
 
             {form.kind === "pack" && form.custom && (
               <label className={labelClass}>
-                <span className="opacity-70">{t("connections.providerId")}</span>
+                <span className={labelTextClass}>{t("connections.providerId")}</span>
                 <input
                   className={inputClass}
                   value={form.providerId}
@@ -287,7 +286,7 @@ export function ConnectionsManager({
         )}
 
         <label className={labelClass}>
-          <span className="opacity-70">{t("connections.baseUrl")}</span>
+          <span className={labelTextClass}>{t("connections.baseUrl")}</span>
           <input
             className={inputClass}
             value={form.baseUrl}
@@ -297,14 +296,14 @@ export function ConnectionsManager({
         </label>
 
         {selectedPreset ? (
-          <p className="text-sm opacity-60">
+          <p className="text-base-content/60 text-sm">
             {t("connections.authPreset")}: {AUTH_TYPE_LABELS[selectedPreset.authType]}
           </p>
         ) : (
           <label className={labelClass}>
-            <span className="opacity-70">{t("connections.authType")}</span>
+            <span className={labelTextClass}>{t("connections.authType")}</span>
             <select
-              className={inputClass}
+              className={selectClass}
               value={form.authType}
               onChange={(e) => set("authType", e.target.value as AuthType)}
             >
@@ -320,7 +319,7 @@ export function ConnectionsManager({
         {/* Имя пользователя нужно только для basic (например, OpenWrt). */}
         {form.authType === "basic" && (
           <label className={labelClass}>
-            <span className="opacity-70">{t("connections.username")}</span>
+            <span className={labelTextClass}>{t("connections.username")}</span>
             <input
               className={inputClass}
               value={form.username}
@@ -332,7 +331,7 @@ export function ConnectionsManager({
         {/* Свой заголовок/параметр — только для произвольных подключений. */}
         {!selectedPreset && form.authType === "apikey_header" && (
           <label className={labelClass}>
-            <span className="opacity-70">{t("connections.headerName")}</span>
+            <span className={labelTextClass}>{t("connections.headerName")}</span>
             <input
               className={inputClass}
               value={form.headerName}
@@ -342,7 +341,7 @@ export function ConnectionsManager({
         )}
         {!selectedPreset && form.authType === "token_query" && (
           <label className={labelClass}>
-            <span className="opacity-70">{t("connections.paramName")}</span>
+            <span className={labelTextClass}>{t("connections.paramName")}</span>
             <input
               className={inputClass}
               value={form.paramName}
@@ -353,7 +352,7 @@ export function ConnectionsManager({
 
         {form.authType !== "none" && (
           <label className={labelClass}>
-            <span className="opacity-70">
+            <span className={labelTextClass}>
               {selectedPreset?.secretLabel ?? t("connections.secret")}
               {editingId ? ` (${t("connections.secretKeep")})` : ""}
             </span>
@@ -365,12 +364,12 @@ export function ConnectionsManager({
               placeholder={selectedPreset?.secretPlaceholder}
             />
             {selectedPreset?.secretHelp && (
-              <span className="text-xs opacity-60">{selectedPreset.secretHelp}</span>
+              <span className="text-base-content/60 text-xs">{selectedPreset.secretHelp}</span>
             )}
           </label>
         )}
 
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-error text-sm">{error}</p>}
 
         <div className="flex justify-end gap-2">
           {editingId && (
@@ -385,24 +384,24 @@ export function ConnectionsManager({
       </form>
 
       {connections.length === 0 ? (
-        <p className="text-sm opacity-60">{t("connections.empty")}</p>
+        <p className="text-base-content/60 text-sm">{t("connections.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {connections.map((c) => (
             <li
               key={c.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-black/10 px-3 py-2 dark:border-white/15"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2"
             >
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-medium">
                   {c.providerId}
                   {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
                 </span>
-                <span className="truncate text-xs opacity-60">
+                <span className="truncate text-base-content/60 text-xs">
                   {kindLabel(c.providerKind)} · {c.authType} · {c.baseUrl}
                 </span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-1">
                 <button
                   type="button"
                   className={ghostButtonClass}
@@ -416,7 +415,7 @@ export function ConnectionsManager({
                 </button>
                 <button
                   type="button"
-                  className={`${ghostButtonClass} text-red-600 dark:text-red-400`}
+                  className={`${ghostButtonClass} text-error`}
                   onClick={() => void remove(c.id)}
                 >
                   {t("connections.delete")}

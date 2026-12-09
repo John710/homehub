@@ -6,13 +6,11 @@ import { INFRA_PROVIDERS } from "@/lib/infra";
 import type { WidgetData, WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
-const inputClass =
-  "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
+const inputClass = "input w-full";
+const textareaClass = "textarea w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
-const buttonClass =
-  "rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
-const ghostButtonClass =
-  "rounded-md border border-black/10 px-3 py-2 text-sm transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10";
+const buttonClass = "btn btn-primary";
+const ghostButtonClass = "btn btn-ghost btn-sm";
 
 function initialForm(widget: WidgetData): Record<string, string> {
   const get = (key: string) => {
@@ -132,11 +130,11 @@ export function WidgetEditor({
     <div className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <form
         onSubmit={save}
-        className="flex w-full max-w-md flex-col gap-3 rounded-lg bg-white p-4 shadow-lg dark:bg-neutral-900"
+        className="flex w-full max-w-md flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
       >
         <h2 className="text-base font-semibold">{t("builder.edit")}</h2>
         <Fields type={widget.type} form={form} set={set} connections={connections} />
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-error text-sm">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={ghostButtonClass} onClick={onClose}>
             {t("builder.cancel")}
@@ -166,7 +164,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.url")}</span>
+            <span className="text-base-content/60">{t("field.url")}</span>
             <input
               className={inputClass}
               value={form.url}
@@ -175,7 +173,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.label")}</span>
+            <span className="text-base-content/60">{t("field.label")}</span>
             <input
               className={inputClass}
               value={form.label}
@@ -183,7 +181,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.icon")}</span>
+            <span className="text-base-content/60">{t("field.icon")}</span>
             <input
               className={inputClass}
               value={form.icon}
@@ -195,9 +193,9 @@ function Fields({
     case "note":
       return (
         <label className={labelClass}>
-          <span className="opacity-70">{t("field.text")}</span>
+          <span className="text-base-content/60">{t("field.text")}</span>
           <textarea
-            className={inputClass}
+            className={textareaClass}
             rows={6}
             value={form.text}
             onChange={(e) => set("text", e.target.value)}
@@ -208,7 +206,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.tz")}</span>
+            <span className="text-base-content/60">{t("field.tz")}</span>
             <input
               className={inputClass}
               placeholder="Europe/Moscow"
@@ -217,7 +215,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.format")}</span>
+            <span className="text-base-content/60">{t("field.format")}</span>
             <select
               className={inputClass}
               value={form.format}
@@ -233,7 +231,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.url")}</span>
+            <span className="text-base-content/60">{t("field.url")}</span>
             <input
               className={inputClass}
               value={form.url}
@@ -242,7 +240,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.title")}</span>
+            <span className="text-base-content/60">{t("field.title")}</span>
             <input
               className={inputClass}
               value={form.title}
@@ -255,7 +253,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.url")}</span>
+            <span className="text-base-content/60">{t("field.url")}</span>
             <input
               className={inputClass}
               value={form.url}
@@ -264,7 +262,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.label")}</span>
+            <span className="text-base-content/60">{t("field.label")}</span>
             <input
               className={inputClass}
               value={form.label}
@@ -272,7 +270,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.method")}</span>
+            <span className="text-base-content/60">{t("field.method")}</span>
             <select
               className={inputClass}
               value={form.method}
@@ -283,7 +281,7 @@ function Fields({
             </select>
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.expectStatus")}</span>
+            <span className="text-base-content/60">{t("field.expectStatus")}</span>
             <input
               className={inputClass}
               type="number"
@@ -299,7 +297,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.url")}</span>
+            <span className="text-base-content/60">{t("field.url")}</span>
             <input
               className={inputClass}
               value={form.url}
@@ -308,7 +306,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.connection")}</span>
+            <span className="text-base-content/60">{t("field.connection")}</span>
             <select
               className={inputClass}
               value={form.connectionId}
@@ -323,7 +321,7 @@ function Fields({
             </select>
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.method")}</span>
+            <span className="text-base-content/60">{t("field.method")}</span>
             <select
               className={inputClass}
               value={form.method}
@@ -334,9 +332,9 @@ function Fields({
             </select>
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.body")}</span>
+            <span className="text-base-content/60">{t("field.body")}</span>
             <textarea
-              className={inputClass}
+              className={textareaClass}
               rows={3}
               value={form.body}
               onChange={(e) => set("body", e.target.value)}
@@ -348,7 +346,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.connection")}</span>
+            <span className="text-base-content/60">{t("field.connection")}</span>
             <select
               className={inputClass}
               value={form.connectionId}
@@ -371,7 +369,7 @@ function Fields({
             </select>
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.path")}</span>
+            <span className="text-base-content/60">{t("field.path")}</span>
             <input
               className={inputClass}
               value={form.path}
@@ -380,7 +378,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.label")}</span>
+            <span className="text-base-content/60">{t("field.label")}</span>
             <input
               className={inputClass}
               value={form.label}
@@ -388,7 +386,7 @@ function Fields({
             />
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.method")}</span>
+            <span className="text-base-content/60">{t("field.method")}</span>
             <select
               className={inputClass}
               value={form.method}
@@ -399,7 +397,7 @@ function Fields({
             </select>
           </label>
           <label className={labelClass}>
-            <span className="opacity-70">{t("field.expectStatus")}</span>
+            <span className="text-base-content/60">{t("field.expectStatus")}</span>
             <input
               className={inputClass}
               type="number"

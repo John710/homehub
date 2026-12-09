@@ -15,8 +15,8 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-        <p className="mt-1 text-sm opacity-60">{t("settings.subtitle")}</p>
+        <h1 className="font-semibold font-serif text-2xl">{t("settings.title")}</h1>
+        <p className="mt-1 text-base-content/60 text-sm">{t("settings.subtitle")}</p>
       </div>
       <SettingsForm initialMode={mode} />
     </div>

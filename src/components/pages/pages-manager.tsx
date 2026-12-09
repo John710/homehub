@@ -6,12 +6,10 @@ import { t } from "@/lib/i18n";
 import type { PageSummary } from "@/lib/pages";
 import { PAGE_TEMPLATES } from "@/lib/templates";
 
-const inputClass =
-  "min-w-0 flex-1 rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
-const primaryButtonClass =
-  "rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
-const ghostButtonClass =
-  "rounded-md border border-black/10 px-3 py-2 text-sm transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/15 dark:hover:bg-white/10";
+const inputClass = "input w-full";
+const selectClass = "select w-full";
+const primaryButtonClass = "btn btn-primary";
+const ghostButtonClass = "btn btn-ghost btn-sm";
 
 export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) {
   const [pages, setPages] = useState<PageSummary[]>(initialPages);
@@ -37,7 +35,7 @@ export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) 
       <CreatePageForm onCreated={(created) => setPages((prev) => [...prev, created])} />
 
       {pages.length === 0 ? (
-        <p className="text-sm opacity-60">{t("pages.empty")}</p>
+        <p className="text-base-content/60 text-sm">{t("pages.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {pages.map((item, index) => (
@@ -89,7 +87,7 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
       <input
-        className={inputClass}
+        className={`${inputClass} max-w-xs`}
         placeholder={t("pages.titlePlaceholder")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -97,7 +95,7 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
         maxLength={80}
       />
       <select
-        className={inputClass}
+        className={`${selectClass} max-w-48`}
         value={template}
         onChange={(e) => setTemplate(e.target.value)}
         aria-label={t("pages.template")}
@@ -112,7 +110,7 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
       <button className={primaryButtonClass} type="submit" disabled={pending}>
         {pending ? t("pages.creating") : t("pages.create")}
       </button>
-      {error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="text-error text-sm">{error}</span>}
     </form>
   );
 }
@@ -173,9 +171,9 @@ function PageRow({
 
   if (editing) {
     return (
-      <li className="flex flex-wrap items-center gap-2 rounded-md border border-black/10 px-3 py-2 dark:border-white/15">
+      <li className="flex flex-wrap items-center gap-2 rounded-field border border-base-300 px-3 py-2">
         <input
-          className={inputClass}
+          className={`${inputClass} max-w-xs`}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={80}
@@ -199,18 +197,18 @@ function PageRow({
         >
           {t("pages.cancel")}
         </button>
-        {error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+        {error && <span className="text-error text-sm">{error}</span>}
       </li>
     );
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-md border border-black/10 px-3 py-2 dark:border-white/15">
-      <Link href={`/p/${page.slug}`} className="flex-1 truncate hover:underline">
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2">
+      <Link href={`/p/${page.slug}`} className="link-hover flex-1 truncate">
         {page.icon ? `${page.icon} ` : ""}
         {page.title}
       </Link>
-      <div className="flex gap-2">
+      <div className="flex gap-1">
         <button
           type="button"
           className={ghostButtonClass}
@@ -234,14 +232,13 @@ function PageRow({
         </button>
         <button
           type="button"
-          className={`${ghostButtonClass} text-red-600 dark:text-red-400`}
-          onClick={remove}
-          disabled={pending}
+          className={`${ghostButtonClass} text-error`}
+          onClick={() => void remove()}
         >
           {t("pages.delete")}
         </button>
       </div>
-      {error && <span className="text-sm text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="text-error text-sm">{error}</span>}
     </li>
   );
 }

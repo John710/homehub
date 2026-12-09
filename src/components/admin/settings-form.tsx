@@ -5,11 +5,9 @@ import { t } from "@/lib/i18n";
 
 type Mode = "open" | "invite" | "closed";
 
-const inputClass =
-  "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
+const selectClass = "select w-full max-w-md";
 const labelClass = "flex flex-col gap-1 text-sm";
-const buttonClass =
-  "rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
+const buttonClass = "btn btn-primary";
 
 export function SettingsForm({ initialMode }: { initialMode: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -40,12 +38,12 @@ export function SettingsForm({ initialMode }: { initialMode: Mode }) {
   return (
     <form
       onSubmit={save}
-      className="flex flex-col gap-3 rounded-xl border border-black/10 p-4 dark:border-white/15"
+      className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4"
     >
       <label className={labelClass}>
-        <span className="opacity-70">{t("settings.registration")}</span>
+        <span className="text-base-content/60">{t("settings.registration")}</span>
         <select
-          className={inputClass}
+          className={selectClass}
           value={mode}
           onChange={(e) => {
             setMode(e.target.value as Mode);
@@ -58,15 +56,13 @@ export function SettingsForm({ initialMode }: { initialMode: Mode }) {
         </select>
       </label>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-error text-sm">{error}</p>}
 
       <div className="flex items-center gap-3">
         <button className={buttonClass} type="submit" disabled={pending}>
           {t("settings.save")}
         </button>
-        {saved && (
-          <span className="text-sm text-green-600 dark:text-green-400">{t("settings.saved")}</span>
-        )}
+        {saved && <span className="text-success text-sm">{t("settings.saved")}</span>}
       </div>
     </form>
   );

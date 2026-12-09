@@ -32,7 +32,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1">
       <span className="text-2xl font-semibold tabular-nums">{time}</span>
-      <span className="text-xs opacity-60">{date}</span>
+      <span className="text-base-content/60 text-xs">{date}</span>
     </div>
   );
 }

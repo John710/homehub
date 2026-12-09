@@ -7,8 +7,7 @@ import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
 import { WidgetEditor } from "./widget-editor";
 
-const iconButtonClass =
-  "rounded px-1.5 py-0.5 text-xs leading-none transition-colors hover:bg-black/10 dark:hover:bg-white/15";
+const iconButtonClass = "btn btn-ghost btn-xs";
 
 export function WidgetCard({
   widget,
@@ -24,9 +23,9 @@ export function WidgetCard({
   const [editing, setEditing] = useState(false);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-black/10 bg-white shadow-sm dark:border-white/15 dark:bg-neutral-900">
-      <div className="widget-handle flex cursor-grab items-center justify-between gap-2 border-b border-black/10 px-2 py-1 dark:border-white/15">
-        <span className="truncate text-xs font-medium opacity-80">
+    <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
+      <div className="widget-handle flex cursor-grab items-center justify-between gap-2 border-base-300 border-b px-2 py-1">
+        <span className="truncate text-base-content/60 text-xs font-medium">
           {WIDGET_LABELS[widget.type]}
         </span>
         <span className="widget-no-drag flex gap-1">
@@ -40,7 +39,7 @@ export function WidgetCard({
           </button>
           <button
             type="button"
-            className={iconButtonClass}
+            className={`${iconButtonClass} text-error`}
             title={t("builder.delete")}
             onClick={() => {
               if (window.confirm(t("builder.confirmDelete"))) onDelete(widget.id);
