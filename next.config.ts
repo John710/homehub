@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
   env: {
     HOMEHUB_LOCALES: JSON.stringify(localesFromMessages()),
   },
+  // Браузеры по умолчанию просят /favicon.ico; отдаём нашу SVG-иконку.
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: true }];
+  },
 };
 
 export default withNextIntl(nextConfig);
