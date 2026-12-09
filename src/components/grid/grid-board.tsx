@@ -6,9 +6,11 @@ import type { GridStack } from "gridstack";
 import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { defaultWidgetConfig, WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
+import { findFreeSlot } from "@/lib/layout";
+import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
+import { WidgetEditor } from "./widget-editor";
 
 export interface ConnectionOption {
   id: string;
@@ -45,6 +47,11 @@ export function GridBoard({
   const [editing, setEditing] = useState(false);
   // Были ли изменения за сессию правки — чтобы спросить подтверждение на «Готово».
   const [dirty, setDirty] = useState(false);
+  // Создание виджета: тип и первая свободная ячейка; форма открывается сразу.
+  const [create, setCreate] = useState<{
+    type: WidgetType;
+    layout: { x: number; y: number; w: number; h: number };
+  } | null>(null);
   const gridEl = useRef<HTMLDivElement>(null);
   const grid = useRef<GridStack | null>(null);
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
@@ -144,16 +151,15 @@ export function GridBoard({
     });
   }
 
-  async function addWidget(type: WidgetType) {
-    const res = await fetch(`/api/pages/${pageId}/widgets`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ type, config: defaultWidgetConfig(type), layout: { w: 3, h: 2 } }),
-    });
-    if (!res.ok) return;
-    const { widget } = (await res.json()) as { widget: WidgetData };
-    setWidgets((prev) => [...prev, widget]);
-    setDirty(true);
+  /** Открывает форму нового виджета; место — первая свободная ячейка. */
+  function openCreate(type: WidgetType) {
+    const existing = widgetsRef.current.map((w) => ({
+      x: w.layout.x,
+      y: w.layout.y,
+      w: w.layout.w,
+      h: w.layout.h,
+    }));
+    setCreate({ type, layout: findFreeSlot(existing, 3, 2) });
   }
 
   async function deleteWidget(id: string) {
@@ -191,7 +197,7 @@ export function GridBoard({
               key={type}
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => void addWidget(type)}
+              onClick={() => openCreate(type)}
             >
               {WIDGET_LABELS[type]}
             </button>
@@ -219,6 +225,21 @@ export function GridBoard({
         <p className="text-base-content/60 text-sm">
           {editing ? t("builder.empty") : t("builder.emptyView")}
         </p>
+      )}
+
+      {create && (
+        <WidgetEditor
+          pageId={pageId}
+          type={create.type}
+          layout={create.layout}
+          connections={connections}
+          onClose={() => setCreate(null)}
+          onSaved={(saved) => {
+            setWidgets((prev) => [...prev, saved]);
+            setCreate(null);
+            setDirty(true);
+          }}
+        />
       )}
 
       {/* Плавающая кнопка (не занимает места сверху, как в Home Assistant). */}

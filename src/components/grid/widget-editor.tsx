@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { INFRA_PROVIDERS } from "@/lib/infra";
-import type { WidgetData, WidgetType } from "@/lib/widgets";
+import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
 const inputClass = "input w-full";
@@ -12,12 +12,101 @@ const labelClass = "flex flex-col gap-1 text-sm";
 const buttonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
-function initialForm(widget: WidgetData): Record<string, string> {
+interface WidgetLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Форма виджета. Работает и на создание (переданы type/layout/pageId), и на правку
+ * (передан widget): при создании сначала вводятся данные, потом виджет сохраняется.
+ */
+export function WidgetEditor({
+  connections,
+  onClose,
+  onSaved,
+  widget,
+  type,
+  pageId,
+  layout,
+}: {
+  connections: ConnectionOption[];
+  onClose: () => void;
+  onSaved: (widget: WidgetData) => void;
+  widget?: WidgetData;
+  type?: WidgetType;
+  pageId?: string;
+  layout?: WidgetLayout;
+}) {
+  const t = useTranslations();
+  const effectiveType = (widget?.type ?? type) as WidgetType;
+  const [form, setForm] = useState<Record<string, string>>(() =>
+    initialForm(effectiveType, widget?.config ?? defaultWidgetConfig(effectiveType)),
+  );
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function set(key: string, value: string) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      const config = buildConfig(effectiveType, form);
+      const res = widget
+        ? await fetch(`/api/widgets/${widget.id}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ config }),
+          })
+        : await fetch(`/api/pages/${pageId}/widgets`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ type: effectiveType, config, layout }),
+          });
+      if (!res.ok) throw new Error("request failed");
+      const { widget: saved } = (await res.json()) as { widget: WidgetData };
+      onSaved(saved);
+    } catch {
+      setError(t("common.genericError"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <form
+        onSubmit={save}
+        className="flex w-full max-w-md flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
+      >
+        <h2 className="font-semibold text-base">{t("builder.edit")}</h2>
+        <Fields type={effectiveType} form={form} set={set} connections={connections} />
+        {error && <p className="text-error text-sm">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={ghostButtonClass} onClick={onClose}>
+            {t("builder.cancel")}
+          </button>
+          <button type="submit" className={buttonClass} disabled={pending}>
+            {t("builder.save")}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function initialForm(type: WidgetType, config: Record<string, unknown>): Record<string, string> {
   const get = (key: string) => {
-    const value = widget.config[key];
+    const value = config[key];
     return value === undefined || value === null ? "" : String(value);
   };
-  switch (widget.type) {
+  switch (type) {
     case "link":
       return { url: get("url"), label: get("label"), icon: get("icon") };
     case "note":
@@ -85,68 +174,6 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         expectStatus: Number(form.expectStatus) || 200,
       };
   }
-}
-
-export function WidgetEditor({
-  widget,
-  connections,
-  onClose,
-  onSaved,
-}: {
-  widget: WidgetData;
-  connections: ConnectionOption[];
-  onClose: () => void;
-  onSaved: (widget: WidgetData) => void;
-}) {
-  const t = useTranslations();
-  const [form, setForm] = useState<Record<string, string>>(() => initialForm(widget));
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  function set(key: string, value: string) {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  }
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setPending(true);
-    try {
-      const res = await fetch(`/api/widgets/${widget.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ config: buildConfig(widget.type, form) }),
-      });
-      if (!res.ok) throw new Error("request failed");
-      const { widget: updated } = (await res.json()) as { widget: WidgetData };
-      onSaved(updated);
-    } catch {
-      setError(t("common.genericError"));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <div className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form
-        onSubmit={save}
-        className="flex w-full max-w-md flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
-      >
-        <h2 className="text-base font-semibold">{t("builder.edit")}</h2>
-        <Fields type={widget.type} form={form} set={set} connections={connections} />
-        {error && <p className="text-error text-sm">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" className={ghostButtonClass} onClick={onClose}>
-            {t("builder.cancel")}
-          </button>
-          <button type="submit" className={buttonClass} disabled={pending}>
-            {t("builder.save")}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
 }
 
 function Fields({
