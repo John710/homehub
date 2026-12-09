@@ -207,10 +207,15 @@ function PageRow({
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2">
-      <Link href={`/p/${page.slug}`} className="link-hover flex-1 truncate">
-        {page.icon ? `${page.icon} ` : ""}
-        {page.title}
-      </Link>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <Link href={`/p/${page.slug}`} className="link-hover truncate">
+          {page.icon ? `${page.icon} ` : ""}
+          {page.title}
+        </Link>
+        {page.isStart && (
+          <span className="badge badge-primary badge-sm shrink-0">{t("pages.start")}</span>
+        )}
+      </span>
       <div className="flex gap-1">
         <button
           type="button"
@@ -233,13 +238,15 @@ function PageRow({
         <button type="button" className={ghostButtonClass} onClick={() => setEditing(true)}>
           {t("pages.rename")}
         </button>
-        <button
-          type="button"
-          className={`${ghostButtonClass} text-error`}
-          onClick={() => void remove()}
-        >
-          {t("pages.delete")}
-        </button>
+        {!page.isStart && (
+          <button
+            type="button"
+            className={`${ghostButtonClass} text-error`}
+            onClick={() => void remove()}
+          >
+            {t("pages.delete")}
+          </button>
+        )}
       </div>
       {error && <span className="text-error text-sm">{error}</span>}
     </li>

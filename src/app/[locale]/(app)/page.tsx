@@ -2,29 +2,43 @@ import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PagesManager } from "@/components/pages/pages-manager";
+import { GridBoard } from "@/components/grid/grid-board";
 import { db } from "@/db";
-import { page } from "@/db/schema";
+import { integrationConnection, widget } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { ensureStartPage } from "@/lib/page-service";
+import { toWidgetData } from "@/lib/tenant";
 
-export default async function HomePage() {
+/** Стартовая страница: есть всегда, открывается по умолчанию на "/". */
+export default async function StartPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");
-  const t = await getTranslations();
 
-  const pages = await db
-    .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })
-    .from(page)
-    .where(eq(page.userId, session.user.id))
-    .orderBy(asc(page.position), asc(page.createdAt));
+  const t = await getTranslations();
+  const start = await ensureStartPage(session.user.id, t("pages.start"));
+
+  const widgets = await db
+    .select()
+    .from(widget)
+    .where(eq(widget.pageId, start.id))
+    .orderBy(asc(widget.layoutY), asc(widget.layoutX));
+  const connections = await db
+    .select({
+      id: integrationConnection.id,
+      providerId: integrationConnection.providerId,
+      baseUrl: integrationConnection.baseUrl,
+    })
+    .from(integrationConnection)
+    .where(eq(integrationConnection.userId, session.user.id));
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="mb-6">
-        <h1 className="font-semibold font-serif text-2xl">{t("pages.title")}</h1>
-        <p className="mt-1 text-base-content/60 text-sm">{t("pages.subtitle")}</p>
-      </div>
-      <PagesManager initialPages={pages} />
+    <div className="mx-auto max-w-6xl">
+      <h1 className="mb-4 font-semibold font-serif text-xl">{start.title}</h1>
+      <GridBoard
+        pageId={start.id}
+        initialWidgets={widgets.map(toWidgetData)}
+        connections={connections}
+      />
     </div>
   );
 }

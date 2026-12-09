@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { page } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { pageUpdateSchema } from "@/lib/pages";
+import { pageUpdateSchema, START_SLUG } from "@/lib/pages";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -42,13 +42,19 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   }
 
   const { id } = await params;
-  const [deleted] = await db
-    .delete(page)
-    .where(and(eq(page.id, id), eq(page.userId, session.user.id)))
-    .returning({ id: page.id });
 
-  if (!deleted) {
+  const row = await db
+    .select({ slug: page.slug })
+    .from(page)
+    .where(and(eq(page.id, id), eq(page.userId, session.user.id)))
+    .get();
+  if (!row) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
+  if (row.slug === START_SLUG) {
+    return NextResponse.json({ error: "START_PAGE" }, { status: 403 });
+  }
+
+  await db.delete(page).where(and(eq(page.id, id), eq(page.userId, session.user.id)));
   return NextResponse.json({ ok: true });
 }
