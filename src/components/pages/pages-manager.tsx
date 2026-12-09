@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import type { PageSummary } from "@/lib/pages";
+import { PAGE_TEMPLATES } from "@/lib/templates";
 
 const inputClass =
   "min-w-0 flex-1 rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
@@ -41,6 +42,7 @@ export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) 
 
 function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void }) {
   const [title, setTitle] = useState("");
+  const [template, setTemplate] = useState("blank");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +54,7 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
       const res = await fetch("/api/pages", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({ title, template }),
       });
       if (!res.ok) throw new Error("request failed");
       const { page } = (await res.json()) as { page: PageSummary };
@@ -75,6 +77,19 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
         required
         maxLength={80}
       />
+      <select
+        className={inputClass}
+        value={template}
+        onChange={(e) => setTemplate(e.target.value)}
+        aria-label={t("pages.template")}
+        title={t("pages.template")}
+      >
+        {PAGE_TEMPLATES.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
       <button className={primaryButtonClass} type="submit" disabled={pending}>
         {pending ? t("pages.creating") : t("pages.create")}
       </button>

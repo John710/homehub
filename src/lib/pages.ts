@@ -4,6 +4,7 @@ import { z } from "zod";
 export const pageCreateSchema = z.object({
   title: z.string().trim().min(1, "Название обязательно").max(80, "Слишком длинное название"),
   icon: z.string().trim().max(64).optional(),
+  template: z.string().trim().max(40).optional(),
 });
 
 /** Схема обновления страницы (все поля необязательны). */
