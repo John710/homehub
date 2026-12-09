@@ -1,10 +1,18 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useEffect, useState } from "react";
+import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
+
+/** Углы часовых меток (12 штук по 30°). Ключ — сам угол, чтобы не использовать индекс. */
+const TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 
 export function ClockWidget({ config }: { config: Record<string, unknown> }) {
-  const tz = typeof config.tz === "string" && config.tz ? config.tz : undefined;
+  const locale = useLocale();
+  const tz = validTimeZone(typeof config.tz === "string" ? config.tz : undefined);
   const hour12 = config.format === "12";
+  const view = config.view === "analog" ? "analog" : "digital";
+  const city = cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -13,16 +21,88 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     return () => window.clearInterval(id);
   }, []);
 
-  if (!now) return <div className="flex h-full items-center justify-center text-2xl">—</div>;
+  if (!now) {
+    return <div className="flex h-full items-center justify-center text-2xl opacity-50">—</div>;
+  }
 
-  const time = new Intl.DateTimeFormat("ru-RU", {
+  if (view === "analog") {
+    const { hour, minute, second } = zonedTime(now, tz);
+    const secondAngle = second * 6;
+    const minuteAngle = minute * 6 + second * 0.1;
+    const hourAngle = (hour % 12) * 30 + minute * 0.5;
+
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-1 p-1">
+        {city && <span className="text-base-content/60 text-xs">{city}</span>}
+        <svg
+          viewBox="0 0 100 100"
+          role="img"
+          aria-label={city || "clock"}
+          className="h-full w-auto max-w-full"
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r="48"
+            className="fill-base-200 stroke-base-300"
+            strokeWidth="1"
+          />
+          {TICKS.map((angle) => (
+            <line
+              key={angle}
+              x1="50"
+              y1="8"
+              x2="50"
+              y2="14"
+              className="stroke-base-content/40"
+              strokeWidth="2"
+              transform={`rotate(${angle} 50 50)`}
+            />
+          ))}
+          <line
+            x1="50"
+            y1="50"
+            x2="50"
+            y2="28"
+            className="stroke-base-content"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            transform={`rotate(${hourAngle} 50 50)`}
+          />
+          <line
+            x1="50"
+            y1="50"
+            x2="50"
+            y2="18"
+            className="stroke-base-content"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            transform={`rotate(${minuteAngle} 50 50)`}
+          />
+          <line
+            x1="50"
+            y1="56"
+            x2="50"
+            y2="14"
+            className="stroke-primary"
+            strokeWidth="1"
+            strokeLinecap="round"
+            transform={`rotate(${secondAngle} 50 50)`}
+          />
+          <circle cx="50" cy="50" r="2.6" className="fill-primary" />
+        </svg>
+      </div>
+    );
+  }
+
+  const time = new Intl.DateTimeFormat(locale, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12,
     timeZone: tz,
   }).format(now);
-  const date = new Intl.DateTimeFormat("ru-RU", {
+  const date = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     day: "2-digit",
     month: "long",
@@ -31,6 +111,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1">
+      {city && <span className="text-base-content/60 text-xs">{city}</span>}
       <span className="text-2xl font-semibold tabular-nums">{time}</span>
       <span className="text-base-content/60 text-xs">{date}</span>
     </div>

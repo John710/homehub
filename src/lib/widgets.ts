@@ -33,6 +33,7 @@ export const configSchemas = {
   clock: z.object({
     tz: z.string().trim().max(64).optional(),
     format: z.enum(["24", "12"]).optional(),
+    view: z.enum(["digital", "analog"]).optional(),
   }),
   status: z.object({
     url: httpUrl,
@@ -101,7 +102,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "note":
       return { text: "" };
     case "clock":
-      return { format: "24" };
+      return { format: "24", view: "digital" };
     case "status":
       return { url: "", method: "GET", expectStatus: 200 };
     case "api":

@@ -148,6 +148,8 @@
     "view": "View",
     "view.list": "List",
     "view.cards": "Cards",
+    "view.digital": "Digital",
+    "view.analog": "Analog",
     "linkTitle": "Text",
     "addLink": "Add link"
   },

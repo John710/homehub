@@ -148,6 +148,8 @@
     "view": "Вид",
     "view.list": "Список",
     "view.cards": "Карточки",
+    "view.digital": "Цифровые",
+    "view.analog": "Аналоговые",
     "linkTitle": "Текст",
     "addLink": "Добавить ссылку"
   },
