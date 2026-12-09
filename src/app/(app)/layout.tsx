@@ -30,9 +30,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {t("nav.connections")}
             </Link>
             {admin && (
-              <Link href="/admin/invites" className="opacity-70 hover:opacity-100">
-                {t("nav.invites")}
-              </Link>
+              <>
+                <Link href="/admin/invites" className="opacity-70 hover:opacity-100">
+                  {t("nav.invites")}
+                </Link>
+                <Link href="/admin/settings" className="opacity-70 hover:opacity-100">
+                  {t("nav.settings")}
+                </Link>
+              </>
             )}
           </nav>
         </div>

@@ -74,6 +74,7 @@ const ru = {
   "nav.dashboard": "Страницы",
   "nav.connections": "Подключения",
   "nav.invites": "Приглашения",
+  "nav.settings": "Настройки",
 
   "connections.title": "Подключения",
   "connections.subtitle": "Сервисы, к которым обращается панель. Секреты шифруются (AES-256-GCM).",
@@ -118,6 +119,15 @@ const ru = {
   "invites.delete": "Удалить",
   "invites.confirmDelete": "Удалить приглашение?",
   "invites.adminOnly": "Доступно только администратору.",
+
+  "settings.title": "Настройки",
+  "settings.subtitle": "Параметры панели. Применяются без перезапуска.",
+  "settings.registration": "Режим регистрации",
+  "settings.mode.open": "Открытая — регистрируется любой",
+  "settings.mode.invite": "По приглашениям",
+  "settings.mode.closed": "Закрытая",
+  "settings.save": "Сохранить",
+  "settings.saved": "Сохранено",
 } as const;
 
 export type MessageKey = keyof typeof ru;
