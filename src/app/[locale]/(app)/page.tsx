@@ -33,7 +33,6 @@ export default async function StartPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="mb-4 font-semibold font-serif text-xl">{start.title}</h1>
       <GridBoard
         pageId={start.id}
         initialWidgets={widgets.map(toWidgetData)}
