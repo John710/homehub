@@ -2,10 +2,14 @@ import { LayoutGrid } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { CommandPalette } from "@/components/command-palette";
+import { LocaleSwitcher } from "@/components/locale-switcher";
+import { NotificationBell } from "@/components/notifications-menu";
+import { ProfileMenu } from "@/components/profile-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { auth } from "@/lib/auth";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
+import { APP_VERSION } from "@/lib/version";
 
 /**
  * Защищённая группа маршрутов. Proxy уже отсеивает запросы без cookie сессии,
@@ -15,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
 
-  const admin = session.user.role === "admin";
+  const t = await getT();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -36,29 +40,26 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/connections" className="btn btn-ghost btn-sm">
               {t("nav.connections")}
             </Link>
-            {admin && (
-              <Link href="/admin/invites" className="btn btn-ghost btn-sm">
-                {t("nav.invites")}
-              </Link>
-            )}
-            {admin && (
-              <Link href="/admin/settings" className="btn btn-ghost btn-sm">
-                {t("nav.settings")}
-              </Link>
-            )}
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-1">
-            <span className="hidden text-base-content/60 text-sm sm:inline">
-              {session.user.name}
-            </span>
-            <SignOutButton />
+            <CommandPalette />
+            <NotificationBell />
+            <ProfileMenu name={session.user.name} />
+            <LocaleSwitcher />
             <ThemeToggle />
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+
+      <footer className="border-base-300 border-t px-4 py-6 text-base-content/60 text-xs">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center sm:justify-between sm:text-left">
+          <p>{t("footer.note")}</p>
+          <span>v{APP_VERSION}</span>
+        </div>
+      </footer>
     </div>
   );
 }
