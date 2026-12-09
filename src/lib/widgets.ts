@@ -93,17 +93,17 @@ export function validateWidgetConfig(
 export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case "link":
-      return { url: "https://", label: "" };
+      return { url: "", label: "" };
     case "note":
       return { text: "" };
     case "clock":
       return { format: "24" };
     case "iframe":
-      return { url: "https://" };
+      return { url: "" };
     case "status":
-      return { url: "https://", method: "GET", expectStatus: 200 };
+      return { url: "", method: "GET", expectStatus: 200 };
     case "api":
-      return { url: "https://", method: "GET" };
+      return { url: "", method: "GET" };
     case "infra":
       return { path: "/", method: "GET", expectStatus: 200 };
   }
