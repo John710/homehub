@@ -3,26 +3,34 @@
 /**
  * HomeHub — меню профиля в шапке.
  *
- * Клиентский компонент, чтобы закрываться при смене страницы, клике вне и по Escape.
+ * Клиентский компонент: закрывается при смене страницы, клике вне и по Escape.
+ * Здесь же — выбор языка (перенесён из шапки) и выход.
  */
 
-import { Settings, UserRound } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { Check, Languages, Settings, UserRound } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Link, usePathname } from "@/i18n/navigation";
+import { LOCALE_NAMES } from "@/i18n/locale-names";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { rememberLocale } from "@/i18n/remember-locale";
+import { routing } from "@/i18n/routing";
+import { cn } from "@/lib/utils";
 
 export function ProfileMenu({ name, image }: { name: string; image?: string | null }) {
   const t = useTranslations();
+  const activeLocale = useLocale();
+  const router = useRouter();
+  const currentPath = usePathname();
   const [open, setOpen] = useState(false);
+  const [, startTransition] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
 
   // Переход на другую страницу закрывает меню.
   // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы и закрывает меню
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [currentPath]);
 
   // Клик вне меню или Escape закрывает его.
   useEffect(() => {
@@ -40,6 +48,14 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  async function switchTo(locale: string) {
+    if (locale === activeLocale) return;
+    await rememberLocale(locale);
+    startTransition(() => {
+      router.replace(currentPath, { locale });
+    });
+  }
 
   return (
     <div ref={rootRef} className="relative">
@@ -72,6 +88,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
             </span>
             <span className="min-w-0 truncate font-medium text-sm">{name}</span>
           </div>
+
           <ul className="flex flex-col p-1.5">
             <li>
               <Link
@@ -91,7 +108,37 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
                 {t("nav.settings")}
               </Link>
             </li>
-            <li className="mt-1 border-base-300 border-t pt-1">
+          </ul>
+
+          <div className="border-base-300 border-t px-3 py-2">
+            <p className="px-1 pb-1 font-medium text-base-content/60 text-xs">
+              {t("language.label")}
+            </p>
+            <ul className="flex flex-col">
+              {routing.locales.map((code) => (
+                <li key={code}>
+                  <button
+                    type="button"
+                    onClick={() => void switchTo(code)}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-field px-3 py-2 text-left text-sm transition-colors hover:bg-base-200",
+                      code === activeLocale && "menu-active",
+                    )}
+                    aria-current={code === activeLocale ? "true" : undefined}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Languages className="size-4 text-base-content/60" aria-hidden="true" />
+                      {LOCALE_NAMES[code] ?? code}
+                    </span>
+                    {code === activeLocale && <Check className="size-4" aria-hidden="true" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <ul className="flex flex-col border-base-300 border-t p-1.5">
+            <li>
               <SignOutButton />
             </li>
           </ul>

@@ -1,29 +1,42 @@
 "use client";
 
+/**
+ * HomeHub — выбор темы.
+ *
+ * Три состояния: светлая, тёмная и «как в системе». До монтирования настоящая тема
+ * неизвестна (её ставит скрипт next-themes), поэтому иконка появляется только после
+ * гидратации. Клиентский выпадающий список, как переключатель языка.
+ */
+
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 
 const OPTIONS = [
-  { value: "light", label: "Светлая", Icon: Sun },
-  { value: "dark", label: "Тёмная", Icon: Moon },
-  { value: "system", label: "Как в системе", Icon: Monitor },
+  { value: "light", labelKey: "mode.light", Icon: Sun },
+  { value: "dark", labelKey: "mode.dark", Icon: Moon },
+  { value: "system", labelKey: "mode.system", Icon: Monitor },
 ] as const;
 
-/**
- * Переключатель темы. До монтирования реальная тема неизвестна (её ставит
- * скрипт next-themes), поэтому иконка появляется только после гидратации.
- */
 export function ThemeToggle() {
+  const t = useTranslations("language");
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const currentPath = usePathname();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы закрывает меню
+  useEffect(() => {
+    setOpen(false);
+  }, [currentPath]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,9 +61,9 @@ export function ThemeToggle() {
       <button
         type="button"
         className="btn btn-ghost btn-sm btn-circle"
-        aria-label="Тема"
-        title="Тема"
+        aria-label={t("theme")}
         aria-expanded={open}
+        title={t("theme")}
         onClick={() => setOpen((value) => !value)}
       >
         {mounted ? <CurrentIcon className="size-4" /> : <span className="size-4" />}
@@ -58,21 +71,22 @@ export function ThemeToggle() {
 
       {open && (
         <ul className="menu absolute right-0 z-30 mt-2 w-48 rounded-box bg-base-100 p-2 shadow-lg ring-1 ring-base-300">
-          {OPTIONS.map(({ value, label, Icon }) => (
+          {OPTIONS.map(({ value, labelKey, Icon }) => (
             <li key={value}>
               <button
                 type="button"
-                className={cn(
-                  "flex items-center gap-2",
-                  mounted && theme === value && "menu-active",
-                )}
                 onClick={() => {
                   setOpen(false);
                   setTheme(value);
                 }}
+                className={cn(
+                  "flex items-center gap-2",
+                  mounted && theme === value && "menu-active",
+                )}
+                aria-current={mounted && theme === value ? "true" : undefined}
               >
                 <Icon className="size-4" />
-                {label}
+                {t(labelKey)}
               </button>
             </li>
           ))}
