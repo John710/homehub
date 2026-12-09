@@ -67,6 +67,7 @@ const ru = {
   "field.connection": "Подключение",
   "field.connectionNone": "Без подключения",
   "field.body": "Тело запроса",
+  "field.path": "Путь",
 
   "nav.dashboard": "Страницы",
   "nav.connections": "Подключения",

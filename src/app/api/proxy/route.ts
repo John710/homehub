@@ -10,21 +10,28 @@ import { decryptSecret } from "@/lib/crypto";
 import { HttpError, httpRequest } from "@/lib/http";
 import { SsrfError } from "@/lib/ssrf";
 
-const proxyBodySchema = z.object({
-  url: z.string().url("Некорректный URL"),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
-  headers: z.record(z.string(), z.string()).optional(),
-  body: z
-    .string()
-    .max(64 * 1024)
-    .optional(),
-  connectionId: z.string().min(1).optional(),
-});
+const proxyBodySchema = z
+  .object({
+    /** Абсолютный URL цели. Либо задаётся он, либо connectionId (+path). */
+    url: z.string().url("Некорректный URL").optional(),
+    /** Относительный путь от baseUrl подключения. */
+    path: z.string().trim().max(400).optional(),
+    method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    body: z
+      .string()
+      .max(64 * 1024)
+      .optional(),
+    connectionId: z.string().min(1).optional(),
+  })
+  .refine((data) => Boolean(data.url || data.connectionId), {
+    message: "Нужен url или connectionId",
+  });
 
 /**
  * POST /api/proxy — серверный HTTP-запрос от имени пользователя.
- * Проверка SSRF лежит в lib/http (assertUrlAllowed + резолвер при подключении).
- * Секрет подключения применяется только к своему origin (см. lib/connections).
+ * SSRF-проверка — в lib/http (assertUrlAllowed + резолвер при подключении).
+ * Секрет подключения применяется только к своему origin (lib/connections).
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -37,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
   }
 
-  let url = parsed.data.url;
+  let targetUrl = parsed.data.url ?? null;
   let authHeaders: Record<string, string> = {};
 
   if (parsed.data.connectionId) {
@@ -54,15 +61,26 @@ export async function POST(request: Request) {
     if (!conn) {
       return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
     }
+    if (!targetUrl) {
+      try {
+        targetUrl = new URL(parsed.data.path ?? "/", conn.baseUrl).toString();
+      } catch {
+        return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+      }
+    }
     const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
     const extra = safeJson(conn.extraJson);
-    const built = buildAuth(conn.authType as AuthType, secret, extra, url, conn.baseUrl);
+    const built = buildAuth(conn.authType as AuthType, secret, extra, targetUrl, conn.baseUrl);
     authHeaders = built.headers;
-    url = built.url;
+    targetUrl = built.url;
+  }
+
+  if (!targetUrl) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
   }
 
   try {
-    const res = await httpRequest(url, {
+    const res = await httpRequest(targetUrl, {
       method: parsed.data.method ?? "GET",
       headers: { ...authHeaders, ...(parsed.data.headers ?? {}) },
       body: parsed.data.body,
