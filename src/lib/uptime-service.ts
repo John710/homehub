@@ -35,7 +35,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
     let ok = false;
     let latencyMs = 0;
     try {
-      const res = await httpRequest(item.url, { method, timeoutMs: 8000, maxBytes: 64 * 1024 });
+      const res = await httpRequest(item.url, { method, timeoutMs: 8000, discardBody: true });
       latencyMs = Date.now() - started;
       ok = res.status === expect;
     } catch {
