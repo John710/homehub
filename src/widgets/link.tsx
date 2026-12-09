@@ -10,6 +10,11 @@ function readLinks(config: Record<string, unknown>): LinkItem[] {
   return Array.isArray(config.links) ? (config.links as LinkItem[]) : [];
 }
 
+const IMAGE_RE = /^(\/|https?:\/\/)/i;
+function isImageUrl(value: string): boolean {
+  return IMAGE_RE.test(value);
+}
+
 export function LinkWidget({ config }: { config: Record<string, unknown> }) {
   const links = readLinks(config);
   const view = config.view === "list" ? "list" : "cards";
@@ -34,7 +39,14 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
               rel="noopener noreferrer"
               className="widget-no-drag flex items-center gap-2 rounded-field px-2 py-1.5 hover:bg-base-200"
             >
-              {link.icon ? <span className="text-lg leading-none">{link.icon}</span> : null}
+              {link.icon ? (
+                isImageUrl(link.icon) ? (
+                  // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+                  <img src={link.icon} alt="" className="size-5 shrink-0 rounded object-cover" />
+                ) : (
+                  <span className="text-lg leading-none">{link.icon}</span>
+                )
+              ) : null}
               <span className="truncate text-sm">{link.title || link.url}</span>
             </a>
           </li>
@@ -54,7 +66,12 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
           rel="noopener noreferrer"
           className="widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center hover:bg-base-200"
         >
-          <span className="text-2xl leading-none">{link.icon || "🔗"}</span>
+          {link.icon && isImageUrl(link.icon) ? (
+            // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+            <img src={link.icon} alt="" className="size-8 rounded object-cover" />
+          ) : (
+            <span className="text-2xl leading-none">{link.icon || "🔗"}</span>
+          )}
           <span className="line-clamp-2 text-xs">{link.title || link.url}</span>
         </a>
       ))}

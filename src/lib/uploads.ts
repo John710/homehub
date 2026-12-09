@@ -14,3 +14,10 @@ export function avatarsDir(): string {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
+
+/** Каталог загруженных изображений виджетов; создаётся при обращении. */
+export function uploadsDir(): string {
+  const dir = path.join(dataDir(), "uploads");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
