@@ -34,6 +34,7 @@ const ru = {
   "pages.subtitle": "Ваши страницы панели. Дальше появятся конструктор и виджеты.",
   "pages.empty": "Пока нет страниц. Создайте первую.",
   "pages.titlePlaceholder": "Название страницы",
+  "pages.template": "Шаблон",
   "pages.create": "Создать",
   "pages.creating": "Создание…",
   "pages.open": "Открыть",

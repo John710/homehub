@@ -3,10 +3,12 @@ import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { page } from "@/db/schema";
+import { page, widget } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { pageCreateSchema } from "@/lib/pages";
 import { slugify, uniqueSlug } from "@/lib/slug";
+import { findTemplate } from "@/lib/templates";
+import { validateWidgetConfig } from "@/lib/widgets";
 
 /** GET /api/pages — список страниц текущего пользователя. */
 export async function GET() {
@@ -57,6 +59,28 @@ export async function POST(request: Request) {
       updatedAt: now,
     })
     .returning();
+
+  const template = parsed.data.template ? findTemplate(parsed.data.template) : undefined;
+  if (template && template.widgets.length > 0) {
+    const rows: (typeof widget.$inferInsert)[] = [];
+    for (const tw of template.widgets) {
+      const valid = validateWidgetConfig(tw.type, tw.config);
+      if (!valid.ok) continue;
+      rows.push({
+        id: randomUUID(),
+        pageId: created.id,
+        type: tw.type,
+        configJson: JSON.stringify(valid.config),
+        layoutX: tw.layout.x,
+        layoutY: tw.layout.y,
+        layoutW: tw.layout.w,
+        layoutH: tw.layout.h,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    if (rows.length > 0) await db.insert(widget).values(rows);
+  }
 
   return NextResponse.json({ page: created }, { status: 201 });
 }
