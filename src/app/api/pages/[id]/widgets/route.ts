@@ -1,0 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { asc, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { widget } from "@/db/schema";
+import { auth } from "@/lib/auth";
+import { getOwnedPage, toWidgetData } from "@/lib/tenant";
+import { validateWidgetConfig, widgetCreateSchema } from "@/lib/widgets";
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+/** GET /api/pages/:id/widgets — виджеты страницы. */
+export async function GET(_request: Request, { params }: RouteContext) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const { id } = await params;
+  if (!(await getOwnedPage(session.user.id, id))) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  const rows = await db
+    .select()
+    .from(widget)
+    .where(eq(widget.pageId, id))
+    .orderBy(asc(widget.layoutY), asc(widget.layoutX));
+
+  return NextResponse.json({ widgets: rows.map(toWidgetData) });
+}
+
+/** POST /api/pages/:id/widgets — создать виджет. */
+export async function POST(request: Request, { params }: RouteContext) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const { id } = await params;
+  if (!(await getOwnedPage(session.user.id, id))) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+
+  const parsed = widgetCreateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+  }
+
+  const config = validateWidgetConfig(parsed.data.type, parsed.data.config);
+  if (!config.ok) {
+    return NextResponse.json({ error: "VALIDATION", issues: config.issues }, { status: 400 });
+  }
+
+  const existing = await db
+    .select({ y: widget.layoutY, h: widget.layoutH })
+    .from(widget)
+    .where(eq(widget.pageId, id));
+  const bottom = existing.reduce((max, r) => Math.max(max, r.y + r.h), 0);
+
+  const now = new Date();
+  const [created] = await db
+    .insert(widget)
+    .values({
+      id: randomUUID(),
+      pageId: id,
+      type: parsed.data.type,
+      configJson: JSON.stringify(config.config),
+      layoutX: parsed.data.layout?.x ?? 0,
+      layoutY: parsed.data.layout?.y ?? bottom,
+      layoutW: parsed.data.layout?.w ?? 3,
+      layoutH: parsed.data.layout?.h ?? 2,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+
+  return NextResponse.json({ widget: toWidgetData(created) }, { status: 201 });
+}
