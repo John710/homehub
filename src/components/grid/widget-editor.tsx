@@ -108,7 +108,20 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
   };
   switch (type) {
     case "link":
-      return { url: get("url"), label: get("label"), icon: get("icon") };
+      return {
+        view: get("view") || "cards",
+        links: JSON.stringify(
+          (Array.isArray(config.links) ? config.links : []).map((l) => {
+            const item = (l ?? {}) as { url?: unknown; title?: unknown; icon?: unknown };
+            return {
+              id: crypto.randomUUID(),
+              url: item.url ? String(item.url) : "",
+              title: item.title ? String(item.title) : "",
+              icon: item.icon ? String(item.icon) : "",
+            };
+          }),
+        ),
+      };
     case "note":
       return { text: get("text") };
     case "clock":
@@ -143,8 +156,21 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
 function buildConfig(type: WidgetType, form: Record<string, string>): Record<string, unknown> {
   const optional = (value: string) => (value.trim() ? value : undefined);
   switch (type) {
-    case "link":
-      return { url: form.url, label: optional(form.label), icon: optional(form.icon) };
+    case "link": {
+      let links: Array<{ url: string; title?: string; icon?: string }> = [];
+      try {
+        links = (
+          JSON.parse(form.links || "[]") as Array<{ url?: string; title?: string; icon?: string }>
+        ).map((l) => ({
+          url: l.url ?? "",
+          title: l.title?.trim() ? l.title : undefined,
+          icon: l.icon?.trim() ? l.icon : undefined,
+        }));
+      } catch {
+        links = [];
+      }
+      return { links, view: form.view };
+    }
     case "note":
       return { text: form.text };
     case "clock":
@@ -176,6 +202,90 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
   }
 }
 
+interface LinkRow {
+  id: string;
+  url: string;
+  title: string;
+  icon: string;
+}
+
+/** Редактор списка ссылок: строки можно добавлять и удалять. */
+function LinkRows({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  let links: LinkRow[] = [];
+  try {
+    const parsed = JSON.parse(form.links || "[]");
+    if (Array.isArray(parsed)) links = parsed as LinkRow[];
+  } catch {
+    links = [];
+  }
+
+  function update(next: LinkRow[]) {
+    set("links", JSON.stringify(next));
+  }
+
+  function change(id: string, key: "url" | "title" | "icon", value: string) {
+    update(links.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {links.map((row) => (
+        <div key={row.id} className="flex flex-col gap-2 rounded-box border border-base-300 p-2">
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.url")}</span>
+            <input
+              className={inputClass}
+              value={row.url}
+              onChange={(e) => change(row.id, "url", e.target.value)}
+              required
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.linkTitle")}</span>
+            <input
+              className={inputClass}
+              value={row.title}
+              onChange={(e) => change(row.id, "title", e.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.icon")}</span>
+            <input
+              className={inputClass}
+              value={row.icon}
+              onChange={(e) => change(row.id, "icon", e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={`${ghostButtonClass} self-end text-error`}
+            onClick={() => update(links.filter((one) => one.id !== row.id))}
+            disabled={links.length <= 1}
+          >
+            {t("builder.delete")}
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className={`${ghostButtonClass} self-start`}
+        onClick={() =>
+          update([...links, { id: crypto.randomUUID(), url: "", title: "", icon: "" }])
+        }
+      >
+        {t("field.addLink")}
+      </button>
+    </div>
+  );
+}
+
 function Fields({
   type,
   form,
@@ -193,30 +303,17 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.url")}</span>
-            <input
+            <span className="text-base-content/60">{t("field.view")}</span>
+            <select
               className={inputClass}
-              value={form.url}
-              onChange={(e) => set("url", e.target.value)}
-              required
-            />
+              value={form.view}
+              onChange={(e) => set("view", e.target.value)}
+            >
+              <option value="cards">{t("field.view.cards")}</option>
+              <option value="list">{t("field.view.list")}</option>
+            </select>
           </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.label}
-              onChange={(e) => set("label", e.target.value)}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.icon")}</span>
-            <input
-              className={inputClass}
-              value={form.icon}
-              onChange={(e) => set("icon", e.target.value)}
-            />
-          </label>
+          <LinkRows form={form} set={set} />
         </>
       );
     case "note":

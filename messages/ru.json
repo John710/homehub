@@ -144,7 +144,12 @@
     "connection": "Подключение",
     "connectionNone": "Без подключения",
     "body": "Тело запроса",
-    "path": "Путь"
+    "path": "Путь",
+    "view": "Вид",
+    "view.list": "Список",
+    "view.cards": "Карточки",
+    "linkTitle": "Текст",
+    "addLink": "Добавить ссылку"
   },
   "connections": {
     "title": "Подключения",

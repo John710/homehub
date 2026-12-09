@@ -22,15 +22,22 @@ export interface ConnectionOption {
 /** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
 const DEFAULT_COLUMNS = 12;
 
+/** Виджет-ссылка в режиме списка растёт по высоте под содержимое. */
+function isAutoHeight(item: WidgetData): boolean {
+  return item.type === "link" && item.config.view === "list";
+}
+
 /** Атрибуты gs-* для gridstack (не входят в типы React, поэтому отдаём спредом). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
-  return {
+  const attrs: Record<string, string | number> = {
     "gs-id": item.id,
     "gs-x": item.layout.x,
     "gs-y": item.layout.y,
     "gs-w": item.layout.w,
     "gs-h": item.layout.h,
   };
+  if (isAutoHeight(item)) attrs["gs-size-to-content"] = "true";
+  return attrs;
 }
 
 export function GridBoard({
@@ -100,6 +107,7 @@ export function GridBoard({
         if (instance.getColumn() === DEFAULT_COLUMNS) scheduleSave();
       });
       syncWidgets();
+      refreshAutoHeight();
     })();
     return () => {
       disposed = true;
@@ -116,7 +124,15 @@ export function GridBoard({
   // biome-ignore lint/correctness/useExhaustiveDependencies: реагируем на изменение списка виджетов
   useEffect(() => {
     syncWidgets();
+    refreshAutoHeight();
   }, [widgets]);
+
+  /** Пересчитывает высоту виджетов с sizeToContent (список ссылок). */
+  function refreshAutoHeight() {
+    const instance = grid.current;
+    if (!instance) return;
+    (instance as unknown as { resizeToContent?: () => void }).resizeToContent?.();
+  }
 
   /** Регистрирует в gridstack ещё не известные ему элементы-виджеты. */
   function syncWidgets() {
@@ -132,6 +148,7 @@ export function GridBoard({
         y: item.layout.y,
         w: item.layout.w,
         h: item.layout.h,
+        ...(isAutoHeight(item) ? { sizeToContent: true } : {}),
       });
       // makeWidget не всегда готовит ручки drag/resize — в правке переподготовим.
       if (editingRef.current) instance.setStatic(false);
