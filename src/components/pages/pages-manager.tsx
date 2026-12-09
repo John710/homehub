@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/providers/i18n-provider";
 import type { PageSummary } from "@/lib/pages";
 import { PAGE_TEMPLATES } from "@/lib/templates";
 
@@ -12,6 +12,7 @@ const primaryButtonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
 export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) {
+  const t = useT();
   const [pages, setPages] = useState<PageSummary[]>(initialPages);
 
   async function move(id: string, dir: -1 | 1) {
@@ -58,6 +59,7 @@ export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) 
 }
 
 function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void }) {
+  const t = useT();
   const [title, setTitle] = useState("");
   const [template, setTemplate] = useState("blank");
   const [pending, setPending] = useState(false);
@@ -130,6 +132,7 @@ function PageRow({
   onRenamed: (page: PageSummary) => void;
   onDeleted: (id: string) => void;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(page.title);
   const [pending, setPending] = useState(false);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t } from "@/lib/i18n";
+import { useT } from "@/components/providers/i18n-provider";
 
 type Mode = "open" | "invite" | "closed";
 
@@ -10,6 +10,7 @@ const labelClass = "flex flex-col gap-1 text-sm";
 const buttonClass = "btn btn-primary";
 
 export function SettingsForm({ initialMode }: { initialMode: Mode }) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);

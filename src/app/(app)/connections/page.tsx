@@ -6,12 +6,13 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
 import { safeJson } from "@/lib/tenant";
 
 export default async function ConnectionsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
+  const t = await getT();
 
   const rows = await db
     .select()

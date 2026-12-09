@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useT } from "@/components/providers/i18n-provider";
 import { authClient } from "@/lib/auth-client";
-import { t } from "@/lib/i18n";
 
 type RegistrationMode = "open" | "invite" | "closed";
 
@@ -20,6 +20,7 @@ export function RegisterForm({
   next?: string;
   bootstrap: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

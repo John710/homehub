@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Literata } from "next/font/google";
+import { I18nProvider } from "@/components/providers/i18n-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { getLocale } from "@/lib/locale";
 import "./globals.css";
 
 /** Inter — интерфейс, Literata — заголовки (засечки, как в familee). */
@@ -19,17 +21,26 @@ const literata = Literata({
 export const metadata: Metadata = {
   title: "HomeHub",
   description: "Self-hosted панель для домашней инфраструктуры",
+  icons: { icon: "/icon.svg" },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+
   return (
-    <html lang="ru" className={`${inter.variable} ${literata.variable}`} suppressHydrationWarning>
+    <html
+      lang={locale}
+      className={`${inter.variable} ${literata.variable}`}
+      suppressHydrationWarning
+    >
       <body className="flex min-h-dvh flex-col antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <I18nProvider locale={locale}>{children}</I18nProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
