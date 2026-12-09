@@ -1,6 +1,9 @@
 import { ProxyAgent, fetch } from "undici";
 import { env } from "@/lib/env";
 
+/** Тип ответа undici-fetch (совместим с ProxyAgent). */
+type FetchResponse = Awaited<ReturnType<typeof fetch>>;
+
 /**
  * Обёртка над fetch: таймаут, лимит размера ответа,
  * опциональный исходящий прокси (OUTBOUND_PROXY_URL).
@@ -36,7 +39,7 @@ export interface HttpRequestOptions {
 
 export interface HttpResponse {
   status: number;
-  headers: Headers;
+  headers: FetchResponse["headers"];
   body: Buffer;
   text: string;
 }
@@ -47,7 +50,7 @@ export async function httpRequest(url: string, options: HttpRequestOptions = {})
 
   const signal = AbortSignal.timeout(timeoutMs);
 
-  let response: Response;
+  let response: FetchResponse;
   try {
     response = await fetch(url, {
       method,

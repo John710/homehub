@@ -19,9 +19,12 @@ OpenWrt, Docker) и пакетами интеграций (finapp, familee).
 
 ## Стек
 
-Next.js 15 (App Router) · React 19 · TypeScript · Drizzle ORM + SQLite
+Next.js 16 (App Router) · React 19 · TypeScript 5 · Drizzle ORM + SQLite
 (better-sqlite3) · better-auth · Tailwind CSS 4 · gridstack.js · zod ·
 Vitest · Biome.
+
+Node.js: **26 LTS** (локально и в Docker `node:26-alpine`). TypeScript 7 пока не
+используется: eslint-config-next требует `typescript <6.1.0`.
 
 ## Разработка
 
