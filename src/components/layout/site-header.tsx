@@ -21,12 +21,6 @@ export async function SiteHeader({ name, image }: { name: string; image?: string
           <span className="truncate">{t("app.name")}</span>
         </Link>
 
-        <nav className="ml-2 hidden items-center gap-1 sm:flex">
-          <Link href="/" className="btn btn-ghost btn-sm">
-            {t("nav.start")}
-          </Link>
-        </nav>
-
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <CommandPaletteButton />
           <NotificationBell />

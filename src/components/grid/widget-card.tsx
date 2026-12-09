@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import type { WidgetData } from "@/lib/widgets";
 import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
@@ -24,7 +25,13 @@ export function WidgetCard({
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const [openEditor, setOpenEditor] = useState(false);
+
+  async function remove() {
+    if (!(await confirm({ description: t("builder.confirmDelete"), danger: true }))) return;
+    onDelete(widget.id);
+  }
 
   return (
     <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
@@ -46,9 +53,7 @@ export function WidgetCard({
               type="button"
               className={`${iconButtonClass} text-error`}
               title={t("builder.delete")}
-              onClick={() => {
-                if (window.confirm(t("builder.confirmDelete"))) onDelete(widget.id);
-              }}
+              onClick={() => void remove()}
             >
               ✕
             </button>

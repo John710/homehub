@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import { Link } from "@/i18n/navigation";
 import type { PageSummary } from "@/lib/pages";
 import { PAGE_TEMPLATES } from "@/lib/templates";
@@ -133,6 +134,7 @@ function PageRow({
   onDeleted: (id: string) => void;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(page.title);
   const [pending, setPending] = useState(false);
@@ -159,7 +161,7 @@ function PageRow({
   }
 
   async function remove() {
-    if (!window.confirm(t("pages.confirmDelete"))) return;
+    if (!(await confirm({ description: t("pages.confirmDelete"), danger: true }))) return;
     setError(null);
     setPending(true);
     try {

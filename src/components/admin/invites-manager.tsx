@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import type { InviteSummary } from "@/lib/invites";
 
 const inputClass = "input w-full";
@@ -25,6 +26,7 @@ const STATUS_BADGE: Record<InviteSummary["status"], string> = {
 
 export function InvitesManager({ initialInvites }: { initialInvites: InviteSummary[] }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const [invites, setInvites] = useState(initialInvites);
   const [role, setRole] = useState("user");
   const [days, setDays] = useState("0");
@@ -52,7 +54,7 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
   }
 
   async function remove(id: string) {
-    if (!window.confirm(t("invites.confirmDelete"))) return;
+    if (!(await confirm({ description: t("invites.confirmDelete"), danger: true }))) return;
     const res = await fetch(`/api/invites?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!res.ok) return;
     setInvites((prev) => prev.filter((i) => i.id !== id));

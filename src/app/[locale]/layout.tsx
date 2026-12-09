@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { ConfirmProvider } from "@/components/providers/confirm-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -64,7 +65,9 @@ export default async function LocaleLayout({
     >
       <body className="flex min-h-dvh flex-col antialiased">
         <NextIntlClientProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <ConfirmProvider>{children}</ConfirmProvider>
+          </ThemeProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
 import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
@@ -76,6 +77,7 @@ export function ConnectionsManager({
   initialConnections: ConnectionSummary[];
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const [connections, setConnections] = useState(initialConnections);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -193,7 +195,7 @@ export function ConnectionsManager({
   }
 
   async function remove(id: string) {
-    if (!window.confirm(t("connections.confirmDelete"))) return;
+    if (!(await confirm({ description: t("connections.confirmDelete"), danger: true }))) return;
     const res = await fetch(`/api/connections/${id}`, { method: "DELETE" });
     if (!res.ok) return;
     setConnections((prev) => prev.filter((c) => c.id !== id));
