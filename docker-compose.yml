@@ -1,0 +1,13 @@
+services:
+  homehub:
+    image: ghcr.io/john710/homehub:latest
+    build: .
+    container_name: homehub
+    ports:
+      - "3000:3000"
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+      # Опционально, только если нужен виджет docker:
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped

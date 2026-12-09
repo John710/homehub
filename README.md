@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HomeHub
 
-## Getting Started
+Лёгкая мультипользовательская self-hosted панель для домашней инфраструктуры
+с конструктором страниц, провайдерами инфраструктуры (Home Assistant, Proxmox,
+OpenWrt, Docker) и пакетами интеграций (finapp, familee).
 
-First, run the development server:
+Статус: **ранняя разработка** (MVP, Этап 1 по плану).
+
+## Возможности (цель)
+
+- Панель изначально пустая — пользователь собирает её сам.
+- У каждого пользователя свои страницы, виджеты, подключения и секреты.
+- Регистрация логин/пароль, OIDC (Authentik/Keycloak/Authelia), инвайты.
+- Конструктор страниц на gridstack.js (drag & drop, адаптивные брейкпоинты).
+- Виджеты: link, note, clock, iframe, status, api.
+- Расширяемые infra-провайдеры и шаблоны страниц по единому контракту.
+- Один контейнер, SQLite по умолчанию, секреты шифруются (AES-256-GCM),
+  защита от SSRF.
+
+## Стек
+
+Next.js 15 (App Router) · React 19 · TypeScript · Drizzle ORM + SQLite
+(better-sqlite3) · better-auth · Tailwind CSS 4 · gridstack.js · zod ·
+Vitest · Biome.
+
+## Разработка
+
+Код пишется локально, установка и запуск — **на сервере** (`docker`,
+`/home/john710/server/pack/homehub/`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# на сервере:
+git clone <repo> /home/john710/server/pack/homehub
+cd /home/john710/server/pack/homehub
+npm ci
+cp .env.example .env        # заполнить AUTH_SECRET, APP_ENCRYPTION_KEY
+docker compose up -d
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Локально: только редактор кода и git. Никаких `npm install`/`npm run` на
+рабочей машине.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Структура
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/          (auth), (app), api/auth, api/proxy
+  components/   grid
+  lib/          auth, crypto, ssrf, http, env, i18n
+  db/           schema, index
+  widgets/      link, note, clock, iframe, status, api, infra/*
+integrations/   пакеты (familee, finapp) и infra-манифесты
+drizzle/        SQL-миграции
+scripts/        migrate.mjs (runtime-мигратор)
+```
 
-## Learn More
+## Лицензия
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT.
