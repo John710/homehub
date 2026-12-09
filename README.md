@@ -1,84 +1,88 @@
 # HomeHub
 
-Лёгкая мультипользовательская self-hosted панель для домашней инфраструктуры
-с конструктором страниц, провайдерами инфраструктуры (Home Assistant, Proxmox,
-OpenWrt, Docker) и пакетами интеграций (finapp, familee).
+A lightweight multi-user self-hosted dashboard for a home infrastructure, with a
+page builder, infrastructure providers (Home Assistant, Proxmox, OpenWrt,
+Docker) and integration packs (finapp, familee).
 
-Статус: **MVP** — базовая функциональность готова (панель, конструктор страниц,
-виджеты, подключения, инвайты).
+Status: **MVP** — the core is ready (dashboard, page builder, widgets,
+connections, invites).
 
-## Возможности
+> Russian version: [README.ru.md](README.ru.md).
 
-- Панель изначально пустая — пользователь собирает её сам.
-- У каждого пользователя свои страницы, виджеты, подключения и секреты.
-- Регистрация логин/пароль, OIDC (Authentik/Keycloak/Authelia), инвайты;
-  режим регистрации настраивается в админке.
-- Первый зарегистрированный пользователь становится администратором.
-- Конструктор страниц на gridstack.js: drag & drop, resize, адаптивные
-  брейкпоинты (1/6/12 колонок) и шаблоны страниц.
-- Виджеты: link, note, clock, iframe, status, api, infra.
-- Инфра-провайдеры (Home Assistant, Proxmox, OpenWrt) и пакеты интеграций
-  (finapp, familee) по единому контракту; тип авторизации задаёт провайдер.
-- Подключения с шифрованными секретами (AES-256-GCM) и серверный прокси
-  с защитой от SSRF.
-- Админка: приглашения и настройки панели.
+## Features
 
-## Стек
+- The dashboard starts empty — the user builds it.
+- Each user has their own pages, widgets, connections and secrets.
+- Sign-in/registration, OIDC (Authentik/Keycloak/Authelia), invites; the
+  registration mode is configured from the admin area.
+- The first registered user becomes the administrator.
+- Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
+  (1/6/12 columns) and page templates.
+- Widgets: link, note, clock, iframe, status, api, infra.
+- Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration
+  packs (finapp, familee) on a single contract; the provider defines the
+  authorization type.
+- Connections with encrypted secrets (AES-256-GCM) and a server-side proxy
+  guarded against SSRF.
+- Profile, search (Ctrl/Cmd+K), notifications; admin area with invites and
+  settings.
+- RU/EN localization.
+
+## Stack
 
 Next.js 16 (App Router) · React 19 · TypeScript 5 · Drizzle ORM + SQLite
-(better-sqlite3) · better-auth · Tailwind CSS 4 · gridstack.js · zod ·
-Vitest · Biome.
+(better-sqlite3) · better-auth · Tailwind CSS 4 + daisyUI · gridstack.js ·
+next-themes · zod · Vitest · Biome.
 
-Node.js: **26 LTS** в контейнере (`node:26-alpine`). На хостах разработки/сборки
-сейчас Node 24 (нужен другому проекту) — `engines` допускает `>=24`.
-TypeScript 7 пока не используется: eslint-config-next требует `typescript <6.1.0`.
+Node.js: **26 LTS** in the container (`node:26-alpine`). Dev/build hosts are on
+Node 24 for now (needed by another project) — `engines` allows `>=24`.
+TypeScript 7 is not used yet: eslint-config-next requires `typescript <6.1.0`.
 
-## Быстрый старт
+## Quick start
 
 ```bash
 git clone <repo> && cd homehub
 docker compose up -d --build
 ```
 
-Откройте `http://localhost:3000` (или адрес хоста) и **зарегистрируйтесь** —
-**первый пользователь автоматически становится администратором**. Дальше он
-создаёт приглашения для остальных (`/admin/invites`) и подключает сервисы
-(`/connections`).
+Open `http://localhost:3000` (or the host address) and **register** — **the first
+user becomes the administrator**. After that they create invites for others
+(Settings) and connect services (`/connections`).
 
-Секреты (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) необязательны: если не заданы,
-контейнер генерирует их при первом запуске и сохраняет в `./data` (переживают
-перезапуск). Файл `.env` необязателен; при необходимости скопируйте
-`.env.example` → `.env` и настройте `BASE_URL`, `REGISTRATION_MODE`, `HOST_PORT`,
-OIDC и SSRF-allowlist.
+Secrets (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) are optional: if unset, the
+container generates them on first start and keeps them in `./data` (they survive
+restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
+`BASE_URL`, `REGISTRATION_MODE`, `HOST_PORT`, OIDC and the SSRF allowlist.
 
-> `BASE_URL` должен совпадать с адресом, по которому открывают панель:
-> better-auth сверяет origin запросов.
+> `BASE_URL` must match the address the dashboard is opened at: better-auth
+> checks the request origin.
 
-## Разработка
+## Development
 
-Код пишется локально, установка и проверки — **на сервере** (`docker`).
+Code is written locally; install and checks run **on the server** (`docker`).
 
 ```bash
 npm ci
 npm run check && npm run typecheck && npm run test && npm run build
 ```
 
-Локально: только редактор кода и git. Никаких `npm install`/`npm run` на
-рабочей машине.
+Locally: code editor and git only.
 
-## Структура
+## Structure
 
 ```
+messages/        ru.json, en.json — translations
 src/
-  app/          (auth) вход/регистрация, (app) панель, api/*
-  components/   grid, auth, pages, connections, admin
-  lib/          auth, crypto, ssrf, http, env, i18n, widgets, connections, infra
-  db/           schema, index
-  widgets/      link, note, clock, iframe, status, api
-drizzle/        SQL-миграции
-scripts/        entrypoint.mjs, migrate.mjs
+  app/           (auth) sign-in/registration, (app) dashboard, api/*
+  components/    layout/, providers/, profile/, auth/, pages/, connections/, grid/
+  db/            index.ts, schema/ (auth, pages, connections, invites, settings)
+  i18n/          localization
+  lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
+  widgets/       link, note, clock, iframe, status, api, infra
+drizzle/         SQL migrations
+scripts/         entrypoint.mjs, migrate.mjs
 ```
 
-## Лицензия
+## License
 
 MIT.

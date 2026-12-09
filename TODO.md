@@ -14,4 +14,3 @@
 ## Инфраструктура
 
 - [ ] Тесты на `node:test` в корневом `tests/` (сейчас Vitest в `src/`).
-- [ ] README.md на английском + README.ru.md.
