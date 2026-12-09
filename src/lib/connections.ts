@@ -10,7 +10,7 @@ const httpUrl = z
   .refine((u) => /^https?:\/\//i.test(u), "Разрешены только http/https");
 
 export const connectionCreateSchema = z.object({
-  providerKind: z.enum(["pack", "infra", "generic"]),
+  providerKind: z.enum(["pack", "infra"]),
   providerId: z.string().trim().min(1).max(64),
   baseUrl: httpUrl,
   authType: z.enum(AUTH_TYPES),
