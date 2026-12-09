@@ -1,0 +1,61 @@
+import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { widget } from "@/db/schema";
+import { auth } from "@/lib/auth";
+import { getOwnedWidget, toWidgetData } from "@/lib/tenant";
+import { isWidgetType, validateWidgetConfig, widgetUpdateSchema } from "@/lib/widgets";
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+/** PATCH /api/widgets/:id — обновить config и/или layout. */
+export async function PATCH(request: Request, { params }: RouteContext) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const { id } = await params;
+  const row = await getOwnedWidget(session.user.id, id);
+  if (!row) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+  const parsed = widgetUpdateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+  }
+
+  const patch: Partial<typeof widget.$inferInsert> = { updatedAt: new Date() };
+  if (parsed.data.config !== undefined) {
+    if (!isWidgetType(row.type)) {
+      return NextResponse.json({ error: "UNKNOWN_TYPE" }, { status: 400 });
+    }
+    const config = validateWidgetConfig(row.type, parsed.data.config);
+    if (!config.ok) {
+      return NextResponse.json({ error: "VALIDATION", issues: config.issues }, { status: 400 });
+    }
+    patch.configJson = JSON.stringify(config.config);
+  }
+  if (parsed.data.layout) {
+    const l = parsed.data.layout;
+    if (l.x !== undefined) patch.layoutX = l.x;
+    if (l.y !== undefined) patch.layoutY = l.y;
+    if (l.w !== undefined) patch.layoutW = l.w;
+    if (l.h !== undefined) patch.layoutH = l.h;
+  }
+
+  const [updated] = await db.update(widget).set(patch).where(eq(widget.id, id)).returning();
+
+  return NextResponse.json({ widget: toWidgetData(updated) });
+}
+
+/** DELETE /api/widgets/:id — удалить виджет. */
+export async function DELETE(_request: Request, { params }: RouteContext) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const { id } = await params;
+  const row = await getOwnedWidget(session.user.id, id);
+  if (!row) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+  await db.delete(widget).where(and(eq(widget.id, id), eq(widget.pageId, row.pageId)));
+  return NextResponse.json({ ok: true });
+}
