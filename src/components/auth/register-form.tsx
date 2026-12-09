@@ -8,10 +8,8 @@ import { t } from "@/lib/i18n";
 
 type RegistrationMode = "open" | "invite" | "closed";
 
-const inputClass =
-  "w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm outline-none focus:border-black/30 dark:border-white/15 dark:bg-white/5 dark:focus:border-white/40";
-const buttonClass =
-  "w-full rounded-md bg-foreground px-3 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50";
+const inputClass = "input w-full";
+const buttonClass = "btn btn-primary w-full";
 
 export function RegisterForm({
   mode,
@@ -33,9 +31,9 @@ export function RegisterForm({
   if (mode === "closed") {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-semibold">{t("register.title")}</h1>
-        <p className="text-sm opacity-60">{t("register.closed")}</p>
-        <Link className="text-sm underline" href="/login">
+        <h1 className="font-semibold font-serif text-xl">{t("register.title")}</h1>
+        <p className="text-base-content/60 text-sm">{t("register.closed")}</p>
+        <Link className="link text-sm" href="/login">
           {t("register.toLogin")}
         </Link>
       </div>
@@ -65,18 +63,18 @@ export function RegisterForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full flex-col gap-4">
-      <h1 className="text-xl font-semibold">{t("register.title")}</h1>
-      <p className="-mt-2 text-sm opacity-60">{t("register.subtitle")}</p>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <div>
+        <h1 className="font-semibold font-serif text-xl">{t("register.title")}</h1>
+        <p className="mt-1 text-base-content/60 text-sm">{t("register.subtitle")}</p>
+      </div>
 
       {bootstrap && (
-        <p className="rounded-md border border-black/10 bg-black/[.03] p-3 text-sm dark:border-white/15 dark:bg-white/[.06]">
-          {t("register.bootstrapNote")}
-        </p>
+        <p className="rounded-field bg-base-200 p-3 text-sm">{t("register.bootstrapNote")}</p>
       )}
 
       <label className="flex flex-col gap-1 text-sm">
-        <span>{t("register.name")}</span>
+        <span className="text-base-content/60">{t("register.name")}</span>
         <input
           className={inputClass}
           type="text"
@@ -88,7 +86,7 @@ export function RegisterForm({
       </label>
 
       <label className="flex flex-col gap-1 text-sm">
-        <span>{t("common.email")}</span>
+        <span className="text-base-content/60">{t("common.email")}</span>
         <input
           className={inputClass}
           type="email"
@@ -100,7 +98,7 @@ export function RegisterForm({
       </label>
 
       <label className="flex flex-col gap-1 text-sm">
-        <span>{t("common.password")}</span>
+        <span className="text-base-content/60">{t("common.password")}</span>
         <input
           className={inputClass}
           type="password"
@@ -114,7 +112,7 @@ export function RegisterForm({
 
       {mode === "invite" && !bootstrap && (
         <label className="flex flex-col gap-1 text-sm">
-          <span>{t("register.inviteCode")}</span>
+          <span className="text-base-content/60">{t("register.inviteCode")}</span>
           <input
             className={inputClass}
             type="text"
@@ -124,15 +122,15 @@ export function RegisterForm({
         </label>
       )}
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-error text-sm">{error}</p>}
 
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? t("register.pending") : t("register.submit")}
       </button>
 
-      <p className="text-sm opacity-60">
+      <p className="text-base-content/60 text-sm">
         {t("register.haveAccount")}{" "}
-        <Link className="underline" href="/login">
+        <Link className="link" href="/login">
           {t("register.toLogin")}
         </Link>
       </p>

@@ -13,7 +13,7 @@ export function SignOutButton() {
     <button
       type="button"
       disabled={pending}
-      className="rounded-md border border-black/10 px-3 py-1.5 text-sm transition-colors hover:bg-black/5 disabled:opacity-50 dark:border-white/15 dark:hover:bg-white/10"
+      className="btn btn-ghost btn-sm"
       onClick={async () => {
         setPending(true);
         await authClient.signOut();
