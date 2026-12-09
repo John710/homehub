@@ -1,5 +1,5 @@
 import { LoginForm } from "@/components/auth/login-form";
-import { env } from "@/lib/env";
+import { getRegistrationMode } from "@/lib/config";
 import { safeNextPath } from "@/lib/redirect";
 
 export default async function LoginPage({
@@ -9,6 +9,9 @@ export default async function LoginPage({
 }) {
   const { next } = await searchParams;
   return (
-    <LoginForm next={safeNextPath(next)} showRegisterLink={env.REGISTRATION_MODE !== "closed"} />
+    <LoginForm
+      next={safeNextPath(next)}
+      showRegisterLink={(await getRegistrationMode()) !== "closed"}
+    />
   );
 }

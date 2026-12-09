@@ -2,7 +2,7 @@ import { count } from "drizzle-orm";
 import { RegisterForm } from "@/components/auth/register-form";
 import { db } from "@/db";
 import { user } from "@/db/schema";
-import { env } from "@/lib/env";
+import { getRegistrationMode } from "@/lib/config";
 import { safeNextPath } from "@/lib/redirect";
 
 // REGISTRATION_MODE и число пользователей читаются в рантайме: иначе статический
@@ -18,7 +18,7 @@ export default async function RegisterPage({
   const [{ value: userCount }] = await db.select({ value: count() }).from(user);
   return (
     <RegisterForm
-      mode={env.REGISTRATION_MODE}
+      mode={await getRegistrationMode()}
       next={safeNextPath(next)}
       bootstrap={userCount === 0}
     />

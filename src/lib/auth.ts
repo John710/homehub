@@ -6,6 +6,7 @@ import { genericOAuth } from "better-auth/plugins";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { invite, user as userTable, verification } from "@/db/schema";
+import { getRegistrationMode } from "@/lib/config";
 import { env } from "@/lib/env";
 
 /**
@@ -75,7 +76,7 @@ const registrationGate: BetterAuthPlugin = {
       {
         matcher: (ctx) => ctx.path === "/sign-up/email",
         handler: createAuthMiddleware(async (ctx) => {
-          const mode = env.REGISTRATION_MODE;
+          const mode = await getRegistrationMode();
           if (mode === "closed") {
             throw APIError.from("FORBIDDEN", {
               code: "REGISTRATION_CLOSED",
