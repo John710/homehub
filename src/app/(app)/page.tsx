@@ -1,0 +1,29 @@
+import { asc, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { PagesManager } from "@/components/pages/pages-manager";
+import { db } from "@/db";
+import { page } from "@/db/schema";
+import { auth } from "@/lib/auth";
+import { t } from "@/lib/i18n";
+
+export default async function HomePage() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect("/login");
+
+  const pages = await db
+    .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })
+    .from(page)
+    .where(eq(page.userId, session.user.id))
+    .orderBy(asc(page.position), asc(page.createdAt));
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold">{t("pages.title")}</h1>
+        <p className="mt-1 text-sm opacity-60">{t("pages.subtitle")}</p>
+      </div>
+      <PagesManager initialPages={pages} />
+    </div>
+  );
+}
