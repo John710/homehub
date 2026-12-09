@@ -11,7 +11,7 @@ import { safeJson } from "@/lib/tenant";
 
 export default async function ConnectionsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  if (!session) redirect("/sign-in");
   const t = await getTranslations();
 
   const rows = await db

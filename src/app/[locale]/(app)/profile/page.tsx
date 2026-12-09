@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth";
 
 export default async function ProfilePage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  if (!session) redirect("/sign-in");
 
   const t = await getTranslations();
   const roleKey = session.user.role === "admin" ? "profile.roleAdmin" : "profile.roleUser";
@@ -28,7 +28,7 @@ export default async function ProfilePage() {
             <span className="text-base-content/60">{t("profile.role")}</span>
             <span>{t(roleKey)}</span>
           </div>
-          <ProfileForm initialName={session.user.name} />
+          <ProfileForm name={session.user.name} image={session.user.image} />
         </div>
       </div>
     </div>

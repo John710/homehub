@@ -12,7 +12,7 @@ import { toInviteSummary } from "@/lib/invites";
 
 export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  if (!session) redirect("/sign-in");
 
   const t = await getTranslations();
   const admin = session.user.role === "admin";

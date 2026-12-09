@@ -33,7 +33,7 @@ export function RegisterForm({
       <div className="flex flex-col gap-4">
         <h1 className="font-semibold font-serif text-xl">{t("register.title")}</h1>
         <p className="text-base-content/60 text-sm">{t("register.closed")}</p>
-        <Link className="link text-sm" href="/login">
+        <Link className="link text-sm" href="/sign-in">
           {t("register.toLogin")}
         </Link>
       </div>
@@ -130,7 +130,7 @@ export function RegisterForm({
 
       <p className="text-base-content/60 text-sm">
         {t("register.haveAccount")}{" "}
-        <Link className="link" href="/login">
+        <Link className="link" href="/sign-in">
           {t("register.toLogin")}
         </Link>
       </p>

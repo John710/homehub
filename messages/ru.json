@@ -6,7 +6,9 @@
     "close": "Закрыть",
     "email": "Email",
     "password": "Пароль",
-    "genericError": "Не удалось выполнить запрос"
+    "genericError": "Не удалось выполнить запрос",
+    "save": "Сохранить",
+    "saved": "Сохранено"
   },
   "login": {
     "title": "Вход",
@@ -41,6 +43,24 @@
     "placeholder": "Поиск по панели…",
     "empty": "Ничего не найдено"
   },
+  "palette": {
+    "title": "Поиск по панели",
+    "placeholder": "Куда перейти?",
+    "empty": "Ничего не найдено",
+    "hint": "Начните печатать или выберите страницу.",
+    "pages": "Страницы",
+    "open": "Поиск",
+    "openShort": "Поиск",
+    "commands": {
+      "dashboard": "Страницы",
+      "connections": "Подключения",
+      "profile": "Профиль",
+      "settings": "Настройки"
+    }
+  },
+  "validation": {
+    "passwordsDiffer": "Пароли не совпадают"
+  },
   "notifications": {
     "title": "Уведомления",
     "empty": "Нет уведомлений"
@@ -57,7 +77,19 @@
     "roleAdmin": "Администратор",
     "roleUser": "Пользователь",
     "save": "Сохранить",
-    "saved": "Сохранено"
+    "saved": "Сохранено",
+    "details": "Данные",
+    "avatar": "Аватар",
+    "uploadAvatar": "Загрузить фото",
+    "avatarHint": "PNG или JPG, до 1 МБ",
+    "password": "Пароль",
+    "currentPassword": "Текущий пароль",
+    "newPassword": "Новый пароль",
+    "passwordConfirm": "Повторите пароль",
+    "changePassword": "Сменить пароль",
+    "passwordChanged": "Пароль изменён",
+    "passwordFailed": "Не удалось сменить пароль",
+    "saveFailed": "Не удалось сохранить"
   },
   "pages": {
     "title": "Страницы",
