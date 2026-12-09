@@ -1,8 +1,13 @@
+import { ThemeToggle } from "@/components/theme-toggle";
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm rounded-xl border border-black/10 p-6 dark:border-white/15">
-        {children}
+    <div className="relative flex min-h-dvh items-center justify-center p-6">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <div className="card w-full max-w-sm border border-base-300 bg-base-100 shadow-sm">
+        <div className="card-body">{children}</div>
       </div>
     </div>
   );

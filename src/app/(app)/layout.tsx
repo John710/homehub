@@ -1,7 +1,9 @@
+import { LayoutGrid } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { auth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 
@@ -16,37 +18,47 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const admin = session.user.role === "admin";
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-black/10 px-6 py-3 dark:border-white/15">
-        <div className="flex items-center gap-4">
-          <Link href="/" className="font-semibold">
-            {t("app.name")}
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-20 border-base-300 border-b bg-base-100/85 backdrop-blur">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 sm:gap-3">
+          <Link
+            href="/"
+            className="group flex min-w-0 items-center gap-2.5 rounded-field px-1 py-1 font-semibold font-serif text-lg leading-none"
+          >
+            <LayoutGrid className="size-5 shrink-0 text-primary transition-transform group-hover:-rotate-6" />
+            <span className="truncate">{t("app.name")}</span>
           </Link>
-          <nav className="flex items-center gap-3 text-sm">
-            <Link href="/" className="opacity-70 hover:opacity-100">
+
+          <nav className="ml-2 hidden items-center gap-1 sm:flex">
+            <Link href="/" className="btn btn-ghost btn-sm">
               {t("nav.dashboard")}
             </Link>
-            <Link href="/connections" className="opacity-70 hover:opacity-100">
+            <Link href="/connections" className="btn btn-ghost btn-sm">
               {t("nav.connections")}
             </Link>
             {admin && (
-              <>
-                <Link href="/admin/invites" className="opacity-70 hover:opacity-100">
-                  {t("nav.invites")}
-                </Link>
-                <Link href="/admin/settings" className="opacity-70 hover:opacity-100">
-                  {t("nav.settings")}
-                </Link>
-              </>
+              <Link href="/admin/invites" className="btn btn-ghost btn-sm">
+                {t("nav.invites")}
+              </Link>
+            )}
+            {admin && (
+              <Link href="/admin/settings" className="btn btn-ghost btn-sm">
+                {t("nav.settings")}
+              </Link>
             )}
           </nav>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="opacity-60">{session.user.name}</span>
-          <SignOutButton />
+
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <span className="hidden text-base-content/60 text-sm sm:inline">
+              {session.user.name}
+            </span>
+            <SignOutButton />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
-      <main className="flex-1 p-6">{children}</main>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
     </div>
   );
 }
