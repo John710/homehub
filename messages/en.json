@@ -1,7 +1,4 @@
-import type { MessageKey } from "./ru";
-
-/** English dictionary. Must cover every key of `ru`. */
-export const en: Record<MessageKey, string> = {
+{
   "app.name": "HomeHub",
 
   "common.close": "Close",
@@ -27,7 +24,7 @@ export const en: Record<MessageKey, string> = {
   "register.closed": "Registration is closed. Contact an administrator.",
   "register.bootstrapNote": "You are the first user: this account will become the administrator.",
 
-  signOut: "Sign out",
+  "signOut": "Sign out",
 
   "nav.dashboard": "Pages",
   "nav.connections": "Connections",
@@ -143,5 +140,5 @@ export const en: Record<MessageKey, string> = {
   "settings.saved": "Saved",
   "settings.adminOnly": "This section is for administrators.",
 
-  "footer.note": "HomeHub — home infrastructure dashboard",
-};
+  "footer.note": "HomeHub — home infrastructure dashboard"
+}

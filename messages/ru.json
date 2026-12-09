@@ -1,5 +1,4 @@
-/** Русский словарь — источник ключей. Новые переводы добавляются здесь и в en.ts. */
-export const ru = {
+{
   "app.name": "HomeHub",
 
   "common.close": "Закрыть",
@@ -23,10 +22,9 @@ export const ru = {
   "register.haveAccount": "Уже есть аккаунт?",
   "register.toLogin": "Войти",
   "register.closed": "Регистрация закрыта. Обратитесь к администратору.",
-  "register.bootstrapNote":
-    "Вы первый пользователь: после регистрации этот аккаунт станет администратором.",
+  "register.bootstrapNote": "Вы первый пользователь: после регистрации этот аккаунт станет администратором.",
 
-  signOut: "Выйти",
+  "signOut": "Выйти",
 
   "nav.dashboard": "Страницы",
   "nav.connections": "Подключения",
@@ -142,7 +140,5 @@ export const ru = {
   "settings.saved": "Сохранено",
   "settings.adminOnly": "Раздел доступен администратору.",
 
-  "footer.note": "HomeHub — панель домашней инфраструктуры",
-} as const;
-
-export type MessageKey = keyof typeof ru;
+  "footer.note": "HomeHub — панель домашней инфраструктуры"
+}

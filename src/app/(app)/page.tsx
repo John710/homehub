@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { PagesManager } from "@/components/pages/pages-manager";
 import { db } from "@/db";
 import { page } from "@/db/schema";
+import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
-import { getT } from "@/lib/locale";
 
 export default async function HomePage() {
   const session = await auth.api.getSession({ headers: await headers() });

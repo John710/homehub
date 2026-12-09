@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
-import { getT } from "@/lib/locale";
 import { safeJson } from "@/lib/tenant";
 
 export default async function ConnectionsPage() {
