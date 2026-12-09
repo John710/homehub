@@ -18,6 +18,9 @@ export interface ConnectionOption {
 const toolButtonClass =
   "rounded-md border border-black/10 px-3 py-1.5 text-sm transition-colors hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10";
 
+/** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
+const DEFAULT_COLUMNS = 12;
+
 /** Атрибуты gs-* для gridstack (не входят в типы React, поэтому отдаём спредом). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
   return {
@@ -53,17 +56,29 @@ export function GridBoard({
       if (disposed || !gridEl.current) return;
       const instance = GridStack.init(
         {
-          column: 12,
+          column: DEFAULT_COLUMNS,
           cellHeight: 90,
           margin: 8,
           mode: "top",
           draggable: { handle: ".widget-handle", cancel: ".widget-no-drag" },
+          columnOpts: {
+            breakpointForWindow: true,
+            breakpoints: [
+              { w: 640, c: 1 },
+              { w: 1024, c: 6 },
+              { w: 1440, c: DEFAULT_COLUMNS },
+            ],
+          },
         },
         gridEl.current,
       );
       if (!instance) return;
       grid.current = instance;
-      instance.on("change", () => scheduleSave());
+      instance.on("change", () => {
+        // Сохраняем только каноническую 12-колоночную раскладку: рефлоу на
+        // узких экранах не должен перезаписывать desktop-раскладку.
+        if (instance.getColumn() === DEFAULT_COLUMNS) scheduleSave();
+      });
       syncWidgets();
     })();
     return () => {
