@@ -18,7 +18,7 @@ connections, invites).
 - The first registered user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
   (1/6/12 columns) and page templates.
-- Widgets: link, note, clock, iframe, status, api, infra.
+- Widgets: link, note, clock, status (uptime), api, infra, container (Docker).
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration
   packs (finapp, familee) on a single contract; the provider defines the
   authorization type.
@@ -78,7 +78,7 @@ src/
   db/            index.ts, schema/ (auth, pages, connections, invites, settings)
   i18n/          localization
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
-  widgets/       link, note, clock, iframe, status, api, infra
+  widgets/       link, note, clock, status, api, infra, container
 drizzle/         SQL migrations
 scripts/         entrypoint.mjs, migrate.mjs
 ```

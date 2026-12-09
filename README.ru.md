@@ -16,7 +16,7 @@ OpenWrt, Docker) и пакетами интеграций (finapp, familee).
 - Первый зарегистрированный пользователь становится администратором.
 - Конструктор страниц на gridstack.js: drag & drop, resize, адаптивные
   брейкпоинты (1/6/12 колонок) и шаблоны страниц.
-- Виджеты: link, note, clock, iframe, status, api, infra.
+- Виджеты: link, note, clock, status (аптайм), api, infra, container (Docker).
 - Инфра-провайдеры (Home Assistant, Proxmox, OpenWrt) и пакеты интеграций
   (finapp, familee) по единому контракту; тип авторизации задаёт провайдер.
 - Подключения с шифрованными секретами (AES-256-GCM) и серверный прокси
@@ -77,7 +77,7 @@ src/
   db/            index.ts, schema/ (auth, pages, connections, invites, settings)
   i18n/          локализация
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
-  widgets/       link, note, clock, iframe, status, api, infra
+  widgets/       link, note, clock, status, api, infra, container
 drizzle/         SQL-миграции
 scripts/         entrypoint.mjs, migrate.mjs
 ```
