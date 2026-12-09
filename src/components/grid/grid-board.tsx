@@ -149,7 +149,7 @@ export function GridBoard({
       const measured = inner ? Math.ceil(inner.getBoundingClientRect().height) : 0;
       const desired =
         measured > 0
-          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING) / (CELL + MARGIN)))
+          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING + MARGIN) / (CELL + MARGIN)))
           : item.config.view === "list"
             ? linkListHeight(count)
             : cardsHeight(count, node.w * colWidth);
