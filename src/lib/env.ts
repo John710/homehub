@@ -7,6 +7,8 @@ import { z } from "zod";
  */
 const envSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
+  // Дополнительные trusted origin для better-auth (через запятую). BASE_URL доверенный всегда.
+  TRUSTED_ORIGINS: z.string().default(""),
   DATABASE_URL: z.string().default("file:./data/homehub.db"),
   // Без значения приложение не должно стартовать: дефолт означал бы
   // публично известный секрет подписи сессий в проде.
@@ -31,7 +33,9 @@ const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
   // Печатаем только первую ошибку, чтобы не раскрывать значения переменных.
   const issue = parsed.error.issues[0];
-  throw new Error(`[env] Некорректная переменная окружения: ${issue?.path.join(".")} — ${issue?.message}`);
+  throw new Error(
+    `[env] Некорректная переменная окружения: ${issue?.path.join(".")} — ${issue?.message}`,
+  );
 }
 
 export const env = parsed.data;
