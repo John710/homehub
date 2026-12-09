@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Поддерживаемые типы виджетов MVP. */
-export const WIDGET_TYPES = ["link", "note", "clock", "iframe", "status", "api", "infra"] as const;
+export const WIDGET_TYPES = ["link", "note", "clock", "status", "api", "infra"] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export function isWidgetType(value: unknown): value is WidgetType {
@@ -33,10 +33,6 @@ export const configSchemas = {
   clock: z.object({
     tz: z.string().trim().max(64).optional(),
     format: z.enum(["24", "12"]).optional(),
-  }),
-  iframe: z.object({
-    url: httpUrl,
-    title: z.string().trim().max(120).optional(),
   }),
   status: z.object({
     url: httpUrl,
@@ -106,8 +102,6 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { text: "" };
     case "clock":
       return { format: "24" };
-    case "iframe":
-      return { url: "" };
     case "status":
       return { url: "", method: "GET", expectStatus: 200 };
     case "api":

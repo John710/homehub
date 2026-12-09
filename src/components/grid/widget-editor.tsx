@@ -12,6 +12,11 @@ const labelClass = "flex flex-col gap-1 text-sm";
 const buttonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
+/** Идентификатор строки ссылки. `crypto.randomUUID` недоступен на HTTP (не secure context). */
+function uid(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 interface WidgetLayout {
   x: number;
   y: number;
@@ -114,7 +119,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
           (Array.isArray(config.links) ? config.links : []).map((l) => {
             const item = (l ?? {}) as { url?: unknown; title?: unknown; icon?: unknown };
             return {
-              id: crypto.randomUUID(),
+              id: uid(),
               url: item.url ? String(item.url) : "",
               title: item.title ? String(item.title) : "",
               icon: item.icon ? String(item.icon) : "",
@@ -126,8 +131,6 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return { text: get("text") };
     case "clock":
       return { tz: get("tz"), format: get("format") || "24" };
-    case "iframe":
-      return { url: get("url"), title: get("title") };
     case "status":
       return {
         url: get("url"),
@@ -175,8 +178,6 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return { text: form.text };
     case "clock":
       return { tz: optional(form.tz), format: form.format };
-    case "iframe":
-      return { url: form.url, title: optional(form.title) };
     case "status":
       return {
         url: form.url,
@@ -276,9 +277,7 @@ function LinkRows({
       <button
         type="button"
         className={`${ghostButtonClass} self-start`}
-        onClick={() =>
-          update([...links, { id: crypto.randomUUID(), url: "", title: "", icon: "" }])
-        }
+        onClick={() => update([...links, { id: uid(), url: "", title: "", icon: "" }])}
       >
         {t("field.addLink")}
       </button>
@@ -350,28 +349,6 @@ function Fields({
               <option value="24">24</option>
               <option value="12">12</option>
             </select>
-          </label>
-        </>
-      );
-    case "iframe":
-      return (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.url")}</span>
-            <input
-              className={inputClass}
-              value={form.url}
-              onChange={(e) => set("url", e.target.value)}
-              required
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.title")}</span>
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-            />
           </label>
         </>
       );

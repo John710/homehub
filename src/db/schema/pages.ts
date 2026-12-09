@@ -25,7 +25,7 @@ export const page = sqliteTable(
 
 /**
  * Тип виджета:
- *  'link' | 'note' | 'clock' | 'iframe' | 'status' | 'api' | 'infra'.
+ *  'link' | 'note' | 'clock' | 'status' | 'api' | 'infra'.
  */
 export const widget = sqliteTable(
   "widget",
