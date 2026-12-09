@@ -120,6 +120,7 @@
     "add": "Add widget",
     "empty": "Empty. Add the first widget.",
     "emptyView": "The dashboard is empty. Press “Edit” to add widgets.",
+    "confirmDone": "Changes are saved. Finish editing?",
     "edit": "Edit",
     "editPage": "Edit",
     "done": "Done",
