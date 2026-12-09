@@ -25,12 +25,6 @@ export async function SiteHeader({ name, image }: { name: string; image?: string
           <Link href="/" className="btn btn-ghost btn-sm">
             {t("nav.start")}
           </Link>
-          <Link href="/pages" className="btn btn-ghost btn-sm">
-            {t("nav.dashboard")}
-          </Link>
-          <Link href="/connections" className="btn btn-ghost btn-sm">
-            {t("nav.connections")}
-          </Link>
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">

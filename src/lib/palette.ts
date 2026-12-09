@@ -5,7 +5,7 @@
  * какие страницы предлагаются, где стоит выбор и какая клавиша открывает окно.
  */
 
-export type PaletteCommandKey = "dashboard" | "connections" | "profile" | "settings";
+export type PaletteCommandKey = "dashboard" | "profile" | "settings";
 
 export type PaletteCommand = {
   key: PaletteCommandKey;
@@ -16,7 +16,6 @@ export type PaletteCommand = {
 /** Страницы панели в порядке, в котором их перечисляет окно. */
 export const APP_COMMANDS: readonly PaletteCommand[] = [
   { key: "dashboard", href: "/" },
-  { key: "connections", href: "/connections" },
   { key: "profile", href: "/profile" },
   { key: "settings", href: "/settings" },
 ];

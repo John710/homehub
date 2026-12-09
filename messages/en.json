@@ -190,7 +190,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Dashboard options. Applied without a restart.",
+    "subtitle": "Pages, connections and dashboard access.",
     "registration": "Registration mode",
     "mode": {
       "open": "Open — anyone can register",
