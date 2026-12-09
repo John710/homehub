@@ -7,7 +7,7 @@ import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { findFreeSlot, linkListHeight } from "@/lib/layout";
+import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
 import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
@@ -98,6 +98,7 @@ export function GridBoard({
       if (instance.engine.nodes.length === 0) madeIds.current.clear();
       instance.on("change", () => {
         if (instance.getColumn() === DEFAULT_COLUMNS) scheduleSave();
+        refreshAutoHeight();
       });
       syncWidgets();
       refreshAutoHeight();
@@ -120,18 +121,32 @@ export function GridBoard({
     refreshAutoHeight();
   }, [widgets]);
 
-  /** Растит высоту виджетов-списков под число ссылок (чтобы не было прокрутки). */
+  /** Растит (или сжимает) высоту виджетов-ссылок под фактическую высоту содержимого. */
   function refreshAutoHeight() {
     const instance = grid.current;
     if (!instance || !gridEl.current) return;
+    const containerWidth = gridEl.current.clientWidth;
+    if (containerWidth <= 0) return;
+    const colWidth = containerWidth / DEFAULT_COLUMNS;
+    const CELL = 90;
+    const MARGIN = 8;
+    const CONTENT_PADDING = 20;
     for (const item of widgetsRef.current) {
-      if (item.type !== "link" || item.config.view !== "list") continue;
-      const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
-      const desired = linkListHeight(count);
+      if (item.type !== "link") continue;
       const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
       if (!el) continue;
       const node = instance.engine.nodes.find((n) => n.el === el);
-      if (node && node.h !== desired) instance.update(el, { h: desired });
+      if (!node || typeof node.w !== "number") continue;
+      const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
+      const inner = el.querySelector<HTMLElement>(".hh-links");
+      const measured = inner ? Math.ceil(inner.getBoundingClientRect().height) : 0;
+      const desired =
+        measured > 0
+          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING + MARGIN) / (CELL + MARGIN)))
+          : item.config.view === "list"
+            ? linkListHeight(count)
+            : cardsHeight(count, node.w * colWidth);
+      if (node.h !== desired) instance.update(el, { h: desired });
     }
   }
 
