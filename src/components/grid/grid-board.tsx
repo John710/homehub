@@ -3,8 +3,10 @@
 import "gridstack/dist/gridstack.min.css";
 
 import type { GridStack } from "gridstack";
+import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { defaultWidgetConfig, WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
@@ -14,8 +16,6 @@ export interface ConnectionOption {
   providerId: string;
   baseUrl: string;
 }
-
-const toolButtonClass = "btn btn-ghost btn-sm";
 
 /** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
 const DEFAULT_COLUMNS = 12;
@@ -42,6 +42,8 @@ export function GridBoard({
 }) {
   const t = useTranslations();
   const [widgets, setWidgets] = useState<WidgetData[]>(initialWidgets);
+  // Просмотр/редактирование как в Home Assistant: виджеты меняются только в режиме правки.
+  const [editing, setEditing] = useState(false);
   const gridEl = useRef<HTMLDivElement>(null);
   const grid = useRef<GridStack | null>(null);
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
@@ -73,10 +75,10 @@ export function GridBoard({
         gridEl.current,
       );
       if (!instance) return;
+      // В просмотре сетка статична: двигать и менять размер нельзя.
+      instance.setStatic(true);
       grid.current = instance;
       instance.on("change", () => {
-        // Сохраняем только каноническую 12-колоночную раскладку: рефлоу на
-        // узких экранах не должен перезаписывать desktop-раскладку.
         if (instance.getColumn() === DEFAULT_COLUMNS) scheduleSave();
       });
       syncWidgets();
@@ -87,6 +89,11 @@ export function GridBoard({
       grid.current = null;
     };
   }, []);
+
+  // Синхронизируем режим правки с сеткой.
+  useEffect(() => {
+    grid.current?.setStatic(!editing);
+  }, [editing]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: реагируем на изменение списка виджетов
   useEffect(() => {
@@ -158,19 +165,32 @@ export function GridBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="widget-no-drag flex flex-wrap items-center gap-2">
-        <span className="text-base-content/60 text-sm">{t("builder.add")}:</span>
-        {WIDGET_TYPES.map((type) => (
-          <button
-            key={type}
-            type="button"
-            className={toolButtonClass}
-            onClick={() => void addWidget(type)}
-          >
-            {WIDGET_LABELS[type]}
-          </button>
-        ))}
+      <div className="widget-no-drag flex items-center justify-end">
+        <button
+          type="button"
+          className={cn("btn btn-sm gap-2", editing ? "btn-primary" : "btn-ghost")}
+          onClick={() => setEditing((value) => !value)}
+        >
+          {editing ? <Check className="size-4" /> : <Pencil className="size-4" />}
+          {editing ? t("builder.done") : t("builder.editPage")}
+        </button>
       </div>
+
+      {editing && (
+        <div className="widget-no-drag flex flex-wrap items-center gap-2">
+          <span className="text-base-content/60 text-sm">{t("builder.add")}:</span>
+          {WIDGET_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => void addWidget(type)}
+            >
+              {WIDGET_LABELS[type]}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div ref={gridEl} className="grid-stack">
         {widgets.map((item) => (
@@ -179,6 +199,7 @@ export function GridBoard({
               <WidgetCard
                 widget={item}
                 connections={connections}
+                editing={editing}
                 onUpdate={updateWidget}
                 onDelete={(id) => void deleteWidget(id)}
               />
@@ -187,7 +208,11 @@ export function GridBoard({
         ))}
       </div>
 
-      {widgets.length === 0 && <p className="text-base-content/60 text-sm">{t("builder.empty")}</p>}
+      {widgets.length === 0 && (
+        <p className="text-base-content/60 text-sm">
+          {editing ? t("builder.empty") : t("builder.emptyView")}
+        </p>
+      )}
     </div>
   );
 }

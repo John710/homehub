@@ -119,7 +119,10 @@
   "builder": {
     "add": "Add widget",
     "empty": "Empty. Add the first widget.",
+    "emptyView": "The dashboard is empty. Press “Edit” to add widgets.",
     "edit": "Edit",
+    "editPage": "Edit",
+    "done": "Done",
     "delete": "Delete",
     "confirmDelete": "Delete the widget?",
     "save": "Save",
