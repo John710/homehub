@@ -34,9 +34,14 @@ export function WidgetCard({
   }
 
   return (
-    <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
+    <div className="card relative h-full overflow-hidden border border-base-300 bg-base-100">
+      {/* Содержимое занимает всю высоту карточки в обоих режимах: шапка правки — накладная. */}
+      <div className="min-h-0 flex-1 overflow-auto p-1">
+        <WidgetView type={widget.type} config={widget.config} id={widget.id} />
+      </div>
+
       {editing && (
-        <div className="widget-handle flex cursor-grab items-center justify-between gap-2 border-base-300 border-b px-2 py-1">
+        <div className="widget-handle absolute inset-x-0 top-0 z-10 flex cursor-grab items-center justify-between gap-2 border-base-300 border-b bg-base-100/80 px-2 py-1 backdrop-blur-sm transition-colors hover:bg-base-100">
           <span className="truncate text-base-content/60 text-xs font-medium">
             {WIDGET_LABELS[widget.type]}
           </span>
@@ -60,10 +65,6 @@ export function WidgetCard({
           </span>
         </div>
       )}
-
-      <div className="min-h-0 flex-1 overflow-auto p-1">
-        <WidgetView type={widget.type} config={widget.config} id={widget.id} />
-      </div>
 
       {editing && openEditor && (
         <WidgetEditor
