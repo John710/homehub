@@ -6,7 +6,6 @@ import type { GridStack } from "gridstack";
 import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
 import { defaultWidgetConfig, WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
@@ -44,11 +43,15 @@ export function GridBoard({
   const [widgets, setWidgets] = useState<WidgetData[]>(initialWidgets);
   // Просмотр/редактирование как в Home Assistant: виджеты меняются только в режиме правки.
   const [editing, setEditing] = useState(false);
+  // Были ли изменения за сессию правки — чтобы спросить подтверждение на «Готово».
+  const [dirty, setDirty] = useState(false);
   const gridEl = useRef<HTMLDivElement>(null);
   const grid = useRef<GridStack | null>(null);
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
   const saveTimer = useRef<number | null>(null);
+  const editingRef = useRef(false);
   widgetsRef.current = widgets;
+  editingRef.current = editing;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: сетка инициализируется один раз
   useEffect(() => {
@@ -116,6 +119,7 @@ export function GridBoard({
   }
 
   function scheduleSave() {
+    if (editingRef.current) setDirty(true);
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => void saveLayout(), 600);
   }
@@ -149,6 +153,7 @@ export function GridBoard({
     if (!res.ok) return;
     const { widget } = (await res.json()) as { widget: WidgetData };
     setWidgets((prev) => [...prev, widget]);
+    setDirty(true);
   }
 
   async function deleteWidget(id: string) {
@@ -157,25 +162,27 @@ export function GridBoard({
     const el = gridEl.current?.querySelector<HTMLElement>(`[gs-id="${id}"]`);
     if (grid.current && el) grid.current.removeWidget(el, false);
     setWidgets((prev) => prev.filter((w) => w.id !== id));
+    setDirty(true);
   }
 
   function updateWidget(updated: WidgetData) {
     setWidgets((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+    setDirty(true);
+  }
+
+  /** Включить/выключить правку. На выходе, если были изменения, спрашиваем подтверждение. */
+  function toggleEditing() {
+    if (!editing) {
+      setDirty(false);
+      setEditing(true);
+      return;
+    }
+    if (dirty && !window.confirm(t("builder.confirmDone"))) return;
+    setEditing(false);
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="widget-no-drag flex items-center justify-end">
-        <button
-          type="button"
-          className={cn("btn btn-sm gap-2", editing ? "btn-primary" : "btn-ghost")}
-          onClick={() => setEditing((value) => !value)}
-        >
-          {editing ? <Check className="size-4" /> : <Pencil className="size-4" />}
-          {editing ? t("builder.done") : t("builder.editPage")}
-        </button>
-      </div>
-
       {editing && (
         <div className="widget-no-drag flex flex-wrap items-center gap-2">
           <span className="text-base-content/60 text-sm">{t("builder.add")}:</span>
@@ -213,6 +220,19 @@ export function GridBoard({
           {editing ? t("builder.empty") : t("builder.emptyView")}
         </p>
       )}
+
+      {/* Плавающая кнопка (не занимает места сверху, как в Home Assistant). */}
+      <button
+        type="button"
+        className="widget-no-drag btn btn-primary fixed right-6 bottom-6 z-30 gap-2 shadow-lg"
+        onClick={toggleEditing}
+        title={editing ? t("builder.done") : t("builder.editPage")}
+      >
+        {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}
+        <span className="hidden sm:inline">
+          {editing ? t("builder.done") : t("builder.editPage")}
+        </span>
+      </button>
     </div>
   );
 }
