@@ -145,13 +145,16 @@
     "connectionNone": "Без подключения",
     "body": "Тело запроса",
     "path": "Путь",
-    "view": "Вид",
-    "view.list": "Список",
-    "view.cards": "Карточки",
-    "view.digital": "Цифровые",
-    "view.analog": "Аналоговые",
+    "viewLabel": "Вид",
+    "view": {
+      "list": "Список",
+      "cards": "Карточки",
+      "digital": "Цифровые",
+      "analog": "Аналоговые"
+    },
     "linkTitle": "Текст",
-    "addLink": "Добавить ссылку"
+    "addLink": "Добавить ссылку",
+    "removeImage": "Убрать изображение"
   },
   "connections": {
     "title": "Подключения",

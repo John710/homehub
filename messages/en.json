@@ -145,13 +145,16 @@
     "connectionNone": "No connection",
     "body": "Request body",
     "path": "Path",
-    "view": "View",
-    "view.list": "List",
-    "view.cards": "Cards",
-    "view.digital": "Digital",
-    "view.analog": "Analog",
+    "viewLabel": "View",
+    "view": {
+      "list": "List",
+      "cards": "Cards",
+      "digital": "Digital",
+      "analog": "Analog"
+    },
     "linkTitle": "Text",
-    "addLink": "Add link"
+    "addLink": "Add link",
+    "removeImage": "Remove image"
   },
   "connections": {
     "title": "Connections",

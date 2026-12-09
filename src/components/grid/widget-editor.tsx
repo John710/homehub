@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { ImageField } from "@/components/image-field";
 import { INFRA_PROVIDERS } from "@/lib/infra";
 import { cityFromZone } from "@/lib/time";
 import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
@@ -16,6 +17,14 @@ const ghostButtonClass = "btn btn-ghost btn-sm";
 /** Идентификатор строки ссылки. `crypto.randomUUID` недоступен на HTTP (не secure context). */
 function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Дополняет URL схемой, если её нет; пустое значение остаётся пустым. */
+function normalizeUrl(value: string): string {
+  const url = value.trim();
+  if (url === "") return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  return `https://${url}`;
 }
 
 interface WidgetLayout {
@@ -89,7 +98,7 @@ export function WidgetEditor({
     <div className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <form
         onSubmit={save}
-        className="flex w-full max-w-md flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
+        className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
       >
         <h2 className="font-semibold text-base">{t("builder.edit")}</h2>
         <Fields type={effectiveType} form={form} set={set} connections={connections} />
@@ -161,18 +170,20 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
   const optional = (value: string) => (value.trim() ? value : undefined);
   switch (type) {
     case "link": {
-      let links: Array<{ url: string; title?: string; icon?: string }> = [];
+      let rows: Array<{ url?: string; title?: string; icon?: string }> = [];
       try {
-        links = (
-          JSON.parse(form.links || "[]") as Array<{ url?: string; title?: string; icon?: string }>
-        ).map((l) => ({
-          url: l.url ?? "",
-          title: l.title?.trim() ? l.title : undefined,
-          icon: l.icon?.trim() ? l.icon : undefined,
-        }));
+        const parsed = JSON.parse(form.links || "[]");
+        if (Array.isArray(parsed)) rows = parsed;
       } catch {
-        links = [];
+        rows = [];
       }
+      const links = rows
+        .map((row) => ({
+          url: normalizeUrl(row.url ?? ""),
+          title: row.title?.trim() ? row.title : undefined,
+          icon: row.icon?.trim() ? row.icon : undefined,
+        }))
+        .filter((row) => row.url.length > 0);
       return { links, view: form.view };
     }
     case "note":
@@ -257,14 +268,10 @@ function LinkRows({
               onChange={(e) => change(row.id, "title", e.target.value)}
             />
           </label>
-          <label className={labelClass}>
+          <div className={labelClass}>
             <span className="text-base-content/60">{t("field.icon")}</span>
-            <input
-              className={inputClass}
-              value={row.icon}
-              onChange={(e) => change(row.id, "icon", e.target.value)}
-            />
-          </label>
+            <ImageField value={row.icon} onChange={(url) => change(row.id, "icon", url)} />
+          </div>
           <button
             type="button"
             className={`${ghostButtonClass} self-end text-error`}
@@ -308,7 +315,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.view")}</span>
+            <span className="text-base-content/60">{t("field.viewLabel")}</span>
             <select
               className={inputClass}
               value={form.view}
@@ -337,7 +344,7 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.view")}</span>
+            <span className="text-base-content/60">{t("field.viewLabel")}</span>
             <select
               className={inputClass}
               value={form.view}

@@ -32,13 +32,13 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const hourAngle = (hour % 12) * 30 + minute * 0.5;
 
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-1 p-1">
-        {city && <span className="text-base-content/60 text-xs">{city}</span>}
+      <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+        {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
         <svg
           viewBox="0 0 100 100"
           role="img"
           aria-label={city || "clock"}
-          className="h-full w-auto max-w-full"
+          className="min-h-0 w-full flex-1"
         >
           <circle
             cx="50"
@@ -110,10 +110,10 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   }).format(now);
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-1">
-      {city && <span className="text-base-content/60 text-xs">{city}</span>}
-      <span className="text-2xl font-semibold tabular-nums">{time}</span>
-      <span className="text-base-content/60 text-xs">{date}</span>
+    <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+      {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
+      <span className="hh-clock-time font-semibold tabular-nums">{time}</span>
+      <span className="hh-clock-extra text-base-content/60 text-xs">{date}</span>
     </div>
   );
 }

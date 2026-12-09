@@ -224,6 +224,27 @@ select option {
   border-radius: var(--radius-box);
 }
 
+/* Часы: контейнерные запросы — в маленькой карточке прячем город/дату,
+   а цифровое время масштабируется по размеру виджета. */
+.hh-clock {
+  container-type: inline-size;
+}
+
+.hh-clock-time {
+  font-size: clamp(1.25rem, 22cqi, 2.5rem);
+  line-height: 1;
+}
+
+.hh-clock-extra {
+  display: none;
+}
+
+@container (min-width: 9rem) {
+  .hh-clock-extra {
+    display: inline;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::after,
