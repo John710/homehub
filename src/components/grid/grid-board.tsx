@@ -7,7 +7,7 @@ import { Check, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { findFreeSlot } from "@/lib/layout";
+import { findFreeSlot, linkListHeight } from "@/lib/layout";
 import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
@@ -22,22 +22,15 @@ export interface ConnectionOption {
 /** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
 const DEFAULT_COLUMNS = 12;
 
-/** Виджет-ссылка в режиме списка растёт по высоте под содержимое. */
-function isAutoHeight(item: WidgetData): boolean {
-  return item.type === "link" && item.config.view === "list";
-}
-
 /** Атрибуты gs-* для gridstack (не входят в типы React, поэтому отдаём спредом). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
-  const attrs: Record<string, string | number> = {
+  return {
     "gs-id": item.id,
     "gs-x": item.layout.x,
     "gs-y": item.layout.y,
     "gs-w": item.layout.w,
     "gs-h": item.layout.h,
   };
-  if (isAutoHeight(item)) attrs["gs-size-to-content"] = "true";
-  return attrs;
 }
 
 export function GridBoard({
@@ -127,11 +120,19 @@ export function GridBoard({
     refreshAutoHeight();
   }, [widgets]);
 
-  /** Пересчитывает высоту виджетов с sizeToContent (список ссылок). */
+  /** Растит высоту виджетов-списков под число ссылок (чтобы не было прокрутки). */
   function refreshAutoHeight() {
     const instance = grid.current;
-    if (!instance) return;
-    (instance as unknown as { resizeToContent?: () => void }).resizeToContent?.();
+    if (!instance || !gridEl.current) return;
+    for (const item of widgetsRef.current) {
+      if (item.type !== "link" || item.config.view !== "list") continue;
+      const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
+      const desired = linkListHeight(count);
+      const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
+      if (!el) continue;
+      const node = instance.engine.nodes.find((n) => n.el === el);
+      if (node && node.h !== desired) instance.update(el, { h: desired });
+    }
   }
 
   /** Регистрирует в gridstack ещё не известные ему элементы-виджеты. */
@@ -148,7 +149,6 @@ export function GridBoard({
         y: item.layout.y,
         w: item.layout.w,
         h: item.layout.h,
-        ...(isAutoHeight(item) ? { sizeToContent: true } : {}),
       });
       // makeWidget не всегда готовит ручки drag/resize — в правке переподготовим.
       if (editingRef.current) instance.setStatic(false);

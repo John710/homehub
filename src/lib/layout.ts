@@ -19,6 +19,19 @@ function fits(
 }
 
 /**
+ * Высота виджета-ссылки в режиме списка (в строках сетки) по числу ссылок,
+ * чтобы список не прокручивался, а виджет рос вниз.
+ */
+export function linkListHeight(count: number): number {
+  const LINK_ROW_PX = 36;
+  const PADDING_PX = 24;
+  const CELL_PX = 90;
+  const MARGIN_PX = 8;
+  const content = Math.max(1, count) * LINK_ROW_PX + PADDING_PX;
+  return Math.max(1, Math.ceil((content + MARGIN_PX) / (CELL_PX + MARGIN_PX)));
+}
+
+/**
  * Первая свободная ячейка для виджета w×h: идём сверху вниз и слева направо,
  * поэтому новый виджет встаёт справа от существующих, а если места справа нет — снизу,
  * и никогда не накладывается на уже стоящий.

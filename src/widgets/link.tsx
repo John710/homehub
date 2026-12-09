@@ -55,9 +55,9 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  // Карточки: сетка максимум 3 в ширину виджета.
+  // Карточки: колонок столько, сколько помещается по ширине виджета.
   return (
-    <div className="grid grid-cols-3 gap-1">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1">
       {links.map((link) => (
         <a
           key={keyOf(link)}
