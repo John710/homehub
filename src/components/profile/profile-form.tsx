@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
+import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export function ProfileForm({ initialName }: { initialName: string }) {
-  const t = useT();
+  const t = useTranslations();
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [pending, setPending] = useState(false);

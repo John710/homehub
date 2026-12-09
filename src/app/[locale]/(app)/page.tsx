@@ -1,16 +1,16 @@
 import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { PagesManager } from "@/components/pages/pages-manager";
 import { db } from "@/db";
 import { page } from "@/db/schema";
-import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 
 export default async function HomePage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
-  const t = await getT();
+  const t = await getTranslations();
 
   const pages = await db
     .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })

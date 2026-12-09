@@ -1,12 +1,12 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
 
 /** Уведомления: раскрывающийся список, пока пустой. */
 export function NotificationBell() {
-  const t = useT();
+  const t = useTranslations();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 

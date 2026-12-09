@@ -1,7 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
 import type { InviteSummary } from "@/lib/invites";
 
 const inputClass = "input w-full";
@@ -24,7 +24,7 @@ const STATUS_BADGE: Record<InviteSummary["status"], string> = {
 };
 
 export function InvitesManager({ initialInvites }: { initialInvites: InviteSummary[] }) {
-  const t = useT();
+  const t = useTranslations();
   const [invites, setInvites] = useState(initialInvites);
   const [role, setRole] = useState("user");
   const [days, setDays] = useState("0");

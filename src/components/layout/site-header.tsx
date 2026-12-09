@@ -1,15 +1,15 @@
 import { LayoutGrid } from "lucide-react";
-import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getT } from "@/i18n/server";
+import { Link } from "@/i18n/navigation";
 import { CommandPalette } from "./command-palette";
 import { NotificationBell } from "./notification-bell";
 import { ProfileMenu } from "./profile-menu";
 
 /** Верхняя панель (как site-header.tsx в familee). */
 export async function SiteHeader({ name }: { name: string }) {
-  const t = await getT();
+  const t = await getTranslations();
 
   return (
     <header className="sticky top-0 z-20 border-base-300 border-b bg-base-100/85 backdrop-blur">

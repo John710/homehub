@@ -1,7 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
 
 type Mode = "open" | "invite" | "closed";
 
@@ -10,7 +10,7 @@ const labelClass = "flex flex-col gap-1 text-sm";
 const buttonClass = "btn btn-primary";
 
 export function SettingsForm({ initialMode }: { initialMode: Mode }) {
-  const t = useT();
+  const t = useTranslations();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);

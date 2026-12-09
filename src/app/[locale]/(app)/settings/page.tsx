@@ -1,11 +1,11 @@
 import { desc } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { InvitesManager } from "@/components/admin/invites-manager";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { db } from "@/db";
 import { invite } from "@/db/schema";
-import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import { getRegistrationMode } from "@/lib/config";
 import { toInviteSummary } from "@/lib/invites";
@@ -14,7 +14,7 @@ export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
 
-  const t = await getT();
+  const t = await getTranslations();
   const admin = session.user.role === "admin";
 
   const invites = admin ? await db.select().from(invite).orderBy(desc(invite.createdAt)) : [];

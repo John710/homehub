@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useT } from "@/components/providers/i18n-provider";
+import { Link, useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
 const inputClass = "input w-full";
@@ -16,7 +15,7 @@ export function LoginForm({
   next?: string;
   showRegisterLink: boolean;
 }) {
-  const t = useT();
+  const t = useTranslations();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

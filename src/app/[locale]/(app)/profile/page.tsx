@@ -1,14 +1,14 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ProfileForm } from "@/components/profile/profile-form";
-import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 
 export default async function ProfilePage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
 
-  const t = await getT();
+  const t = await getTranslations();
   const roleKey = session.user.role === "admin" ? "profile.roleAdmin" : "profile.roleUser";
 
   return (

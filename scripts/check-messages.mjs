@@ -1,9 +1,9 @@
 /**
  * HomeHub — проверка словарей.
  *
- * Все строки интерфейса лежат в messages/*.json. Словари обязаны иметь одни и те же
- * ключи и никаких пустых значений, чтобы язык никогда не показывал пустую метку.
- * Запуск: `npm run test:i18n`. Зависимостей нет намеренно — идёт на голом Node.
+ * Все строки интерфейса лежат в messages/*.json (вложенные ключи). Словари обязаны
+ * иметь одни и те же ключи и никаких пустых значений, чтобы язык никогда не показывал
+ * пустую метку. Запуск: `npm run test:i18n`. Зависимостей нет намеренно.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,10 +16,23 @@ const locales = readdirSync(join(root, "messages"))
   .map((file) => file.slice(0, -".json".length))
   .sort();
 
+/** Разворачивает вложенное дерево в плоскую карту: { "events.birth": "Birth", ... }. */
+function flatten(node, prefix = "", out = {}) {
+  for (const [key, value] of Object.entries(node)) {
+    const full = prefix ? `${prefix}.${key}` : key;
+    if (value !== null && typeof value === "object") {
+      flatten(value, full, out);
+    } else {
+      out[full] = value;
+    }
+  }
+  return out;
+}
+
 const catalogues = Object.fromEntries(
   locales.map((locale) => {
     const text = readFileSync(join(root, "messages", `${locale}.json`), "utf8");
-    return [locale, JSON.parse(text)];
+    return [locale, flatten(JSON.parse(text))];
   }),
 );
 

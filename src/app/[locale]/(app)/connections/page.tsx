@@ -1,10 +1,10 @@
 import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
-import { getT } from "@/i18n/server";
 import { auth } from "@/lib/auth";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { safeJson } from "@/lib/tenant";
@@ -12,7 +12,7 @@ import { safeJson } from "@/lib/tenant";
 export default async function ConnectionsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
-  const t = await getT();
+  const t = await getTranslations();
 
   const rows = await db
     .select()
