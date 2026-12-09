@@ -59,6 +59,8 @@ export function GridBoard({
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
   const saveTimer = useRef<number | null>(null);
   const editingRef = useRef(false);
+  // id, уже превращённые в виджеты gridstack (чтобы не делать makeWidget повторно).
+  const madeIds = useRef<Set<string>>(new Set());
   widgetsRef.current = widgets;
   editingRef.current = editing;
 
@@ -91,6 +93,9 @@ export function GridBoard({
       // В просмотре сетка статична: двигать и менять размер нельзя.
       instance.setStatic(true);
       grid.current = instance;
+      // Существующие элементы приняты при инициализации; если нет — сделаем их сами.
+      madeIds.current = new Set(widgetsRef.current.map((w) => w.id));
+      if (instance.engine.nodes.length === 0) madeIds.current.clear();
       instance.on("change", () => {
         if (instance.getColumn() === DEFAULT_COLUMNS) scheduleSave();
       });
@@ -117,10 +122,10 @@ export function GridBoard({
   function syncWidgets() {
     const instance = grid.current;
     if (!instance || !gridEl.current) return;
-    const known = new Set<HTMLElement>(instance.getGridItems());
     for (const item of widgetsRef.current) {
+      if (madeIds.current.has(item.id)) continue;
       const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
-      if (!el || known.has(el)) continue;
+      if (!el) continue;
       instance.makeWidget(el, {
         id: item.id,
         x: item.layout.x,
@@ -128,9 +133,12 @@ export function GridBoard({
         w: item.layout.w,
         h: item.layout.h,
       });
+      // makeWidget не всегда готовит ручки drag/resize — в правке переподготовим.
+      if (editingRef.current) instance.setStatic(false);
       (
         instance as unknown as { refreshDragHandles?: (el: HTMLElement) => void }
       ).refreshDragHandles?.(el);
+      madeIds.current.add(item.id);
     }
   }
 
@@ -176,6 +184,7 @@ export function GridBoard({
     if (!res.ok) return;
     const el = gridEl.current?.querySelector<HTMLElement>(`[gs-id="${id}"]`);
     if (grid.current && el) grid.current.removeWidget(el, false);
+    madeIds.current.delete(id);
     setWidgets((prev) => prev.filter((w) => w.id !== id));
     setDirty(true);
   }
