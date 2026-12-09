@@ -1,35 +1,36 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 describe("slugify", () => {
   it("транслитерирует кириллицу", () => {
-    expect(slugify("Моя панель")).toBe("moya-panel");
-    expect(slugify("Дом")).toBe("dom");
+    assert.equal(slugify("Моя панель"), "moya-panel");
+    assert.equal(slugify("Дом"), "dom");
   });
 
   it("сохраняет латиницу и цифры, схлопывает разделители", () => {
-    expect(slugify("  Hello   World 42  ")).toBe("hello-world-42");
-    expect(slugify("a---b")).toBe("a-b");
+    assert.equal(slugify("  Hello   World 42  "), "hello-world-42");
+    assert.equal(slugify("a---b"), "a-b");
   });
 
   it("убирает крайние разделители и спецсимволы", () => {
-    expect(slugify("!!! тест ???")).toBe("test");
-    expect(slugify("...")).toBe("page");
+    assert.equal(slugify("!!! тест ???"), "test");
+    assert.equal(slugify("..."), "page");
   });
 
   it("возвращает 'page' для пустого ввода", () => {
-    expect(slugify("")).toBe("page");
-    expect(slugify("   ")).toBe("page");
+    assert.equal(slugify(""), "page");
+    assert.equal(slugify("   "), "page");
   });
 });
 
 describe("uniqueSlug", () => {
   it("возвращает базовый slug, если он свободен", () => {
-    expect(uniqueSlug("home", new Set())).toBe("home");
+    assert.equal(uniqueSlug("home", new Set()), "home");
   });
 
   it("добавляет числовой суффикс при конфликте", () => {
-    expect(uniqueSlug("home", new Set(["home"]))).toBe("home-2");
-    expect(uniqueSlug("home", new Set(["home", "home-2"]))).toBe("home-3");
+    assert.equal(uniqueSlug("home", new Set(["home"])), "home-2");
+    assert.equal(uniqueSlug("home", new Set(["home", "home-2"])), "home-3");
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { httpRequest } from "@/lib/http";
 import { SsrfError } from "@/lib/ssrf";
 
@@ -8,16 +9,14 @@ import { SsrfError } from "@/lib/ssrf";
  */
 describe("httpRequest: SSRF-проверка до запроса", () => {
   it("не идёт на loopback", async () => {
-    await expect(httpRequest("http://127.0.0.1:9/")).rejects.toBeInstanceOf(SsrfError);
+    await assert.rejects(httpRequest("http://127.0.0.1:9/"), SsrfError);
   });
 
   it("не идёт на cloud metadata", async () => {
-    await expect(httpRequest("http://169.254.169.254/latest/meta-data/")).rejects.toBeInstanceOf(
-      SsrfError,
-    );
+    await assert.rejects(httpRequest("http://169.254.169.254/latest/meta-data/"), SsrfError);
   });
 
   it("не идёт по запрещённой схеме", async () => {
-    await expect(httpRequest("file:///etc/passwd")).rejects.toBeInstanceOf(SsrfError);
+    await assert.rejects(httpRequest("file:///etc/passwd"), SsrfError);
   });
 });

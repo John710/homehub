@@ -1,13 +1,14 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { assertUrlAllowed, SsrfError } from "@/lib/ssrf";
 
 /** Все адреса в тестах — литералы, поэтому DNS не нужен. */
-async function expectBlocked(url: string): Promise<void> {
-  await expect(assertUrlAllowed(url)).rejects.toBeInstanceOf(SsrfError);
+function expectBlocked(url: string): Promise<void> {
+  return assert.rejects(assertUrlAllowed(url), SsrfError, url);
 }
 
 async function expectAllowed(url: string): Promise<void> {
-  await expect(assertUrlAllowed(url)).resolves.toBeUndefined();
+  await assertUrlAllowed(url);
 }
 
 describe("assertUrlAllowed: схема", () => {
