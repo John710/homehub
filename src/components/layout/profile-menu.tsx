@@ -4,10 +4,11 @@
  * HomeHub — меню профиля в шапке.
  *
  * Клиентский компонент: закрывается при смене страницы, клике вне и по Escape.
- * Здесь же — выбор языка (перенесён из шапки) и выход.
+ * Язык — сворачиваемый подпункт (показывает текущий код и раскрывается по клику),
+ * чтобы список из многих языков не разворачивался сразу.
  */
 
-import { Check, Languages, Settings, UserRound } from "lucide-react";
+import { Check, ChevronDown, Languages, Settings, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -23,6 +24,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
   const router = useRouter();
   const currentPath = usePathname();
   const [open, setOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
   const [, startTransition] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -31,6 +33,11 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
   useEffect(() => {
     setOpen(false);
   }, [currentPath]);
+
+  // Меню закрыто — подсписок языков тоже свёрнут.
+  useEffect(() => {
+    if (!open) setLangOpen(false);
+  }, [open]);
 
   // Клик вне меню или Escape закрывает его.
   useEffect(() => {
@@ -108,34 +115,48 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
                 {t("nav.settings")}
               </Link>
             </li>
+            <li className="mt-1 border-base-300 border-t pt-1">
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 rounded-field px-3 py-2 text-left text-sm transition-colors hover:bg-base-200"
+                aria-expanded={langOpen}
+                onClick={() => setLangOpen((value) => !value)}
+              >
+                <Languages className="size-4 text-base-content/60" aria-hidden="true" />
+                <span className="flex-1">{t("language.label")}</span>
+                <span className="text-base-content/60 text-xs uppercase">{activeLocale}</span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-base-content/60 transition-transform",
+                    langOpen && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
+            {langOpen && (
+              <li>
+                <ul className="flex max-h-64 flex-col overflow-y-auto pl-6">
+                  {routing.locales.map((code) => (
+                    <li key={code}>
+                      <button
+                        type="button"
+                        onClick={() => void switchTo(code)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-field px-3 py-2 text-left text-sm transition-colors hover:bg-base-200",
+                          code === activeLocale && "menu-active",
+                        )}
+                        aria-current={code === activeLocale ? "true" : undefined}
+                      >
+                        {LOCALE_NAMES[code] ?? code}
+                        {code === activeLocale && <Check className="size-4" aria-hidden="true" />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )}
           </ul>
-
-          <div className="border-base-300 border-t px-3 py-2">
-            <p className="px-1 pb-1 font-medium text-base-content/60 text-xs">
-              {t("language.label")}
-            </p>
-            <ul className="flex flex-col">
-              {routing.locales.map((code) => (
-                <li key={code}>
-                  <button
-                    type="button"
-                    onClick={() => void switchTo(code)}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-field px-3 py-2 text-left text-sm transition-colors hover:bg-base-200",
-                      code === activeLocale && "menu-active",
-                    )}
-                    aria-current={code === activeLocale ? "true" : undefined}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Languages className="size-4 text-base-content/60" aria-hidden="true" />
-                      {LOCALE_NAMES[code] ?? code}
-                    </span>
-                    {code === activeLocale && <Check className="size-4" aria-hidden="true" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
 
           <ul className="flex flex-col border-base-300 border-t p-1.5">
             <li>
