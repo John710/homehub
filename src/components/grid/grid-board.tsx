@@ -327,7 +327,9 @@ export function GridBoard({
           <div className="flex w-full max-w-sm flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg">
             <h2 className="font-semibold text-base">{t("builder.add")}</h2>
             <div className="flex flex-col gap-1">
-              {WIDGET_TYPES.filter((type) => type !== "birthdays" || hasFamilee).map((type) => (
+              {WIDGET_TYPES.filter(
+                (type) => (type !== "birthdays" && type !== "familee") || hasFamilee,
+              ).map((type) => (
                 <button
                   key={type}
                   type="button"

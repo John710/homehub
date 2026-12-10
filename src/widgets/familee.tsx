@@ -1,0 +1,76 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useState } from "react";
+import { matchServiceIcon } from "@/lib/service-icons";
+import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
+
+/**
+ * Виджет «familee» — контейнер данных familee через подключение (API-ключ).
+ * Сейчас показывает ближайшие дни рождения; позже сюда можно добавить другое (фото, события).
+ */
+export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
+  const title = typeof config.title === "string" && config.title ? config.title : undefined;
+  const days = typeof config.days === "number" ? config.days : 14;
+
+  const [items, setItems] = useState<BirthdayItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    if (!connectionId) {
+      setError(t("familee.noConnection"));
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/proxy", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          connectionId,
+          path: `/api/integrations/birthdays?days=${days}`,
+          method: "GET",
+        }),
+      });
+      const data = (await res.json()) as { text?: string; message?: string; error?: string };
+      if (!res.ok) {
+        setError(data.message ?? data.error ?? t("birthdays.error"));
+        return;
+      }
+      const parsed = JSON.parse(String(data.text ?? "{}")) as { items?: BirthdayItem[] };
+      setItems(Array.isArray(parsed.items) ? parsed.items : []);
+      setError(null);
+    } catch {
+      setError(t("birthdays.error"));
+    } finally {
+      setLoading(false);
+    }
+  }, [connectionId, days, t]);
+
+  useEffect(() => {
+    void load();
+    const id = window.setInterval(() => void load(), 6 * 60 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [load]);
+
+  if (error) {
+    return (
+      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
+        {error}
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
+        {loading ? t("common.loading") : t("birthdays.empty")}
+      </div>
+    );
+  }
+
+  return <BirthdayList items={items} title={title} icon={matchServiceIcon("familee")} />;
+}

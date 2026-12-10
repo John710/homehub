@@ -10,6 +10,7 @@ export const WIDGET_TYPES = [
   "infra",
   "container",
   "birthdays",
+  "familee",
   "system",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
@@ -75,6 +76,7 @@ export const configSchemas = {
   container: z.object({
     connectionId: z.string().trim().min(1).optional(),
     mode: z.enum(["single", "grid"]).default("single"),
+    resources: z.enum(["numbers", "charts"]).default("numbers"),
     items: z
       .array(
         z.object({
@@ -93,6 +95,11 @@ export const configSchemas = {
     title: z.string().trim().max(120).optional(),
   }),
   system: z.object({}),
+  familee: z.object({
+    connectionId: z.string().trim().min(1).optional(),
+    days: z.number().int().min(1).max(90).optional(),
+    title: z.string().trim().max(120).optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** Раскладка виджета в сетке (колонок 12). */
@@ -148,11 +155,13 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "infra":
       return { path: "/", method: "GET", expectStatus: 200 };
     case "container":
-      return { mode: "single", items: [] };
+      return { mode: "single", resources: "numbers", items: [] };
     case "birthdays":
       return { url: "" };
     case "system":
       return {};
+    case "familee":
+      return { connectionId: "", days: 14 };
   }
 }
 
