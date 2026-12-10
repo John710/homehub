@@ -1,84 +1,20 @@
-import fs from "node:fs";
-import os from "node:os";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { readSystemMetrics } from "@/lib/system-metrics";
+import { loadSystemHistory, recordSystemStat } from "@/lib/system-stats";
 
-/**
- * GET /api/system — системные показатели хоста.
- *
- * CPU и память читаются из /proc (в контейнере ядро общее с хостом, поэтому это
- * показатели хоста). Загрузка CPU считается по разнице с предыдущим вызовом.
- * Диск — корневая файловая система (у Docker это диск хоста, где лежит overlay).
- */
-
-let prevCpu: { idle: number; total: number } | null = null;
-
-function readCpu(): { idle: number; total: number } {
-  const line = fs.readFileSync("/proc/stat", "utf8").split("\n")[0] ?? "";
-  const parts = line.trim().split(/\s+/).slice(1).map(Number);
-  const [user = 0, nice = 0, system = 0, idle = 0, iowait = 0, irq = 0, softirq = 0, steal = 0] =
-    parts;
-  return {
-    idle: idle + iowait,
-    total: user + nice + system + idle + iowait + irq + softirq + steal,
-  };
-}
-
-function readMem(): { total: number; used: number } {
-  const text = fs.readFileSync("/proc/meminfo", "utf8");
-  const kb = (key: string) => {
-    const match = text.match(new RegExp(`^${key}:\\s+(\\d+) kB`, "m"));
-    return match ? Number(match[1]) * 1024 : 0;
-  };
-  const total = kb("MemTotal");
-  const available = kb("MemAvailable");
-  return { total, used: Math.max(0, total - available) };
-}
-
+/** GET /api/system — системные показатели хоста и история для графиков. */
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
 
-  let cpuPercent = 0;
-  try {
-    const now = readCpu();
-    if (prevCpu && now.total > prevCpu.total) {
-      const dTotal = now.total - prevCpu.total;
-      const dIdle = now.idle - prevCpu.idle;
-      cpuPercent = Math.max(0, Math.min(100, (1 - dIdle / dTotal) * 100));
-    }
-    prevCpu = now;
-  } catch {
-    cpuPercent = 0;
-  }
-
-  let mem = { total: 0, used: 0 };
-  try {
-    mem = readMem();
-  } catch {
-    mem = { total: 0, used: 0 };
-  }
-
-  let disk = { total: 0, used: 0 };
-  try {
-    const stat = fs.statfsSync("/");
-    disk = { total: stat.blocks * stat.bsize, used: (stat.blocks - stat.bfree) * stat.bsize };
-  } catch {
-    disk = { total: 0, used: 0 };
-  }
-
-  const load = os.loadavg();
-  return NextResponse.json({
-    cpuPercent: Math.round(cpuPercent * 10) / 10,
-    memUsed: mem.used,
-    memTotal: mem.total,
-    diskUsed: disk.used,
-    diskTotal: disk.total,
-    load1: load[0] ?? 0,
-    load5: load[1] ?? 0,
-    load15: load[2] ?? 0,
-    uptime: os.uptime(),
-    cpus: os.cpus().length,
+  const metrics = readSystemMetrics();
+  recordSystemStat({
+    cpuPercent: metrics.cpuPercent,
+    memPercent: metrics.memPercent,
+    diskPercent: metrics.diskPercent,
   });
+
+  return NextResponse.json({ ...metrics, history: loadSystemHistory() });
 }

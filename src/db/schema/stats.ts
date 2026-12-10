@@ -15,3 +15,17 @@ export const containerStat = sqliteTable(
   },
   (t) => [index("container_stat_lookup_idx").on(t.connectionId, t.containerId, t.sampledAt)],
 );
+
+/* ── История системных показателей хоста (для графиков) ── */
+
+export const systemStat = sqliteTable(
+  "system_stat",
+  {
+    id: text("id").primaryKey(),
+    cpuPercent: real("cpu_percent").notNull().default(0),
+    memPercent: real("mem_percent").notNull().default(0),
+    diskPercent: real("disk_percent").notNull().default(0),
+    sampledAt: integer("sampled_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("system_stat_sampled_idx").on(t.sampledAt)],
+);

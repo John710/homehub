@@ -2,13 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { Sparkline } from "@/widgets/sparkline";
 
 interface SystemStats {
   cpuPercent: number;
   memUsed: number;
   memTotal: number;
+  memPercent: number;
   diskUsed: number;
   diskTotal: number;
+  diskPercent: number;
   load1: number;
   load5: number;
   load15: number;
@@ -16,15 +19,18 @@ interface SystemStats {
   cpus: number;
 }
 
+interface SystemPoint {
+  cpuPercent: number;
+  memPercent: number;
+  diskPercent: number;
+  at: number;
+}
+
 function formatBytes(bytes: number): string {
   if (!bytes || bytes < 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-function percent(used: number, total: number): number {
-  return total > 0 ? Math.round((used / total) * 1000) / 10 : 0;
 }
 
 function formatUptime(seconds: number): string {
@@ -63,20 +69,23 @@ function Stat({
 }
 
 /** Виджет «Система»: загрузка CPU, память, диск, load average и аптайм хоста. */
-export function SystemWidget() {
+export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
+  const resources = config.resources === "charts" ? "charts" : "numbers";
   const [stats, setStats] = useState<SystemStats | null>(null);
+  const [history, setHistory] = useState<SystemPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/system");
-      const data = (await res.json()) as SystemStats & { error?: string };
+      const data = (await res.json()) as SystemStats & { history?: SystemPoint[]; error?: string };
       if (!res.ok) {
         setError(data.error ?? "error");
         return;
       }
       setStats(data);
+      setHistory(Array.isArray(data.history) ? data.history : []);
       setError(null);
     } catch {
       setError("error");
@@ -97,31 +106,51 @@ export function SystemWidget() {
     );
   }
 
-  const memPercent = percent(stats.memUsed, stats.memTotal);
-  const diskPercent = percent(stats.diskUsed, stats.diskTotal);
-
   return (
     <div className="flex h-full flex-col gap-2 p-2">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Stat
-          label={t("system.cpu")}
-          value={`${stats.cpuPercent.toFixed(1)}%`}
-          sub={`${stats.cpus} ${t("system.cores")}`}
-          ratio={stats.cpuPercent}
-        />
-        <Stat
-          label={t("system.memory")}
-          value={formatBytes(stats.memUsed)}
-          sub={`/ ${formatBytes(stats.memTotal)}`}
-          ratio={memPercent}
-        />
-        <Stat
-          label={t("system.disk")}
-          value={formatBytes(stats.diskUsed)}
-          sub={`/ ${formatBytes(stats.diskTotal)}`}
-          ratio={diskPercent}
-        />
-      </div>
+      {resources === "charts" ? (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Sparkline
+            points={history.map((point) => point.cpuPercent)}
+            label={t("system.cpu")}
+            value={`${stats.cpuPercent.toFixed(1)}%`}
+            sub={`${stats.cpus} ${t("system.cores")}`}
+          />
+          <Sparkline
+            points={history.map((point) => point.memPercent)}
+            label={t("system.memory")}
+            value={formatBytes(stats.memUsed)}
+            sub={`/ ${formatBytes(stats.memTotal)}`}
+          />
+          <Sparkline
+            points={history.map((point) => point.diskPercent)}
+            label={t("system.disk")}
+            value={formatBytes(stats.diskUsed)}
+            sub={`/ ${formatBytes(stats.diskTotal)}`}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Stat
+            label={t("system.cpu")}
+            value={`${stats.cpuPercent.toFixed(1)}%`}
+            sub={`${stats.cpus} ${t("system.cores")}`}
+            ratio={stats.cpuPercent}
+          />
+          <Stat
+            label={t("system.memory")}
+            value={formatBytes(stats.memUsed)}
+            sub={`/ ${formatBytes(stats.memTotal)}`}
+            ratio={stats.memPercent}
+          />
+          <Stat
+            label={t("system.disk")}
+            value={formatBytes(stats.diskUsed)}
+            sub={`/ ${formatBytes(stats.diskTotal)}`}
+            ratio={stats.diskPercent}
+          />
+        </div>
+      )}
       <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-base-content/60 text-xs">
         <span>
           {t("system.load")}: {stats.load1.toFixed(2)} · {stats.load5.toFixed(2)} ·{" "}
