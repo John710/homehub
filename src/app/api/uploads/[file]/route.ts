@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { uploadsDir } from "@/lib/uploads";
+import { auth } from "@/lib/auth";
+import { UPLOAD_NAME, uploadsDir } from "@/lib/uploads";
+import { uploadUsage } from "@/lib/uploads-usage";
 
-const NAME = /^[A-Za-z0-9-]+\.[a-z0-9]+$/;
 const TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -14,7 +16,7 @@ const TYPES: Record<string, string> = {
 /** GET /api/uploads/:file — serves an uploaded image. */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  if (!NAME.test(file)) return new NextResponse("Not found", { status: 404 });
+  if (!UPLOAD_NAME.test(file)) return new NextResponse("Not found", { status: 404 });
 
   const full = path.join(uploadsDir(), file);
   if (!fs.existsSync(full)) return new NextResponse("Not found", { status: 404 });
@@ -27,4 +29,32 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
       "cache-control": "public, max-age=86400",
     },
   });
+}
+
+/**
+ * DELETE /api/uploads/:file — removes an uploaded image.
+ * An image still used by a widget, a page or a connection is refused (409): the settings page marks
+ * those, so a used icon cannot disappear under a live widget.
+ */
+export async function DELETE(_request: Request, { params }: { params: Promise<{ file: string }> }) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const { file } = await params;
+  if (!UPLOAD_NAME.test(file)) {
+    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  }
+
+  const usedBy = uploadUsage().get(file) ?? [];
+  if (usedBy.length > 0) {
+    return NextResponse.json({ error: "IN_USE", usedBy }, { status: 409 });
+  }
+
+  const full = path.join(uploadsDir(), file);
+  if (!fs.existsSync(full)) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+  fs.rmSync(full);
+
+  return NextResponse.json({ ok: true });
 }

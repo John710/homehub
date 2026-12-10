@@ -5,6 +5,21 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.12] — 2026-12-10
+
+### Added
+
+- **An icon library.** Wherever an icon is chosen (a link widget, a connection, a page, …) the
+  already uploaded icons are offered in a gallery with a viewer, so the same icon is reused instead
+  of being uploaded again.
+- **“Uploaded icons” in the settings:** each icon shows whether something uses it; a used icon is
+  marked and cannot be deleted (the server refuses it too).
+
+### Changed
+
+- The agent connection's icon is an uploaded icon now (the machine type icon stays the default), not
+  an inline image.
+
 ## [0.4.11] — 2026-12-10
 
 ### Added
