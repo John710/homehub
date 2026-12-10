@@ -92,6 +92,7 @@ export const configSchemas = {
   }),
   birthdays: z.object({
     url: httpUrl,
+    days: z.number().int().min(1).max(365).optional(),
     title: z.string().trim().max(120).optional(),
   }),
   system: z.object({
