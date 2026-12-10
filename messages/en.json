@@ -316,16 +316,16 @@
     "icons": {
       "title": "Uploaded icons",
       "hint": "Icons uploaded for widgets, pages and connections. Marked ones are in use and cannot be deleted while something points at them.",
-      "empty": "No uploaded icons yet.",
-      "confirmDelete": "Delete this icon?",
-      "inUseError": "The icon is in use: remove it from the widget, page or connection first."
+      "empty": "No uploaded icons yet."
     }
   },
   "gallery": {
     "title": "Icon viewer",
     "empty": "Nothing uploaded yet.",
     "inUse": "in use",
-    "counter": "{current} of {total}"
+    "counter": "{current} of {total}",
+    "confirmDelete": "Delete this icon?",
+    "inUseError": "The icon is in use: remove it from the widget, page or connection first."
   },
   "footer": {
     "note": "HomeHub — home infrastructure dashboard"

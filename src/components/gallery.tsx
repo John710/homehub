@@ -56,7 +56,7 @@ export function Gallery({
     <>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
         {items.map((item, index) => (
-          <li key={item.id} className="flex min-w-0 flex-col gap-1">
+          <li key={item.id} className="group relative flex min-w-0 flex-col gap-1">
             <button
               type="button"
               onClick={() => setViewing(index)}
@@ -68,15 +68,30 @@ export function Gallery({
             >
               {/* biome-ignore lint/performance/noImgElement: our own route serves the image */}
               <img src={item.url} alt="" loading="lazy" className="size-full object-contain p-1" />
-              {item.inUse && (
-                <Tooltip
-                  label={`${t("gallery.inUse")}${item.usedBy?.length ? `: ${item.usedBy.join(", ")}` : ""}`}
-                  className="absolute top-1 right-1"
-                >
-                  <span className="badge badge-warning badge-xs" />
-                </Tooltip>
-              )}
             </button>
+            {item.inUse && (
+              <Tooltip
+                label={`${t("gallery.inUse")}${item.usedBy?.length ? `: ${item.usedBy.join(", ")}` : ""}`}
+                className="absolute top-1 left-1"
+              >
+                <span className="badge badge-warning badge-xs" />
+              </Tooltip>
+            )}
+            {onDelete && (
+              <Tooltip
+                label={item.inUse ? t("gallery.inUseError") : t("common.delete")}
+                className="pointer-events-none absolute top-1 right-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
+              >
+                <button
+                  type="button"
+                  className="btn btn-circle btn-xs border-base-300 bg-base-100/90 text-error shadow-sm backdrop-blur-sm"
+                  disabled={item.inUse}
+                  onClick={() => onDelete(item)}
+                >
+                  ✕
+                </button>
+              </Tooltip>
+            )}
             {item.label && (
               <span className="truncate text-base-content/60 text-[10px]">{item.label}</span>
             )}
