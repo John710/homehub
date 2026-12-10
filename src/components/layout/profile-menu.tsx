@@ -10,12 +10,14 @@
 
 import { Check, ChevronDown, Languages, Settings, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { Tooltip } from "@/components/tooltip";
 import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/remember-locale";
 import { routing } from "@/i18n/routing";
+import { useDismissable } from "@/lib/use-dismissable";
 import { cn } from "@/lib/utils";
 
 export function ProfileMenu({ name, image }: { name: string; image?: string | null }) {
@@ -23,37 +25,13 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
   const activeLocale = useLocale();
   const router = useRouter();
   const currentPath = usePathname();
-  const [open, setOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [, startTransition] = useTransition();
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  // Переход на другую страницу закрывает меню.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы и закрывает меню
-  useEffect(() => {
-    setOpen(false);
-  }, [currentPath]);
+  const { open, toggle, ref } = useDismissable();
 
   // Меню закрыто — подсписок языков тоже свёрнут.
   useEffect(() => {
     if (!open) setLangOpen(false);
-  }, [open]);
-
-  // Клик вне меню или Escape закрывает его.
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
   }, [open]);
 
   async function switchTo(locale: string) {
@@ -65,22 +43,23 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
   }
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm btn-circle"
-        aria-label={t("nav.profile")}
-        aria-expanded={open}
-        title={name}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {image ? (
-          // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
-          <img src={image} alt={name} className="size-6 rounded-full object-cover" />
-        ) : (
-          <UserRound className="size-5" />
-        )}
-      </button>
+    <div ref={ref} className="relative">
+      <Tooltip label={name}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-circle"
+          aria-label={t("nav.profile")}
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          {image ? (
+            // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
+            <img src={image} alt={name} className="size-6 rounded-full object-cover" />
+          ) : (
+            <UserRound className="size-5" />
+          )}
+        </button>
+      </Tooltip>
 
       {open && (
         <div className="card card-border absolute right-0 z-30 mt-2 w-64 overflow-hidden bg-base-100 shadow-lg">

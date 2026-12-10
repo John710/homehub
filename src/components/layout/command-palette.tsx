@@ -13,6 +13,7 @@ import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Tooltip } from "@/components/tooltip";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
 import {
@@ -188,15 +189,17 @@ export function CommandPaletteButton() {
   }, []);
 
   return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-sm gap-2"
-      aria-label={t("open")}
-      onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-    >
-      <Search className="size-4" aria-hidden="true" />
-      <span className="hidden sm:inline">{t("openShort")}</span>
-      <kbd className="hidden font-sans text-base-content/50 text-xs md:inline">{hint}</kbd>
-    </button>
+    <Tooltip label={t("open")}>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm gap-2"
+        aria-label={t("open")}
+        onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+      >
+        <Search className="size-4" aria-hidden="true" />
+        <span className="hidden sm:inline">{t("openShort")}</span>
+        <kbd className="hidden font-sans text-base-content/50 text-xs md:inline">{hint}</kbd>
+      </button>
+    </Tooltip>
   );
 }

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { useDismissable } from "@/lib/use-dismissable";
 
 interface ContainerItem {
   id: string;
@@ -130,8 +131,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const [stats, setStats] = useState<StatsInfo | null>(null);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
   const lastUpdateRef = useRef(0);
 
   const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
@@ -188,7 +189,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
 
   async function runAction(action: "start" | "stop" | "restart", container: ContainerInfo) {
     setPending(true);
-    setMenuOpen(false);
+    closeMenu();
     try {
       await dockerOp({ connectionId, op: "action", id: container.id, action });
       await refresh();
@@ -274,15 +275,21 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
 
   return (
     <div className="flex h-full flex-col gap-2 p-2">
-      <div className="flex items-start justify-between gap-2">
-        <ContainerIcon item={target} className="size-9" />
-        <div className="widget-no-drag relative">
+      <div className="flex items-start gap-2">
+        <ContainerIcon item={target} className="size-9 shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium text-sm">{target.name || container.name}</span>
+          {target.description && (
+            <span className="line-clamp-2 text-base-content/60 text-xs">{target.description}</span>
+          )}
+        </div>
+        <div ref={menuRef} className="widget-no-drag relative shrink-0">
           <Tooltip label={stateText(container.state)}>
             <button
               type="button"
               className="flex size-5 items-center justify-center"
               disabled={pending}
-              onClick={() => setMenuOpen((v) => !v)}
+              onClick={toggleMenu}
             >
               <span
                 className={`inline-block h-3 w-3 rounded-full ${stateColor(container.state)}`}
@@ -304,13 +311,6 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             </div>
           )}
         </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate font-medium text-sm">{target.name || container.name}</span>
-        {target.description && (
-          <span className="line-clamp-2 text-base-content/60 text-xs">{target.description}</span>
-        )}
       </div>
 
       <div className="mt-auto grid grid-cols-2 gap-2">

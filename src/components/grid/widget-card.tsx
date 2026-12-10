@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { Tooltip } from "@/components/tooltip";
 import type { WidgetData } from "@/lib/widgets";
 import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
@@ -52,22 +53,24 @@ export function WidgetCard({
             {WIDGET_LABELS[widget.type]}
           </span>
           <span className="widget-no-drag flex shrink-0 gap-1">
-            <button
-              type="button"
-              className={actionButtonClass}
-              title={t("builder.edit")}
-              onClick={() => setOpenEditor(true)}
-            >
-              ✎
-            </button>
-            <button
-              type="button"
-              className={`${actionButtonClass} text-error`}
-              title={t("builder.delete")}
-              onClick={() => void remove()}
-            >
-              ✕
-            </button>
+            <Tooltip label={t("builder.edit")}>
+              <button
+                type="button"
+                className={actionButtonClass}
+                onClick={() => setOpenEditor(true)}
+              >
+                ✎
+              </button>
+            </Tooltip>
+            <Tooltip label={t("builder.delete")}>
+              <button
+                type="button"
+                className={`${actionButtonClass} text-error`}
+                onClick={() => void remove()}
+              >
+                ✕
+              </button>
+            </Tooltip>
           </span>
         </div>
       )}

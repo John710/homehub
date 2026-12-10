@@ -5,17 +5,18 @@
  *
  * Используется на страницах входа (до авторизации); в самой панели выбор языка живёт
  * в меню профиля. Список языков берётся из src/i18n/routing.ts, поэтому новый язык
- * появляется здесь сам. Клиентский выпадающий список: закрывается при смене страницы,
- * клике вне и по Escape.
+ * появляется здесь сам. Поведение закрытия — см. useDismissable.
  */
 
 import { Check, Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useTransition } from "react";
+import { Tooltip } from "@/components/tooltip";
 import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/remember-locale";
 import { routing } from "@/i18n/routing";
+import { useDismissable } from "@/lib/use-dismissable";
 import { cn } from "@/lib/utils";
 
 export function LocaleSwitcher() {
@@ -23,38 +24,13 @@ export function LocaleSwitcher() {
   const activeLocale = useLocale();
   const router = useRouter();
   const currentPath = usePathname();
-  const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const rootRef = useRef<HTMLDivElement>(null);
   // Escape возвращает фокус туда, где он был, как и положено меню.
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы закрывает меню
-  useEffect(() => {
-    setOpen(false);
-  }, [currentPath]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    }
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const { open, toggle, close, ref } = useDismissable(() => buttonRef.current?.focus());
 
   async function switchTo(locale: string) {
-    setOpen(false);
+    close();
     if (locale === activeLocale) return;
     await rememberLocale(locale);
     startTransition(() => {
@@ -63,22 +39,23 @@ export function LocaleSwitcher() {
   }
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        ref={buttonRef}
-        type="button"
-        className={cn("btn btn-ghost btn-sm gap-2", isPending && "pointer-events-none")}
-        aria-label={t("label")}
-        aria-expanded={open}
-        aria-controls={open ? "locale-menu" : undefined}
-        title={t("label")}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Languages className="size-4" />
-        <span className="hidden font-medium text-xs uppercase tracking-wide sm:inline">
-          {activeLocale}
-        </span>
-      </button>
+    <div ref={ref} className="relative">
+      <Tooltip label={t("label")}>
+        <button
+          ref={buttonRef}
+          type="button"
+          className={cn("btn btn-ghost btn-sm gap-2", isPending && "pointer-events-none")}
+          aria-label={t("label")}
+          aria-expanded={open}
+          aria-controls={open ? "locale-menu" : undefined}
+          onClick={toggle}
+        >
+          <Languages className="size-4" />
+          <span className="hidden font-medium text-xs uppercase tracking-wide sm:inline">
+            {activeLocale}
+          </span>
+        </button>
+      </Tooltip>
 
       {open && (
         <ul

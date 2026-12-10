@@ -4,51 +4,34 @@
  * HomeHub — колокольчик в шапке: список уведомлений, пока пустой.
  *
  * Disclosure, а не меню: кнопка показывает/прячет список (aria-expanded и aria-controls),
- * без ролей меню и стрелок — Tab ходит по ссылкам. Закрывается кликом вне, по Escape и
- * при смене страницы.
+ * без ролей меню и стрелок — Tab ходит по ссылкам. Поведение закрытия — см. useDismissable.
  */
 
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
-import { usePathname } from "@/i18n/navigation";
+import { useId } from "react";
+import { Tooltip } from "@/components/tooltip";
+import { useDismissable } from "@/lib/use-dismissable";
 
 export function NotificationBell() {
   const t = useTranslations();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const pathname = usePathname();
-
-  // Переход на другую страницу закрывает меню.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы и закрывает его
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
-  // Клик вне списка закрывает его.
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onPointer);
-    return () => document.removeEventListener("mousedown", onPointer);
-  }, [open]);
+  const { open, toggle, ref } = useDismissable();
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm btn-square"
-        aria-label={t("notifications.title")}
-        aria-expanded={open}
-        aria-controls={listId}
-        title={t("notifications.title")}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Bell className="size-4" />
-      </button>
+    <div ref={ref} className="relative">
+      <Tooltip label={t("notifications.title")}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-square"
+          aria-label={t("notifications.title")}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={toggle}
+        >
+          <Bell className="size-4" />
+        </button>
+      </Tooltip>
 
       {open && (
         <section

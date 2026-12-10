@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import { INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
@@ -59,6 +60,7 @@ export function WidgetEditor({
   layout?: WidgetLayout;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const effectiveType = (widget?.type ?? type) as WidgetType;
   const [form, setForm] = useState<Record<string, string>>(() =>
     initialForm(effectiveType, widget?.config ?? defaultWidgetConfig(effectiveType)),
@@ -97,8 +99,18 @@ export function WidgetEditor({
     }
   }
 
+  async function requestClose() {
+    if (await confirm({ description: t("builder.confirmClose") })) onClose();
+  }
+
   return (
-    <div className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    // biome-ignore lint/a11y/noStaticElementInteractions: клик по фону закрывает окно
+    <div
+      className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) void requestClose();
+      }}
+    >
       <form
         onSubmit={save}
         className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
@@ -107,7 +119,7 @@ export function WidgetEditor({
         <Fields type={effectiveType} form={form} set={set} connections={connections} />
         {error && <p className="text-error text-sm">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={ghostButtonClass} onClick={onClose}>
+          <button type="button" className={ghostButtonClass} onClick={() => void requestClose()}>
             {t("builder.cancel")}
           </button>
           <button type="submit" className={buttonClass} disabled={pending}>

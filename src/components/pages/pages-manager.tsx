@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { Tooltip } from "@/components/tooltip";
 import { Link } from "@/i18n/navigation";
 import type { PageSummary } from "@/lib/pages";
 import { PAGE_TEMPLATES } from "@/lib/templates";
@@ -219,24 +220,26 @@ function PageRow({
         )}
       </span>
       <div className="flex gap-1">
-        <button
-          type="button"
-          className={ghostButtonClass}
-          disabled={!canUp}
-          title={t("pages.moveUp")}
-          onClick={() => onMove(-1)}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className={ghostButtonClass}
-          disabled={!canDown}
-          title={t("pages.moveDown")}
-          onClick={() => onMove(1)}
-        >
-          ↓
-        </button>
+        <Tooltip label={t("pages.moveUp")}>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            disabled={!canUp}
+            onClick={() => onMove(-1)}
+          >
+            ↑
+          </button>
+        </Tooltip>
+        <Tooltip label={t("pages.moveDown")}>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            disabled={!canDown}
+            onClick={() => onMove(1)}
+          >
+            ↓
+          </button>
+        </Tooltip>
         <button type="button" className={ghostButtonClass} onClick={() => setEditing(true)}>
           {t("pages.rename")}
         </button>
