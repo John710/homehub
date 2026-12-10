@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { HostIcon } from "@/components/host-icon";
+import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import {
@@ -178,7 +179,7 @@ export function ConnectionsManager({
     if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
     if (form.providerId === AGENT_PROVIDER_ID) {
       extra.hostType = form.hostType;
-      if (form.icon.startsWith("data:image/")) extra.icon = form.icon;
+      if (form.icon.trim()) extra.icon = form.icon.trim();
     }
     switch (form.authType) {
       case "apikey_header":
@@ -192,19 +193,6 @@ export function ConnectionsManager({
         break;
     }
     return extra;
-  }
-
-  function onIconFile(file: File | undefined) {
-    if (!file) return;
-    if (file.size > 64 * 1024) {
-      setError(t("connections.iconTooBig"));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") set("icon", reader.result);
-    };
-    reader.readAsDataURL(file);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -404,27 +392,15 @@ export function ConnectionsManager({
                 ))}
               </select>
             </label>
-            <div className="flex items-center gap-3">
-              {form.icon ? (
-                // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
-                <img src={form.icon} alt="" className="size-8 rounded object-contain" />
-              ) : (
-                <HostIcon type={form.hostType} className="size-8 text-base-content/70" />
+            <div className="flex flex-col gap-2">
+              <span className={labelTextClass}>{t("connections.icon")}</span>
+              {!form.icon && (
+                <div className="flex items-center gap-2 text-base-content/60 text-xs">
+                  <HostIcon type={form.hostType} className="size-6" />
+                  {t("connections.iconBuiltin")}
+                </div>
               )}
-              <label className={`${ghostButtonClass} cursor-pointer`}>
-                {t("connections.iconUpload")}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => onIconFile(e.target.files?.[0])}
-                />
-              </label>
-              {form.icon && (
-                <button type="button" className={ghostButtonClass} onClick={() => set("icon", "")}>
-                  {t("connections.iconReset")}
-                </button>
-              )}
+              <ImageField value={form.icon} onChange={(url) => set("icon", url)} />
             </div>
           </>
         )}

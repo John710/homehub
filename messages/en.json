@@ -11,6 +11,10 @@
     "saved": "Saved",
     "confirm": "Confirm",
     "cancel": "Cancel",
+    "select": "Select",
+    "delete": "Delete",
+    "previous": "Previous",
+    "next": "Next",
     "loading": "Loading…"
   },
   "login": {
@@ -167,7 +171,9 @@
     },
     "linkTitle": "Text",
     "addLink": "Add link",
-    "removeImage": "Remove image"
+    "removeImage": "Remove image",
+    "uploaded": "Uploaded icons",
+    "noUploads": "No uploaded icons yet."
   },
   "container": {
     "state": {
@@ -271,9 +277,8 @@
       "laptop": "Laptop",
       "other": "Other"
     },
-    "iconUpload": "Custom icon",
-    "iconReset": "Reset icon",
-    "iconTooBig": "The icon is too big (64 KB at most)",
+    "icon": "Icon",
+    "iconBuiltin": "The machine type icon is used for now",
     "updateInterval": "Image update check",
     "interval": {
       "off": "Manual only",
@@ -307,7 +312,20 @@
     "subtitle": "Pages, connections and dashboard access.",
     "save": "Save",
     "saved": "Saved",
-    "adminOnly": "This section is for administrators."
+    "adminOnly": "This section is for administrators.",
+    "icons": {
+      "title": "Uploaded icons",
+      "hint": "Icons uploaded for widgets, pages and connections. Marked ones are in use and cannot be deleted while something points at them.",
+      "empty": "No uploaded icons yet.",
+      "confirmDelete": "Delete this icon?",
+      "inUseError": "The icon is in use: remove it from the widget, page or connection first."
+    }
+  },
+  "gallery": {
+    "title": "Icon viewer",
+    "empty": "Nothing uploaded yet.",
+    "inUse": "in use",
+    "counter": "{current} of {total}"
   },
   "footer": {
     "note": "HomeHub — home infrastructure dashboard"

@@ -4,7 +4,8 @@ import path from "node:path";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { uploadsDir } from "@/lib/uploads";
+import { listUploads, uploadsDir } from "@/lib/uploads";
+import { uploadUsage } from "@/lib/uploads-usage";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const EXT: Record<string, string> = {
@@ -13,6 +14,22 @@ const EXT: Record<string, string> = {
   "image/webp": "webp",
   "image/gif": "gif",
 };
+
+/**
+ * GET /api/uploads — the uploaded images, newest first, each marked with the places that use it.
+ * Feeds the picker (reuse an icon instead of uploading a duplicate) and the settings list.
+ */
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+
+  const usage = uploadUsage();
+  const files = listUploads().map((file) => ({
+    ...file,
+    usedBy: usage.get(file.name) ?? [],
+  }));
+  return NextResponse.json({ files });
+}
 
 /** POST /api/uploads — image upload (multipart, field file). */
 export async function POST(request: Request) {

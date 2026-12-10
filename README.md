@@ -23,6 +23,8 @@ connections, invites).
 - The “System” widget reads host metrics; the compose file mounts the host root
   read-only (`/:/host:ro`) so it lists every disk, not only the root one. Which
   metrics to show is chosen per widget.
+- An icon library: upload an icon once and reuse it anywhere (widgets, pages,
+  connections); used icons are marked and cannot be deleted.
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration
   packs (finapp, familee) on a single contract; the provider defines the
   authorization type.

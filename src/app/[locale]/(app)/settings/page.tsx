@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { InvitesManager } from "@/components/admin/invites-manager";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { PagesManager } from "@/components/pages/pages-manager";
+import { IconsManager } from "@/components/settings/icons-manager";
 import { db } from "@/db";
 import { integrationConnection, invite, page } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -13,6 +14,8 @@ import { toInviteSummary } from "@/lib/invites";
 import { ensureStartPage } from "@/lib/page-service";
 import { START_SLUG } from "@/lib/pages";
 import { safeJson } from "@/lib/tenant";
+import { listUploads } from "@/lib/uploads";
+import { uploadUsage } from "@/lib/uploads-usage";
 
 /** Settings: pages, connections and (for an administrator) panel access. */
 export default async function SettingsPage() {
@@ -48,6 +51,12 @@ export default async function SettingsPage() {
 
   const invites = admin ? await db.select().from(invite).orderBy(desc(invite.createdAt)) : [];
 
+  const usage = uploadUsage();
+  const icons = listUploads().map((file) => ({
+    ...file,
+    usedBy: usage.get(file.name) ?? [],
+  }));
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10">
       <div>
@@ -63,6 +72,11 @@ export default async function SettingsPage() {
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold font-serif text-lg">{t("connections.title")}</h2>
         <ConnectionsManager initialConnections={connections} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold font-serif text-lg">{t("settings.icons.title")}</h2>
+        <IconsManager initialFiles={icons} />
       </section>
 
       {admin && (
