@@ -11,11 +11,14 @@ export function Sparkline({
   label,
   value,
   sub,
+  svgClassName = "block h-4 w-full",
 }: {
   points: number[];
   label: string;
   value: string;
   sub?: string;
+  /** The height of the chart; a "one entity" card draws it taller. */
+  svgClassName?: string;
 }) {
   const width = 100;
   const height = 30;
@@ -41,7 +44,7 @@ export function Sparkline({
   const chart = (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className="block h-4 w-full"
+      className={svgClassName}
       preserveAspectRatio="none"
       aria-hidden="true"
     >

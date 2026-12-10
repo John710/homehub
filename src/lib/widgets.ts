@@ -104,6 +104,10 @@ export const configSchemas = {
     connectionId: z.string().trim().max(64).optional(),
     /** The entity ids to show (light.kitchen, sensor.temperature, ...). */
     entities: z.array(z.string().trim().max(255)).max(200).default([]),
+    /** single: one entity, shown large · list: several rows. */
+    mode: z.enum(["single", "list"]).default("single"),
+    /** single + a sensor: a large number, or a chart of its history. */
+    resources: z.enum(["numbers", "charts"]).default("numbers"),
     title: z.string().trim().max(120).optional(),
   }),
   weather: z.object({
@@ -173,7 +177,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "familee":
       return { connectionId: "", days: 14 };
     case "homeassistant":
-      return { connectionId: "", entities: [] };
+      return { connectionId: "", entities: [], mode: "single", resources: "numbers" };
     case "weather":
       return { source: "openmeteo" };
   }

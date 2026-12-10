@@ -224,6 +224,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
+        mode: get("mode") || "single",
+        resources: get("resources") || "numbers",
         title: get("title"),
       };
     case "weather":
@@ -345,6 +347,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return {
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
+        mode: form.mode || "single",
+        resources: form.resources || "numbers",
         title: optional(form.title),
       };
     case "weather": {
@@ -1251,6 +1255,31 @@ function HomeAssistantFields({
       </label>
       {haConnections.length === 0 && (
         <p className="text-base-content/60 text-xs">{t("homeassistant.noConnection")}</p>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("homeassistant.mode")}</span>
+        <select
+          className={inputClass}
+          value={form.mode}
+          onChange={(e) => set("mode", e.target.value)}
+        >
+          <option value="single">{t("homeassistant.modeSingle")}</option>
+          <option value="list">{t("homeassistant.modeList")}</option>
+        </select>
+      </label>
+      {form.mode !== "list" && (
+        <label className={labelClass}>
+          <span className="text-base-content/60">{t("homeassistant.resources")}</span>
+          <select
+            className={inputClass}
+            value={form.resources}
+            onChange={(e) => set("resources", e.target.value)}
+          >
+            <option value="numbers">{t("homeassistant.numbers")}</option>
+            <option value="charts">{t("homeassistant.charts")}</option>
+          </select>
+        </label>
       )}
 
       <label className={labelClass}>

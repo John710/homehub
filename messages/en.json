@@ -314,6 +314,12 @@
     "unavailable": "Unavailable",
     "noConnection": "Add a Home Assistant connection in Settings → Connections.",
     "devices": "Devices",
+    "mode": "View",
+    "modeSingle": "One",
+    "modeList": "Several",
+    "resources": "Show",
+    "numbers": "Numbers",
+    "charts": "Chart",
     "search": "Search devices",
     "selected": "Selected: {count}",
     "none": "Nothing found"
