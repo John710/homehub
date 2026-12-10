@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
-type RegistrationMode = "open" | "invite" | "closed";
+type RegistrationMode = "invite" | "closed";
 
 const inputClass = "input w-full";
 const buttonClass = "btn btn-primary w-full";

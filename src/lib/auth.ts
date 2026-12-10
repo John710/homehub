@@ -68,7 +68,7 @@ async function findUsableInvite(code: string) {
   return inv;
 }
 
-/** Registration gate: open | invite | closed + the used-invite mark. */
+/** Registration gate: invite | closed + the used-invite mark. */
 const registrationGate: BetterAuthPlugin = {
   id: "registration-gate",
   hooks: {
@@ -77,34 +77,31 @@ const registrationGate: BetterAuthPlugin = {
         matcher: (ctx) => ctx.path === "/sign-up/email",
         handler: createAuthMiddleware(async (ctx) => {
           const mode = await getRegistrationMode();
+          const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
+          const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+          // The first user is created without an invite: this is the first-run setup, allowed
+          // whatever the mode says (there is no admin to issue an invite yet).
+          if (userCount === 0) return;
           if (mode === "closed") {
             throw APIError.from("FORBIDDEN", {
               code: "REGISTRATION_CLOSED",
               message: "Регистрация закрыта",
             });
           }
-          const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
-          if (mode === "invite") {
-            // The first user is created without an invite: otherwise the gate does not let
-            // you bring up the panel "from scratch" (there is no admin to issue an invite yet).
-            const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
-            if (userCount > 0) {
-              const inv = await findUsableInvite(body.inviteCode ?? "");
-              if (!inv) {
-                throw APIError.from("BAD_REQUEST", {
-                  code: "INVALID_INVITE_CODE",
-                  message: "Недействительный код приглашения",
-                });
-              }
-              if (!body.email) {
-                throw APIError.from("BAD_REQUEST", {
-                  code: "EMAIL_REQUIRED",
-                  message: "Email обязателен",
-                });
-              }
-              await putPendingInvite(body.email, inv.code);
-            }
+          const inv = await findUsableInvite(body.inviteCode ?? "");
+          if (!inv) {
+            throw APIError.from("BAD_REQUEST", {
+              code: "INVALID_INVITE_CODE",
+              message: "Недействительный код приглашения",
+            });
           }
+          if (!body.email) {
+            throw APIError.from("BAD_REQUEST", {
+              code: "EMAIL_REQUIRED",
+              message: "Email обязателен",
+            });
+          }
+          await putPendingInvite(body.email, inv.code);
         }),
       },
     ],

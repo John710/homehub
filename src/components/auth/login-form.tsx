@@ -2,19 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
 const inputClass = "input w-full";
 const buttonClass = "btn btn-primary w-full";
 
-export function LoginForm({
-  next,
-  showRegisterLink,
-}: {
-  next?: string;
-  showRegisterLink: boolean;
-}) {
+export function LoginForm({ next }: { next?: string }) {
   const t = useTranslations();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -73,15 +67,6 @@ export function LoginForm({
       <button className={buttonClass} type="submit" disabled={pending}>
         {pending ? t("login.pending") : t("login.submit")}
       </button>
-
-      {showRegisterLink && (
-        <p className="text-base-content/60 text-sm">
-          {t("login.noAccount")}{" "}
-          <Link className="link" href="/register">
-            {t("login.toRegister")}
-          </Link>
-        </p>
-      )}
     </form>
   );
 }

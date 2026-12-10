@@ -1,86 +1,107 @@
 # Changelog
 
-Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/),
-версии — [Semantic Versioning](https://semver.org/).
+All notable changes to the project. Format — [Keep a Changelog](https://keepachangelog.com/),
+versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.4.2] — 2026-12-10
+
+### Changed
+
+- No public registration, as in familee: the sign-in page has no register link, a fresh install
+  goes straight to the setup form, and accounts are created only through an invite code (or the
+  first-run setup).
+- Widget skeletons are shown in the widget positions until the grid is ready (no top-left pile-up).
 
 ## [0.4.1] — 2026-12-10
 
 ### Changed
 
-- Комментарии в коде и описания тестов переведены на английский; правило зафиксировано в CLAUDE.md.
+- Code comments and test descriptions are in English; the rule is recorded in CLAUDE.md.
 
 ## [0.4.0] — 2026-12-10
 
 ### Added
 
-- Виджет «Система»: переключение «цифры/графики» с сохранением истории (`system_stat`, снимается планировщиком).
+- “System” widget: a numbers/charts switch with saved history (`system_stat`, sampled by the
+  scheduler).
 
 ## [0.3.4] — 2026-12-10
 
 ### Fixed
 
-- Графики контейнера масштабируются строго по истории: максимум значений рисуется у верхнего края.
+- Container charts scale strictly to the history: the maximum value is drawn at the top edge.
 
 ## [0.3.3] — 2026-12-10
 
 ### Fixed
 
-- Кнопка «Редактировать» — по центру полосы футера (ниже).
-- Графики контейнера масштабируются по данным (ровная нагрузка больше не выглядит как «нет изменений»).
+- The “Edit” button sits in the middle of the footer band (lower).
+- Container charts scale to the data (steady load no longer looks like “no change”).
 
 ### Changed
 
-- Максимум «дней вперёд» у виджета «Дни рождения»/«familee» — 365 (было 90).
+- The “days ahead” maximum of the “Birthdays”/“familee” widget is 365 (was 90).
 
 ## [0.3.2] — 2026-12-10
 
 ### Fixed
 
-- Виджет контейнера в режиме графиков: карточки стали ниже, прокрутка не появляется.
+- The container widget in charts mode: the cards are shorter, no scrollbar appears.
 
 ## [0.3.1] — 2026-12-10
 
 ### Fixed
 
-- Кнопка «Редактировать» — справа, по центру полосы футера (и «Добавить» над ней).
+- The “Edit” button is on the right, in the middle of the footer band (with “Add” above it).
 
 ## [0.3.0] — 2026-12-10
 
 ### Added
 
-- Виджет «familee»: контейнер данных familee через подключение (API-ключ), сейчас — дни рождения.
-- Виджет контейнера: переключение показателей «цифры/графики»; история потребления сохраняется в БД и снимается фоновым планировщиком.
+- “familee” widget: a container of familee data through a connection (API key), currently the
+  birthdays.
+- Container widget: a numbers/charts switch; the usage history is kept in the database and sampled
+  by the background scheduler.
 
 ## [0.2.0] — 2026-12-10
 
 ### Added
 
-- Виджет «Контейнеры»: Docker через подключение (`docker-socket-proxy` в compose), режимы «один контейнер» (статус, образ, порты, CPU/RAM, действия start/stop/restart) и «иконки» (плитка со статусом).
-- Иконки selfh.st/icons: поиск по индексу, варианты (обычная/светлая/тёмная), авто-подбор по имени образа и загрузка своих изображений.
-- Виджет «Аптайм» (бывший status): список адресов со шкалой доступности; вся история проверок сохраняется в БД, плюс фоновый планировщик.
-- Виджет «Система»: загрузка CPU, память, диск, load average и аптайм хоста.
-- Виджет «Дни рождения»: чтение внешнего JSON-эндпоинта; добавляется только при наличии подключения familee.
-- HUD-подсказка (свой тултип вместо `title`), единый хук выпадашек (`useDismissable`) и подтверждения через провайдер (`useConfirm`).
-- Проверка обновлений образов: кэш в БД и фоновый планировщик; у подключения — имя и интервал автопроверки.
-- Несколько подключений одного провайдера (например, несколько Docker-хостов).
+- “Containers” widget: Docker through a connection (`docker-socket-proxy` in compose), modes “one
+  container” (status, image, ports, CPU/RAM, start/stop/restart) and “icons” (a tile with status).
+- selfh.st/icons: index search, variants (default/light/dark), auto-match by image name and custom
+  uploads.
+- “Uptime” widget (formerly status): a list of addresses with an availability bar; the whole check
+  history is kept in the database, plus a background scheduler.
+- “System” widget: host CPU load, memory, disk, load average and uptime.
+- “Birthdays” widget: reads an external JSON endpoint; offered only when a familee connection
+  exists.
+- HUD hint (a custom tooltip instead of `title`), a shared dropdown hook (`useDismissable`) and
+  provider-based confirmations (`useConfirm`).
+- Image update checks: a database cache and a background scheduler; a connection has a name and a
+  check interval.
+- Several connections of one provider (for example, several Docker hosts).
 
 ### Changed
 
-- Конструктор: кнопки «Редактировать»/«Добавить» перенесены вниз по центру; выбор типа виджета — в отдельном окне.
+- Builder: the “Edit”/“Add” buttons moved to the bottom centre; the widget type is chosen in a
+  separate window.
 
 ## [0.1.0] — 2026-12-09
 
 ### Added
 
-- Фундамент: Next.js 16, Drizzle + SQLite, better-auth, security-либы (AES-256-GCM, SSRF-guard, HTTP-обёртка).
-- Аутентификация: вход/регистрация, инвайты, OIDC; первый зарегистрированный пользователь — администратор.
-- Панель: страницы (CRUD, slug, сортировка) и шаблоны страниц.
-- Конструктор страниц на gridstack: drag & drop, resize, адаптивные брейкпоинты (1/6/12).
-- Виджеты: link, note, clock, iframe, status, api, infra.
-- Подключения с шифроваными секретами; инфра-провайдеры (Home Assistant, Proxmox, OpenWrt) и пакеты интеграций (finapp, familee).
-- Серверный прокси с защитой от SSRF.
-- Админка: приглашения и режим регистрации; профиль, поиск, уведомления.
-- Локализация RU/EN (`messages/*.json`); дизайн-система на daisyUI (тёплая палитра, Inter + Literata).
-- Запуск «из коробки»: авто-генерация секретов, необязательный `.env`, настраиваемый `HOST_PORT`.
+- Foundation: Next.js 16, Drizzle + SQLite, better-auth, security libs (AES-256-GCM, SSRF guard,
+  HTTP wrapper).
+- Authentication: sign-in/sign-up, invites, OIDC; the first registered user becomes the administrator.
+- Dashboard: pages (CRUD, slug, ordering) and page templates.
+- Page builder on gridstack: drag & drop, resize, responsive breakpoints (1/6/12).
+- Widgets: link, note, clock, iframe, status, api, infra.
+- Connections with encrypted secrets; infra providers (Home Assistant, Proxmox, OpenWrt) and
+  integration packs (finapp, familee).
+- Server-side proxy guarded against SSRF.
+- Admin: invites and the registration mode; profile, search, notifications.
+- RU/EN localization (`messages/*.json`); a daisyUI design system (warm palette, Inter + Literata).
+- “Out of the box” start: auto-generated secrets, an optional `.env`, a configurable `HOST_PORT`.
