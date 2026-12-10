@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 import { WEATHER_CONDITION_KEYS, type WeatherCondition, type WeatherNow } from "@/lib/weather";
 
 const POLL_MS = 10 * 60_000;
@@ -66,6 +67,7 @@ export function WeatherWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
   const source = config.source === "homeassistant" ? "homeassistant" : "openmeteo";
+  const view = config.view === "small" ? "small" : "large";
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const entityId = typeof config.entityId === "string" ? config.entityId : "";
   const place = typeof config.place === "string" ? config.place : "";
@@ -132,6 +134,25 @@ export function WeatherWidget({ config }: { config: Record<string, unknown> }) {
       ? ""
       : parsed.toLocaleDateString(locale, { weekday: "short" });
   };
+
+  // ── The small card: today only ──────────────────────────────────────────────────────────────
+  if (view === "small") {
+    return (
+      <div className="flex h-full items-center justify-center gap-3 rounded-box bg-gradient-to-br from-primary/10 via-base-200/40 to-transparent p-2">
+        <ConditionIcon condition={data.condition} className="size-10 shrink-0 text-primary" />
+        <div className="flex min-w-0 flex-col">
+          <span className="font-semibold text-2xl tabular-nums leading-none">
+            {temperature(data.temperature)}
+          </span>
+          <Tooltip label={data.place ?? ""}>
+            <span className="truncate text-base-content/60 text-xs">
+              {t(WEATHER_CONDITION_KEYS[data.condition])}
+            </span>
+          </Tooltip>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full flex-col gap-2 rounded-box bg-gradient-to-br from-primary/10 via-base-200/40 to-transparent p-3">

@@ -231,6 +231,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "weather":
       return {
         source: get("source") || "openmeteo",
+        view: get("view") || "large",
         place: get("place"),
         latitude: typeof config.latitude === "number" ? String(config.latitude) : "",
         longitude: typeof config.longitude === "number" ? String(config.longitude) : "",
@@ -353,9 +354,11 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       };
     case "weather": {
       const source = form.source === "homeassistant" ? "homeassistant" : "openmeteo";
+      const view = form.view === "small" ? "small" : "large";
       if (source === "homeassistant") {
         return {
           source,
+          view,
           connectionId: optional(form.connectionId),
           entityId: optional(form.entityId),
           title: optional(form.title),
@@ -365,6 +368,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       const longitude = Number(form.longitude);
       return {
         source,
+        view,
         place: optional(form.place),
         latitude: form.latitude.trim() && Number.isFinite(latitude) ? latitude : undefined,
         longitude: form.longitude.trim() && Number.isFinite(longitude) ? longitude : undefined,
@@ -994,13 +998,16 @@ function WeatherFields({
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<PlaceListItem[]>([]);
   const [searching, setSearching] = useState(false);
+  /** The label of the chosen city: the field keeps it, and it is not searched for again. */
+  const [chosen, setChosen] = useState(form.place);
   const [entities, setEntities] = useState<HaListItem[]>([]);
   const [loadingEntities, setLoadingEntities] = useState(false);
 
   // The city search is debounced: every keystroke would otherwise be a request.
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) {
+    // A chosen city stays in the field; searching for it again would only reopen the list.
+    if (term.length < 2 || term === chosen) {
       setPlaces([]);
       return;
     }
@@ -1021,7 +1028,6 @@ function WeatherFields({
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when the source or connection changes
   useEffect(() => {
     if (form.source !== "homeassistant" || !form.connectionId) {
       setEntities([]);
@@ -1048,8 +1054,31 @@ function WeatherFields({
     };
   }, [form.source, form.connectionId]);
 
+  /** Picks a city: the coordinates and the label go into the config, and the field keeps the name. */
+  function choose(place: PlaceListItem) {
+    const label = [place.name, place.region, place.country].filter(Boolean).join(", ");
+    set("latitude", String(place.lat));
+    set("longitude", String(place.lon));
+    set("place", label);
+    setQuery(label);
+    setChosen(label);
+    setPlaces([]);
+  }
+
   return (
     <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("weather.view")}</span>
+        <select
+          className={inputClass}
+          value={form.view}
+          onChange={(e) => set("view", e.target.value)}
+        >
+          <option value="large">{t("weather.viewLarge")}</option>
+          <option value="small">{t("weather.viewSmall")}</option>
+        </select>
+      </label>
+
       {/* The source is a choice only when Home Assistant is connected; otherwise Open-Meteo. */}
       {haConnections.length > 0 && (
         <label className={labelClass}>
@@ -1120,15 +1149,10 @@ function WeatherFields({
                   <button
                     type="button"
                     className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
-                    onClick={() => {
-                      set("latitude", String(place.lat));
-                      set("longitude", String(place.lon));
-                      set(
-                        "place",
-                        [place.name, place.region, place.country].filter(Boolean).join(", "),
-                      );
-                      setPlaces([]);
-                      setQuery("");
+                    // The list must not be replaced before the click lands: the input would blur first.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      choose(place);
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
