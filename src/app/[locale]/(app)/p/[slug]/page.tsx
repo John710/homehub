@@ -5,7 +5,7 @@ import { GridBoard } from "@/components/grid/grid-board";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { toWidgetData } from "@/lib/tenant";
+import { safeJson, toWidgetData } from "@/lib/tenant";
 
 export default async function PageView({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -24,14 +24,24 @@ export default async function PageView({ params }: { params: Promise<{ slug: str
     .from(widget)
     .where(eq(widget.pageId, row.id))
     .orderBy(asc(widget.layoutY), asc(widget.layoutX));
-  const connections = await db
+  const connRows = await db
     .select({
       id: integrationConnection.id,
       providerId: integrationConnection.providerId,
       baseUrl: integrationConnection.baseUrl,
+      extraJson: integrationConnection.extraJson,
     })
     .from(integrationConnection)
     .where(eq(integrationConnection.userId, session.user.id));
+  const connections = connRows.map((row) => {
+    const name = safeJson(row.extraJson).name;
+    return {
+      id: row.id,
+      providerId: row.providerId,
+      baseUrl: row.baseUrl,
+      name: typeof name === "string" ? name : undefined,
+    };
+  });
 
   return (
     <div className="mx-auto max-w-6xl">

@@ -21,8 +21,9 @@ services:
     image: tecnativa/docker-socket-proxy:latest
     container_name: homehub-docker-proxy
     environment:
-      # Разрешаем только чтение списка/статистики и действия start/stop/restart.
+      # Разрешаем чтение контейнеров/образов и действия start/stop/restart.
       CONTAINERS: 1
+      IMAGES: 1
       POST: 1
       ALLOW_START: 1
       ALLOW_STOP: 1

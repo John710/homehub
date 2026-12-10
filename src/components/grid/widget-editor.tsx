@@ -839,7 +839,7 @@ function ContainerFields({
           <option value="">{t("field.connectionNone")}</option>
           {dockerConnections.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.baseUrl}
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
             </option>
           ))}
         </select>

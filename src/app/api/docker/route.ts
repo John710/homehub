@@ -5,25 +5,27 @@ import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { type AuthType, buildAuth } from "@/lib/connections";
-import { decryptSecret } from "@/lib/crypto";
-import { computeStats, normalizeContainer, type RawContainer } from "@/lib/docker";
-import { HttpError, httpRequest } from "@/lib/http";
-import { checkUpdate } from "@/lib/registry";
+import {
+  containerAction,
+  containerStats,
+  dockerVersion,
+  inspectContainer,
+  listContainers,
+} from "@/lib/docker-api";
+import { HttpError } from "@/lib/http";
+import { checkContainerUpdate, loadUpdates } from "@/lib/image-updates";
 import { SsrfError } from "@/lib/ssrf";
-import { safeJson } from "@/lib/tenant";
 
 const bodySchema = z.object({
   connectionId: z.string().min(1),
-  op: z.enum(["list", "inspect", "stats", "action", "version", "update"]),
+  op: z.enum(["list", "inspect", "stats", "action", "version", "update", "updates"]),
   id: z.string().trim().max(200).optional(),
+  ids: z.array(z.string().trim().max(200)).max(100).optional(),
   action: z.enum(["start", "stop", "restart"]).optional(),
 });
 
 /** Docker-идентификаторы: hex-ид или имя (буквы, цифры, `_.:-`). */
 const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/;
-
-const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
 /**
  * POST /api/docker — запрос к Docker Engine API через подключение.
@@ -53,82 +55,48 @@ export async function POST(request: Request) {
   if (conn.providerId !== "docker") {
     return NextResponse.json({ error: "NOT_DOCKER" }, { status: 400 });
   }
-  const connection = conn;
 
-  if (
-    (op === "inspect" || op === "stats" || op === "action" || op === "update") &&
-    (!id || !ID_RE.test(id))
-  ) {
+  const needsId = op === "inspect" || op === "stats" || op === "action" || op === "update";
+  if (needsId && (!id || !ID_RE.test(id))) {
     return NextResponse.json({ error: "VALIDATION", message: "Некорректный id" }, { status: 400 });
   }
   if (op === "action" && !action) {
     return NextResponse.json({ error: "VALIDATION", message: "Нужно действие" }, { status: 400 });
   }
 
-  const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
-  const extra = safeJson(conn.extraJson);
-
-  async function call(path: string, method: "GET" | "POST" = "GET", maxBytes = DEFAULT_MAX_BYTES) {
-    const target = new URL(path, connection.baseUrl).toString();
-    const built = buildAuth(
-      connection.authType as AuthType,
-      secret,
-      extra,
-      target,
-      connection.baseUrl,
-    );
-    const res = await httpRequest(built.url, {
-      method,
-      headers: built.headers,
-      timeoutMs: 12_000,
-      maxBytes,
-    });
-    if (res.status >= 400) {
-      throw new HttpError(res.status === 404 ? 404 : 502, `Docker: HTTP ${res.status}`);
-    }
-    return res.text ? JSON.parse(res.text) : null;
-  }
-
   try {
     switch (op) {
-      case "list": {
-        const raw = (await call("/containers/json?all=1")) as RawContainer[];
-        return NextResponse.json({ containers: raw.map(normalizeContainer) });
-      }
+      case "list":
+        return NextResponse.json({ containers: await listContainers(conn) });
       case "version": {
-        const raw = (await call("/version")) as { Version?: string; ApiVersion?: string };
-        return NextResponse.json({ version: raw.Version ?? "", apiVersion: raw.ApiVersion ?? "" });
+        const version = await dockerVersion(conn);
+        return NextResponse.json({
+          version: version.Version ?? "",
+          apiVersion: version.ApiVersion ?? "",
+        });
       }
-      case "inspect": {
-        const raw = await call(`/containers/${id}/json`);
-        return NextResponse.json({ container: raw });
-      }
-      case "stats": {
-        const raw = await call(`/containers/${id}/stats?stream=false`);
-        return NextResponse.json({ stats: computeStats(raw) });
+      case "inspect":
+        return NextResponse.json({ container: await inspectContainer(conn, id as string) });
+      case "stats":
+        return NextResponse.json({ stats: await containerStats(conn, id as string) });
+      case "action": {
+        await containerAction(conn, id as string, action as "start" | "stop" | "restart");
+        return NextResponse.json({ ok: true });
       }
       case "update": {
-        const inspect = (await call(`/containers/${id}/json`)) as {
-          Config?: { Image?: string };
-        };
-        const image = inspect?.Config?.Image ?? "";
-        if (!image) {
-          return NextResponse.json({
-            update: { supported: false, updateAvailable: false, current: null, latest: null },
-          });
-        }
-        let repoDigests: string[] = [];
-        try {
-          const info = (await call(`/images/${image}/json`)) as { RepoDigests?: string[] };
-          repoDigests = info?.RepoDigests ?? [];
-        } catch {
-          repoDigests = [];
-        }
-        return NextResponse.json({ update: await checkUpdate(image, repoDigests) });
+        const update = await checkContainerUpdate(conn, id as string);
+        return NextResponse.json({
+          update: update ?? {
+            supported: false,
+            updateAvailable: false,
+            current: null,
+            latest: null,
+          },
+        });
       }
-      case "action": {
-        await call(`/containers/${id}/${action}`, "POST");
-        return NextResponse.json({ ok: true });
+      case "updates": {
+        const ids = parsed.data.ids ?? (id ? [id] : []);
+        return NextResponse.json({ updates: loadUpdates(conn.id, ids) });
       }
     }
   } catch (err) {
