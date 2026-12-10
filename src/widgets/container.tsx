@@ -232,14 +232,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         {items.map((item) => {
           const container = findContainer(item);
           const state = container?.state ?? "unknown";
-          return (
-            <a
-              key={item.id}
-              href={item.url || "#"}
-              target={item.url ? "_blank" : undefined}
-              rel="noopener noreferrer"
-              className="widget-no-drag relative flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center hover:bg-base-200"
-            >
+          const inner = (
+            <>
               <span className="relative">
                 <ContainerIcon item={item} className="size-8" />
                 <Tooltip
@@ -262,7 +256,24 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
               <span className="line-clamp-2 text-xs">
                 {item.name || container?.name || item.id}
               </span>
+            </>
+          );
+          const tileClass =
+            "widget-no-drag relative flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center";
+          return item.url ? (
+            <a
+              key={item.id}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${tileClass} hover:bg-base-200`}
+            >
+              {inner}
             </a>
+          ) : (
+            <div key={item.id} className={tileClass}>
+              {inner}
+            </div>
           );
         })}
       </div>
