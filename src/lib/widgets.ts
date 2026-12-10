@@ -9,6 +9,7 @@ export const WIDGET_TYPES = [
   "api",
   "infra",
   "container",
+  "birthdays",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -86,6 +87,10 @@ export const configSchemas = {
       .max(50)
       .default([]),
   }),
+  birthdays: z.object({
+    url: httpUrl,
+    title: z.string().trim().max(120).optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** Раскладка виджета в сетке (колонок 12). */
@@ -142,6 +147,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { path: "/", method: "GET", expectStatus: 200 };
     case "container":
       return { mode: "single", items: [] };
+    case "birthdays":
+      return { url: "" };
   }
 }
 

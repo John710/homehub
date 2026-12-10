@@ -2,6 +2,7 @@
 
 import type { WidgetType } from "@/lib/widgets";
 import { ApiWidget } from "@/widgets/api";
+import { BirthdaysWidget } from "@/widgets/birthdays";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { InfraWidget } from "@/widgets/infra";
@@ -17,6 +18,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   api: "API",
   infra: "Инфра",
   container: "Контейнер",
+  birthdays: "Дни рождения",
 };
 
 export function WidgetView({
@@ -43,5 +45,7 @@ export function WidgetView({
       return <InfraWidget config={config} />;
     case "container":
       return <ContainerWidget config={config} />;
+    case "birthdays":
+      return <BirthdaysWidget config={config} />;
   }
 }

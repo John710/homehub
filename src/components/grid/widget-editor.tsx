@@ -213,6 +213,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
           }),
         ),
       };
+    case "birthdays":
+      return { url: get("url"), title: get("title") };
   }
 }
 
@@ -290,6 +292,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         }));
       return { connectionId: optional(form.connectionId), mode: form.mode || "single", items };
     }
+    case "birthdays":
+      return { url: form.url, title: optional(form.title) };
   }
 }
 
@@ -610,6 +614,29 @@ function Fields({
       );
     case "container":
       return <ContainerFields form={form} set={set} connections={connections} />;
+    case "birthdays":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.url")}</span>
+            <input
+              className={inputClass}
+              placeholder="https://familee.local/api/calendar/<token>/birthdays"
+              value={form.url}
+              onChange={(e) => set("url", e.target.value)}
+              required
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+        </>
+      );
   }
 }
 
