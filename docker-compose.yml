@@ -12,6 +12,8 @@ services:
         required: false
     volumes:
       - ./data:/app/data
+      # The host root, read-only, so the "System" widget can list every disk (see system-metrics.ts).
+      - /:/host:ro
     restart: unless-stopped
 
   # Proxy to the Docker socket for the "Containers" widget.

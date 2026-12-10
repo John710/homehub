@@ -9,7 +9,12 @@ import { INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
-import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
+import {
+  defaultWidgetConfig,
+  SYSTEM_METRICS,
+  type WidgetData,
+  type WidgetType,
+} from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
 const inputClass = "input w-full";
@@ -217,7 +222,10 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "birthdays":
       return { url: get("url"), days: get("days") || "14", title: get("title") };
     case "system":
-      return { resources: get("resources") || "numbers" };
+      return {
+        resources: get("resources") || "numbers",
+        metrics: (Array.isArray(config.metrics) ? config.metrics : SYSTEM_METRICS).join(","),
+      };
     case "familee":
       return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
   }
@@ -305,7 +313,12 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "birthdays":
       return { url: form.url, days: Number(form.days) || 14, title: optional(form.title) };
     case "system":
-      return { resources: form.resources || "numbers" };
+      return {
+        resources: form.resources || "numbers",
+        metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
+          (SYSTEM_METRICS as readonly string[]).includes(metric),
+        ),
+      };
     case "familee":
       return {
         connectionId: optional(form.connectionId),
@@ -667,20 +680,55 @@ function Fields({
           </label>
         </>
       );
-    case "system":
+    case "system": {
+      const selected = form.metrics ? form.metrics.split(",").filter(Boolean) : [];
+      const toggle = (metric: string) => {
+        const next = selected.includes(metric)
+          ? selected.filter((name) => name !== metric)
+          : [...selected, metric];
+        // At least one metric stays: otherwise the widget would show nothing at all.
+        if (next.length > 0) set("metrics", next.join(","));
+      };
       return (
-        <label className={labelClass}>
-          <span className="text-base-content/60">{t("system.resources")}</span>
-          <select
-            className={inputClass}
-            value={form.resources}
-            onChange={(e) => set("resources", e.target.value)}
-          >
-            <option value="numbers">{t("system.numbers")}</option>
-            <option value="charts">{t("system.charts")}</option>
-          </select>
-        </label>
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("system.resources")}</span>
+            <select
+              className={inputClass}
+              value={form.resources}
+              onChange={(e) => set("resources", e.target.value)}
+            >
+              <option value="numbers">{t("system.numbers")}</option>
+              <option value="charts">{t("system.charts")}</option>
+            </select>
+          </label>
+          <div className="flex flex-col gap-1 text-sm">
+            <span className="text-base-content/60">{t("system.metrics")}</span>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {(
+                [
+                  ["cpu", t("system.cpu")],
+                  ["memory", t("system.memory")],
+                  ["disk", t("system.disk")],
+                  ["load", t("system.load")],
+                  ["uptime", t("system.uptime")],
+                ] as const
+              ).map(([metric, label]) => (
+                <label key={metric} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    checked={selected.includes(metric)}
+                    onChange={() => toggle(metric)}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
       );
+    }
     case "familee":
       return (
         <>

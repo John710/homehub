@@ -18,7 +18,11 @@ connections, invites).
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
   (1/6/12 columns) and page templates.
-- Widgets: link, note, clock, status (uptime), api, infra, container (Docker).
+- Widgets: link, note, clock, status (uptime), api, infra, container (Docker),
+  system (host CPU/RAM/disks/load/uptime), birthdays, familee (integration).
+- The “System” widget reads host metrics; the compose file mounts the host root
+  read-only (`/:/host:ro`) so it lists every disk, not only the root one. Which
+  metrics to show is chosen per widget.
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration
   packs (finapp, familee) on a single contract; the provider defines the
   authorization type.

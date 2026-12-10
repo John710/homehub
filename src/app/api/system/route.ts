@@ -13,7 +13,7 @@ export async function GET() {
   recordSystemStat({
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,
-    diskPercent: metrics.diskPercent,
+    disks: metrics.disks,
   });
 
   return NextResponse.json({ ...metrics, history: loadSystemHistory() });
