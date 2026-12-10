@@ -276,13 +276,36 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   return (
     <div className="flex h-full flex-col gap-2 p-2">
       <div className="flex items-start gap-2">
-        <ContainerIcon item={target} className="size-9 shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium text-sm">{target.name || container.name}</span>
-          {target.description && (
-            <span className="line-clamp-2 text-base-content/60 text-xs">{target.description}</span>
-          )}
-        </div>
+        {target.url ? (
+          <a
+            href={target.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="widget-no-drag flex min-w-0 flex-1 items-start gap-2 rounded-field hover:bg-base-200"
+          >
+            <ContainerIcon item={target} className="size-9 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-medium text-sm">{target.name || container.name}</span>
+              {target.description && (
+                <span className="line-clamp-2 text-base-content/60 text-xs">
+                  {target.description}
+                </span>
+              )}
+            </span>
+          </a>
+        ) : (
+          <span className="flex min-w-0 flex-1 items-start gap-2">
+            <ContainerIcon item={target} className="size-9 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-medium text-sm">{target.name || container.name}</span>
+              {target.description && (
+                <span className="line-clamp-2 text-base-content/60 text-xs">
+                  {target.description}
+                </span>
+              )}
+            </span>
+          </span>
+        )}
         <div ref={menuRef} className="widget-no-drag relative shrink-0">
           <Tooltip label={stateText(container.state)}>
             <button
@@ -330,17 +353,6 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
           {t("container.updateAvailable")}
         </div>
-      )}
-
-      {target.url && (
-        <a
-          href={target.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="widget-no-drag truncate text-primary text-xs hover:underline"
-        >
-          {t("container.open")} →
-        </a>
       )}
     </div>
   );
