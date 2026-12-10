@@ -61,6 +61,24 @@ OIDC и SSRF-allowlist.
 > `BASE_URL` должен совпадать с адресом, по которому открывают панель:
 > better-auth сверяет origin запросов.
 
+## Образы
+
+Релизы публикуются в GitHub Container Registry для **linux/amd64 и linux/arm64**
+— один и тот же тег ставится и на сервер, и на Raspberry Pi:
+
+```bash
+docker pull ghcr.io/john710/homehub:latest
+```
+
+Тег версии (`vX.Y.Z`, совпадающий с `package.json`) собирает и публикует
+`X.Y.Z`, `X.Y` и `latest` (см. `.github/workflows/docker.yml`). Каждая
+архитектура собирается на раннере этой архитектуры, затем дайджесты
+объединяются в один манифест. Локально собрать обе архитектуры:
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t homehub:test .
+```
+
 ## Другие хосты (агент)
 
 Виджет «Система» умеет показывать другую машину (Raspberry Pi, NAS, второй

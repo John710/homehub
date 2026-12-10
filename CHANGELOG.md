@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.14] — 2026-12-10
+
+### Build and release
+
+- The Docker image is published to GHCR for `linux/amd64` and `linux/arm64` on a version tag: each
+  architecture is built on a runner of that architecture and the two digests are joined into one
+  manifest list (`.github/workflows/docker.yml`), so the same tag installs on a server and on a
+  Raspberry Pi.
+
 ## [0.4.13] — 2026-12-10
 
 ### Added
