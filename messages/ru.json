@@ -306,6 +306,33 @@
     "statusUsed": "Использован",
     "statusExpired": "Истёк"
   },
+  "homeassistant": {
+    "empty": "Выберите подключение и устройства",
+    "unreachable": "Home Assistant недоступен",
+    "on": "Вкл",
+    "off": "Выкл",
+    "unavailable": "Недоступно",
+    "noConnection": "Добавьте подключение Home Assistant в «Настройки → Подключения».",
+    "devices": "Устройства",
+    "search": "Поиск устройства",
+    "selected": "Выбрано: {count}",
+    "none": "Ничего не найдено"
+  },
+  "status": {
+    "mode": "Режим",
+    "modeChecks": "Проверки",
+    "modeService": "Сервис",
+    "modeResponse": "Ответ",
+    "available": "Доступно",
+    "needsSignIn": "Требуется вход",
+    "unavailable": "Недоступно",
+    "checking": "Проверка…",
+    "noAddresses": "Нет адресов",
+    "checkError": "Ошибка проверки",
+    "noConnection": "Подключение не выбрано",
+    "service": "Сервис",
+    "requestError": "Ошибка запроса"
+  },
   "settings": {
     "title": "Настройки",
     "subtitle": "Страницы, подключения и доступ панели.",

@@ -5,6 +5,25 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.17] — 2026-12-10
+
+### Added
+
+- A **“Home Assistant” widget**: pick the connection, then any of its devices (with a search) — the
+  state of each is shown with a light and refreshed every ten seconds.
+
+### Changed
+
+- **“Uptime”, “Infra” and “API” are one widget, “Status”,** with a mode: _checks_ (a list of addresses
+  with the availability bar), _service_ (one service through a connection, with a light) and
+  _response_ (the raw answer of a request). Existing widgets are converted automatically
+  (`0009_status_modes`).
+- The **“Birthdays” widget is gone**: it showed the same list as “Familee”, which stays. Existing
+  widgets become “Familee” ones (`0010_birthdays_to_familee`).
+- The **“Add widget” window is a grid of three cards per row**, each with a small schematic of the
+  widget. “Familee” and “Home Assistant” are offered only when a connection of theirs exists.
+- Widget names start with a capital letter everywhere (“Familee”).
+
 ## [0.4.16] — 2026-12-10
 
 ### Changed

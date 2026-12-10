@@ -176,26 +176,17 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         rows.push({ id: uid(), url: legacyUrl, label: get("label") });
       }
       return {
+        mode: get("mode") || "checks",
         items: JSON.stringify(rows),
-        method: get("method") || "GET",
-        expectStatus: get("expectStatus") || "200",
-      };
-    }
-    case "api":
-      return {
-        url: get("url"),
-        connectionId: get("connectionId"),
-        method: get("method") || "GET",
-        body: get("body"),
-      };
-    case "infra":
-      return {
         connectionId: get("connectionId"),
         path: get("path") || "/",
+        url: get("url"),
+        body: get("body"),
         label: get("label"),
         method: get("method") || "GET",
         expectStatus: get("expectStatus") || "200",
       };
+    }
     case "container":
       return {
         connectionId: get("connectionId"),
@@ -220,8 +211,6 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
           }),
         ),
       };
-    case "birthdays":
-      return { url: get("url"), days: get("days") || "14", title: get("title") };
     case "system":
       return {
         resources: get("resources") || "numbers",
@@ -230,6 +219,12 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "familee":
       return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
+    case "homeassistant":
+      return {
+        connectionId: get("connectionId"),
+        entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
+        title: get("title"),
+      };
   }
 }
 
@@ -258,6 +253,30 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "clock":
       return { tz: optional(form.tz), format: form.format, view: form.view };
     case "status": {
+      const mode = form.mode === "service" || form.mode === "response" ? form.mode : "checks";
+
+      if (mode === "service") {
+        return {
+          mode,
+          connectionId: optional(form.connectionId),
+          path: form.path || "/",
+          label: optional(form.label),
+          method: form.method,
+          expectStatus: Number(form.expectStatus) || 200,
+        };
+      }
+
+      if (mode === "response") {
+        return {
+          mode,
+          url: form.url,
+          connectionId: optional(form.connectionId),
+          method: form.method,
+          body: optional(form.body),
+          label: optional(form.label),
+        };
+      }
+
       let rows: StatusRow[] = [];
       try {
         const parsed = JSON.parse(form.items || "[]");
@@ -271,23 +290,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           label: row.label?.trim() ? row.label : undefined,
         }))
         .filter((row) => row.url.length > 0);
-      return { items, method: form.method, expectStatus: Number(form.expectStatus) || 200 };
+      return { mode, items, method: form.method, expectStatus: Number(form.expectStatus) || 200 };
     }
-    case "api":
-      return {
-        url: form.url,
-        method: form.method,
-        connectionId: optional(form.connectionId),
-        body: optional(form.body),
-      };
-    case "infra":
-      return {
-        connectionId: optional(form.connectionId),
-        path: form.path || "/",
-        label: optional(form.label),
-        method: form.method,
-        expectStatus: Number(form.expectStatus) || 200,
-      };
     case "container": {
       let rows: ContainerRow[] = [];
       try {
@@ -312,8 +316,6 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         items,
       };
     }
-    case "birthdays":
-      return { url: form.url, days: Number(form.days) || 14, title: optional(form.title) };
     case "system":
       return {
         resources: form.resources || "numbers",
@@ -326,6 +328,12 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return {
         connectionId: optional(form.connectionId),
         days: Number(form.days) || 14,
+        title: optional(form.title),
+      };
+    case "homeassistant":
+      return {
+        connectionId: optional(form.connectionId),
+        entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         title: optional(form.title),
       };
   }
@@ -504,186 +512,177 @@ function Fields({
     case "status":
       return (
         <>
-          <StatusRows form={form} set={set} />
           <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.method")}</span>
+            <span className="text-base-content/60">{t("status.mode")}</span>
             <select
               className={inputClass}
-              value={form.method}
-              onChange={(e) => set("method", e.target.value)}
+              value={form.mode}
+              onChange={(e) => set("mode", e.target.value)}
             >
-              {UPTIME_METHODS.map((method) => (
-                <option key={method} value={method}>
-                  {method}
-                </option>
-              ))}
+              <option value="checks">{t("status.modeChecks")}</option>
+              <option value="service">{t("status.modeService")}</option>
+              <option value="response">{t("status.modeResponse")}</option>
             </select>
           </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.expectStatus")}</span>
-            <input
-              className={inputClass}
-              type="number"
-              min={100}
-              max={599}
-              value={form.expectStatus}
-              onChange={(e) => set("expectStatus", e.target.value)}
-            />
-          </label>
-        </>
-      );
-    case "api":
-      return (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.url")}</span>
-            <input
-              className={inputClass}
-              value={form.url}
-              onChange={(e) => set("url", e.target.value)}
-              required
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.connection")}</span>
-            <select
-              className={inputClass}
-              value={form.connectionId}
-              onChange={(e) => set("connectionId", e.target.value)}
-            >
-              <option value="">{t("field.connectionNone")}</option>
-              {connections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.providerId} — {c.baseUrl}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.method")}</span>
-            <select
-              className={inputClass}
-              value={form.method}
-              onChange={(e) => set("method", e.target.value)}
-            >
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.body")}</span>
-            <textarea
-              className={textareaClass}
-              rows={3}
-              value={form.body}
-              onChange={(e) => set("body", e.target.value)}
-            />
-          </label>
-        </>
-      );
-    case "infra":
-      return (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.connection")}</span>
-            <select
-              className={inputClass}
-              value={form.connectionId}
-              onChange={(e) => {
-                const id = e.target.value;
-                set("connectionId", id);
-                const providerId = connections.find((c) => c.id === id)?.providerId;
-                const provider = INFRA_PROVIDERS.find((p) => p.id === providerId);
-                if (provider && (form.path.trim() === "" || form.path.trim() === "/")) {
-                  set("path", provider.statusPath);
-                }
-              }}
-            >
-              <option value="">{t("field.connectionNone")}</option>
-              {connections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.providerId} — {c.baseUrl}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.path")}</span>
-            <input
-              className={inputClass}
-              value={form.path}
-              onChange={(e) => set("path", e.target.value)}
-              placeholder="/api/config"
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.label}
-              onChange={(e) => set("label", e.target.value)}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.method")}</span>
-            <select
-              className={inputClass}
-              value={form.method}
-              onChange={(e) => set("method", e.target.value)}
-            >
-              <option value="GET">GET</option>
-              <option value="HEAD">HEAD</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.expectStatus")}</span>
-            <input
-              className={inputClass}
-              type="number"
-              min={100}
-              max={599}
-              value={form.expectStatus}
-              onChange={(e) => set("expectStatus", e.target.value)}
-            />
-          </label>
+
+          {form.mode === "service" && (
+            <>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.connection")}</span>
+                <select
+                  className={inputClass}
+                  value={form.connectionId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    set("connectionId", id);
+                    const providerId = connections.find((c) => c.id === id)?.providerId;
+                    const provider = INFRA_PROVIDERS.find((p) => p.id === providerId);
+                    if (provider && (form.path.trim() === "" || form.path.trim() === "/")) {
+                      set("path", provider.statusPath);
+                    }
+                  }}
+                >
+                  <option value="">{t("field.connectionNone")}</option>
+                  {connections.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.providerId} — {c.baseUrl}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.path")}</span>
+                <input
+                  className={inputClass}
+                  value={form.path}
+                  onChange={(e) => set("path", e.target.value)}
+                  placeholder="/api/config"
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.label")}</span>
+                <input
+                  className={inputClass}
+                  value={form.label}
+                  onChange={(e) => set("label", e.target.value)}
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.method")}</span>
+                <select
+                  className={inputClass}
+                  value={form.method}
+                  onChange={(e) => set("method", e.target.value)}
+                >
+                  <option value="GET">GET</option>
+                  <option value="HEAD">HEAD</option>
+                </select>
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.expectStatus")}</span>
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={100}
+                  max={599}
+                  value={form.expectStatus}
+                  onChange={(e) => set("expectStatus", e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
+          {form.mode === "response" && (
+            <>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.url")}</span>
+                <input
+                  className={inputClass}
+                  value={form.url}
+                  onChange={(e) => set("url", e.target.value)}
+                  required
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.connection")}</span>
+                <select
+                  className={inputClass}
+                  value={form.connectionId}
+                  onChange={(e) => set("connectionId", e.target.value)}
+                >
+                  <option value="">{t("field.connectionNone")}</option>
+                  {connections.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.providerId} — {c.baseUrl}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.method")}</span>
+                <select
+                  className={inputClass}
+                  value={form.method}
+                  onChange={(e) => set("method", e.target.value)}
+                >
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                </select>
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.label")}</span>
+                <input
+                  className={inputClass}
+                  value={form.label}
+                  onChange={(e) => set("label", e.target.value)}
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.body")}</span>
+                <textarea
+                  className={textareaClass}
+                  rows={3}
+                  value={form.body}
+                  onChange={(e) => set("body", e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
+          {form.mode !== "service" && form.mode !== "response" && (
+            <>
+              <StatusRows form={form} set={set} />
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.method")}</span>
+                <select
+                  className={inputClass}
+                  value={form.method}
+                  onChange={(e) => set("method", e.target.value)}
+                >
+                  {UPTIME_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {method}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("field.expectStatus")}</span>
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={100}
+                  max={599}
+                  value={form.expectStatus}
+                  onChange={(e) => set("expectStatus", e.target.value)}
+                />
+              </label>
+            </>
+          )}
         </>
       );
     case "container":
       return <ContainerFields form={form} set={set} connections={connections} />;
-    case "birthdays":
-      return (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.url")}</span>
-            <input
-              className={inputClass}
-              placeholder="https://familee.local/api/calendar/<token>/birthdays"
-              value={form.url}
-              onChange={(e) => set("url", e.target.value)}
-              required
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("familee.days")}</span>
-            <input
-              className={inputClass}
-              type="number"
-              min={1}
-              max={365}
-              value={form.days}
-              onChange={(e) => set("days", e.target.value)}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-            />
-          </label>
-        </>
-      );
     case "system": {
       const selected = form.metrics ? form.metrics.split(",").filter(Boolean) : [];
       const toggle = (metric: string) => {
@@ -815,6 +814,8 @@ function Fields({
           </label>
         </>
       );
+    case "homeassistant":
+      return <HomeAssistantFields form={form} set={set} connections={connections} />;
   }
 }
 
@@ -928,6 +929,151 @@ function StatusRows({
       >
         {t("field.addLink")}
       </button>
+    </div>
+  );
+}
+
+/** One Home Assistant entity, as the picker lists it. */
+interface HaListItem {
+  entityId: string;
+  name: string;
+  domain: string;
+}
+
+/** "Home Assistant" widget fields: the connection and the devices to show. */
+function HomeAssistantFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const haConnections = connections.filter((c) => c.providerId === "homeassistant");
+  const [available, setAvailable] = useState<HaListItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload on connection change
+  useEffect(() => {
+    if (!form.connectionId) {
+      setAvailable([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/homeassistant?connectionId=${encodeURIComponent(form.connectionId)}`,
+        );
+        const data = (await res.json()) as { entities?: HaListItem[] };
+        if (!active) return;
+        if (!res.ok) {
+          setError(t("common.genericError"));
+          setAvailable([]);
+          return;
+        }
+        setAvailable(data.entities ?? []);
+      } catch {
+        if (active) setError(t("common.genericError"));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [form.connectionId]);
+
+  const selected = form.entities ? form.entities.split(",").filter(Boolean) : [];
+
+  function toggle(entityId: string) {
+    const next = selected.includes(entityId)
+      ? selected.filter((id) => id !== entityId)
+      : [...selected, entityId];
+    set("entities", next.join(","));
+  }
+
+  const term = query.trim().toLowerCase();
+  const shown = term
+    ? available.filter(
+        (entity) =>
+          entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
+      )
+    : available;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => set("connectionId", e.target.value)}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {haConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {haConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("homeassistant.noConnection")}</p>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+
+      {form.connectionId && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-base-content/60 text-sm">{t("homeassistant.devices")}</span>
+            <span className="text-base-content/60 text-xs">
+              {t("homeassistant.selected", { count: selected.length })}
+            </span>
+          </div>
+          <input
+            className={inputClass}
+            placeholder={t("homeassistant.search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {loading && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
+          {error && <span className="text-error text-xs">{error}</span>}
+          <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
+            {shown.map((entity) => (
+              <li key={entity.entityId}>
+                <label className="flex cursor-pointer items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200">
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm"
+                    checked={selected.includes(entity.entityId)}
+                    onChange={() => toggle(entity.entityId)}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm">{entity.name}</span>
+                  <span className="shrink-0 text-base-content/50 text-xs">{entity.domain}</span>
+                </label>
+              </li>
+            ))}
+            {!loading && shown.length === 0 && (
+              <li className="px-1 py-1 text-base-content/60 text-xs">{t("homeassistant.none")}</li>
+            )}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

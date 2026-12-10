@@ -13,13 +13,15 @@ import type { PageSummary } from "@/lib/pages";
 
 export function PagesNav({ pages }: { pages: PageSummary[] }) {
   const pathname = usePathname();
+  // The start page is reached through the logo, so only the pages the owner made are listed.
+  const created = pages.filter((page) => !page.isStart);
 
-  if (pages.length <= 1) return null;
+  if (created.length === 0) return null;
 
   return (
     <nav className="hidden min-w-0 items-center gap-0.5 overflow-x-auto sm:flex">
-      {pages.map((page) => {
-        const href = page.isStart ? "/" : `/p/${page.slug}`;
+      {created.map((page) => {
+        const href = `/p/${page.slug}`;
         const active = pathname === href;
         return (
           <Link
