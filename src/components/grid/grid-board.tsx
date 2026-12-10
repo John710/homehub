@@ -18,6 +18,9 @@ export interface ConnectionOption {
   providerId: string;
   baseUrl: string;
   name?: string;
+  /** Agent connections: an uploaded icon (a data URL) and the machine type. */
+  icon?: string;
+  hostType?: string;
 }
 
 /** The canonical layout (desktop). Narrow screens reflow automatically. */

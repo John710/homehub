@@ -102,6 +102,8 @@ export const configSchemas = {
   system: z.object({
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     metrics: z.array(z.enum(SYSTEM_METRICS)).default([...SYSTEM_METRICS]),
+    /** The host to show: empty is the local host, otherwise an agent connection id. */
+    connectionId: z.string().trim().max(64).optional(),
   }),
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),

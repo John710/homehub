@@ -2,10 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { HostIcon } from "@/components/host-icon";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { INFRA_PROVIDERS } from "@/lib/infra";
+import { AGENT_PROVIDER_ID, INFRA_PROVIDERS, isHostType } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
@@ -225,6 +226,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         resources: get("resources") || "numbers",
         metrics: (Array.isArray(config.metrics) ? config.metrics : SYSTEM_METRICS).join(","),
+        connectionId: get("connectionId"),
       };
     case "familee":
       return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
@@ -318,6 +320,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
           (SYSTEM_METRICS as readonly string[]).includes(metric),
         ),
+        connectionId: optional(form.connectionId),
       };
     case "familee":
       return {
@@ -419,6 +422,7 @@ function Fields({
 }) {
   const t = useTranslations();
   const famileeConnections = connections.filter((c) => c.providerId === "familee");
+  const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
   useEffect(() => {
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
@@ -692,6 +696,44 @@ function Fields({
       return (
         <>
           <label className={labelClass}>
+            <span className="text-base-content/60">{t("system.host")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("system.hostLocal")}</option>
+              {hostConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {form.connectionId && (
+            <div className="flex items-center gap-2 text-base-content/70">
+              {(() => {
+                const host = hostConnections.find((c) => c.id === form.connectionId);
+                if (!host) return null;
+                if (host.icon) {
+                  return (
+                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
+                    <img src={host.icon} alt="" className="size-6 rounded object-contain" />
+                  );
+                }
+                return (
+                  <HostIcon
+                    type={isHostType(host.hostType) ? host.hostType : "server"}
+                    className="size-6"
+                  />
+                );
+              })()}
+            </div>
+          )}
+          {hostConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("system.noHosts")}</p>
+          )}
+          <label className={labelClass}>
             <span className="text-base-content/60">{t("system.resources")}</span>
             <select
               className={inputClass}
@@ -901,7 +943,9 @@ function ContainerFields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
-  const dockerConnections = connections.filter((c) => c.providerId === "docker");
+  const dockerConnections = connections.filter(
+    (c) => c.providerId === "docker" || c.providerId === AGENT_PROVIDER_ID,
+  );
   const [rows, setRows] = useState<ContainerRow[]>(() => parseRows(form.items));
   const [available, setAvailable] = useState<ContainerListItem[]>([]);
   const [loading, setLoading] = useState(false);

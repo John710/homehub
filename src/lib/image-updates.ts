@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { imageUpdate, integrationConnection, widget } from "@/db/schema";
 import { imageRepoDigests, inspectContainer } from "@/lib/docker-api";
@@ -101,7 +101,12 @@ export async function runImageChecks(): Promise<void> {
   const connections = db
     .select()
     .from(integrationConnection)
-    .where(eq(integrationConnection.providerId, "docker"))
+    .where(
+      or(
+        eq(integrationConnection.providerId, "docker"),
+        eq(integrationConnection.providerId, AGENT_PROVIDER_ID),
+      ),
+    )
     .all();
   if (connections.length === 0) return;
 

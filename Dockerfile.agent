@@ -1,0 +1,24 @@
+# HomeHub agent — a tiny standalone image for a remote host (for example a Raspberry Pi).
+# It serves host metrics and a token-protected read-only Docker API facade; see agent/README.md.
+# The build context is the repository root, so the source is referenced as agent/server.mjs:
+#   docker build -f Dockerfile.agent -t ghcr.io/john710/homehub-agent:latest .
+
+FROM node:26-alpine
+
+WORKDIR /app
+ENV NODE_ENV=production
+
+# The agent has no npm dependencies: only its single source file is needed.
+COPY agent/server.mjs /app/agent/server.mjs
+
+# Run as a non-root user; the agent never writes to disk.
+RUN addgroup -S agent && adduser -S -G agent agent
+USER agent
+
+EXPOSE 9101
+
+# Busybox wget is already part of alpine, so the healthcheck needs no extra tooling.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:9101/health || exit 1
+
+CMD ["node", "/app/agent/server.mjs"]

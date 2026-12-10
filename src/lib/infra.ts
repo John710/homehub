@@ -1,5 +1,24 @@
 import type { AuthType } from "@/lib/connections";
 
+/** The provider id of the HomeHub agent (a remote host: metrics and, optionally, its containers). */
+export const AGENT_PROVIDER_ID = "agent";
+
+/** The kind of machine behind an agent connection; picks the built-in icon. */
+export const HOST_TYPES = [
+  "server",
+  "raspberry",
+  "nas",
+  "router",
+  "pc",
+  "laptop",
+  "other",
+] as const;
+export type HostType = (typeof HOST_TYPES)[number];
+
+export function isHostType(value: unknown): value is HostType {
+  return typeof value === "string" && (HOST_TYPES as readonly string[]).includes(value);
+}
+
 /**
  * Infra provider contract. Extensible: a new provider is an entry in the list.
  * Used to prefill connections and the reference status URLs.
@@ -72,6 +91,19 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretLabel: "Токен",
     secretHelp: "Оставьте пустым для socket-proxy без авторизации.",
     docsUrl: "https://docs.docker.com/engine/api/",
+  },
+  {
+    id: AGENT_PROVIDER_ID,
+    name: "HomeHub агент",
+    description: "Другой хост: метрики и контейнеры",
+    defaultBaseUrl: "http://host.local:9101",
+    authType: "bearer",
+    defaultExtra: {},
+    statusPath: "/health",
+    secretLabel: "Токен агента",
+    secretPlaceholder: "AGENT_TOKEN хоста",
+    secretHelp:
+      "Значение переменной AGENT_TOKEN, заданной при запуске агента (оставьте пустым, если агент без токена).",
   },
 ];
 

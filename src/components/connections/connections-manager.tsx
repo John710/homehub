@@ -2,9 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { HostIcon } from "@/components/host-icon";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
-import { findInfraProvider, INFRA_PROVIDERS } from "@/lib/infra";
+import {
+  AGENT_PROVIDER_ID,
+  findInfraProvider,
+  type HostType,
+  INFRA_PROVIDERS,
+  isHostType,
+} from "@/lib/infra";
 import { findIntegrationPack, INTEGRATION_PACKS } from "@/lib/integrations";
 
 const inputClass = "input w-full";
@@ -50,6 +57,9 @@ interface FormState {
   paramName: string;
   username: string;
   updateInterval: string;
+  /** Agent connections: the machine type and an optional custom icon (a data URL). */
+  hostType: HostType;
+  icon: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -64,6 +74,8 @@ const EMPTY_FORM: FormState = {
   paramName: "",
   username: "",
   updateInterval: "360",
+  hostType: "server",
+  icon: "",
 };
 
 function formFromConnection(c: ConnectionSummary): FormState {
@@ -85,6 +97,8 @@ function formFromConnection(c: ConnectionSummary): FormState {
     paramName: typeof extra.paramName === "string" ? extra.paramName : "",
     username: typeof extra.username === "string" ? extra.username : "",
     updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
+    hostType: isHostType(extra.hostType) ? extra.hostType : "server",
+    icon: typeof extra.icon === "string" ? extra.icon : "",
   };
 }
 
@@ -116,6 +130,8 @@ export function ConnectionsManager({
       headerName: "",
       paramName: "",
       username: "",
+      hostType: "server",
+      icon: "",
     }));
   }
 
@@ -129,6 +145,8 @@ export function ConnectionsManager({
       authType: provider?.authType ?? "none",
       headerName: provider?.defaultExtra.headerName ?? "",
       updateInterval: providerId === "docker" ? prev.updateInterval || "360" : "",
+      hostType: "server",
+      icon: "",
     }));
   }
 
@@ -158,6 +176,10 @@ export function ConnectionsManager({
     const extra: Record<string, unknown> = {};
     if (form.name.trim()) extra.name = form.name.trim();
     if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
+    if (form.providerId === AGENT_PROVIDER_ID) {
+      extra.hostType = form.hostType;
+      if (form.icon.startsWith("data:image/")) extra.icon = form.icon;
+    }
     switch (form.authType) {
       case "apikey_header":
         if (form.headerName) extra.headerName = form.headerName;
@@ -170,6 +192,19 @@ export function ConnectionsManager({
         break;
     }
     return extra;
+  }
+
+  function onIconFile(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 64 * 1024) {
+      setError(t("connections.iconTooBig"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") set("icon", reader.result);
+    };
+    reader.readAsDataURL(file);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -343,6 +378,57 @@ export function ConnectionsManager({
           </label>
         )}
 
+        {form.kind === "infra" && form.providerId === AGENT_PROVIDER_ID && (
+          <>
+            <label className={labelClass}>
+              <span className={labelTextClass}>{t("connections.hostType")}</span>
+              <select
+                className={selectClass}
+                value={form.hostType}
+                onChange={(e) => set("hostType", e.target.value as HostType)}
+              >
+                {(
+                  [
+                    ["server", t("connections.host.server")],
+                    ["raspberry", t("connections.host.raspberry")],
+                    ["nas", t("connections.host.nas")],
+                    ["router", t("connections.host.router")],
+                    ["pc", t("connections.host.pc")],
+                    ["laptop", t("connections.host.laptop")],
+                    ["other", t("connections.host.other")],
+                  ] as const
+                ).map(([type, label]) => (
+                  <option key={type} value={type}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-3">
+              {form.icon ? (
+                // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
+                <img src={form.icon} alt="" className="size-8 rounded object-contain" />
+              ) : (
+                <HostIcon type={form.hostType} className="size-8 text-base-content/70" />
+              )}
+              <label className={`${ghostButtonClass} cursor-pointer`}>
+                {t("connections.iconUpload")}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => onIconFile(e.target.files?.[0])}
+                />
+              </label>
+              {form.icon && (
+                <button type="button" className={ghostButtonClass} onClick={() => set("icon", "")}>
+                  {t("connections.iconReset")}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
         {selectedPreset ? (
           <p className="text-base-content/60 text-sm">
             {t("connections.authPreset")}: {AUTH_TYPE_LABELS[selectedPreset.authType]}
@@ -440,17 +526,33 @@ export function ConnectionsManager({
               key={c.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2"
             >
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-medium">
-                  {typeof c.extra.name === "string" && c.extra.name ? c.extra.name : c.providerId}
-                  {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
-                </span>
-                <span className="truncate text-base-content/60 text-xs">
-                  {c.providerKind === "infra"
-                    ? t("connections.kind.infra")
-                    : t("connections.kind.app")}{" "}
-                  · {c.providerId} · {c.authType} · {c.baseUrl}
-                </span>
+              <div className="flex min-w-0 items-center gap-2">
+                {c.providerId === AGENT_PROVIDER_ID &&
+                  (c.extra.icon ? (
+                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
+                    <img
+                      src={typeof c.extra.icon === "string" ? c.extra.icon : ""}
+                      alt=""
+                      className="size-6 shrink-0 rounded object-contain"
+                    />
+                  ) : (
+                    <HostIcon
+                      type={isHostType(c.extra.hostType) ? c.extra.hostType : "server"}
+                      className="size-6 shrink-0 text-base-content/70"
+                    />
+                  ))}
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium">
+                    {typeof c.extra.name === "string" && c.extra.name ? c.extra.name : c.providerId}
+                    {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
+                  </span>
+                  <span className="truncate text-base-content/60 text-xs">
+                    {c.providerKind === "infra"
+                      ? t("connections.kind.infra")
+                      : t("connections.kind.app")}{" "}
+                    · {c.providerId} · {c.authType} · {c.baseUrl}
+                  </span>
+                </div>
               </div>
               <div className="flex gap-1">
                 <button

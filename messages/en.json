@@ -220,6 +220,10 @@
     "loadHint": "Load average: the average number of processes waiting/running on the CPU over 1, 5 and 15 minutes.",
     "uptimeHint": "How long the host has been running since it was booted.",
     "metrics": "Which metrics to show",
+    "host": "Host",
+    "hostLocal": "This host",
+    "noHosts": "Other hosts appear here once you add a “HomeHub agent” connection.",
+    "unreachable": "Host is unreachable",
     "resources": "Metrics",
     "numbers": "Numbers",
     "charts": "Charts"
@@ -257,6 +261,19 @@
     "confirmDelete": "Delete the connection?",
     "hasSecret": "secret set",
     "name": "Name",
+    "hostType": "Machine type",
+    "host": {
+      "server": "Server",
+      "raspberry": "Raspberry Pi",
+      "nas": "NAS / storage",
+      "router": "Router",
+      "pc": "Computer",
+      "laptop": "Laptop",
+      "other": "Other"
+    },
+    "iconUpload": "Custom icon",
+    "iconReset": "Reset icon",
+    "iconTooBig": "The icon is too big (64 KB at most)",
     "updateInterval": "Image update check",
     "interval": {
       "off": "Manual only",
