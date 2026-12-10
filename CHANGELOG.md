@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] — 2026-12-10
+
+### Changed
+
+- “System” widget: load average and uptime are styled as cards; the charts mode uses full-width
+  horizontal chart cards stacked in a column.
+- Widget skeletons follow the grid gap (no more stuck-together areas).
+
 ## [0.4.3] — 2026-12-10
 
 ### Changed

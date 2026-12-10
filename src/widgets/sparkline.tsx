@@ -1,20 +1,23 @@
 "use client";
 
 /**
- * HomeHub — 0..N% sparkline for chart mode.
+ * HomeHub — a sparkline for the charts mode.
  *
- * The scale is strictly data-driven: the history maximum is the top of the chart, the minimum is the bottom.
+ * The scale is strictly by data: the maximum of the history is the top of the chart, the
+ * minimum the bottom. `horizontal` lays the label/value block out to the left of the chart.
  */
 export function Sparkline({
   points,
   label,
   value,
   sub,
+  horizontal = false,
 }: {
   points: number[];
   label: string;
   value: string;
   sub?: string;
+  horizontal?: boolean;
 }) {
   const width = 100;
   const height = 30;
@@ -36,41 +39,59 @@ export function Sparkline({
       .join(" ");
     areaPath = `${linePath} L${width},${height} L0,${height} Z`;
   }
+
+  const chart = (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className={horizontal ? "h-8 w-full" : "h-6 w-full"}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {hasData ? (
+        <>
+          <path d={areaPath} className="fill-primary/10" stroke="none" />
+          <path
+            d={linePath}
+            className="stroke-primary"
+            fill="none"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+          />
+        </>
+      ) : (
+        <line
+          x1="0"
+          y1={height - 2}
+          x2={width}
+          y2={height - 2}
+          className="stroke-base-content/20"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </svg>
+  );
+
+  if (horizontal) {
+    return (
+      <div className="flex items-center gap-3 rounded-box border border-base-300 bg-base-200/50 px-3 py-1.5">
+        <div className="flex w-20 shrink-0 flex-col">
+          <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
+          <span className="font-medium text-xs tabular-nums">{value}</span>
+          {sub && <span className="text-base-content/50 text-[10px]">{sub}</span>}
+        </div>
+        <div className="min-w-0 flex-1">{chart}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
         <span className="font-medium text-xs tabular-nums">{value}</span>
       </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-6 w-full"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        {hasData ? (
-          <>
-            <path d={areaPath} className="fill-primary/10" stroke="none" />
-            <path
-              d={linePath}
-              className="stroke-primary"
-              fill="none"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-            />
-          </>
-        ) : (
-          <line
-            x1="0"
-            y1={height - 2}
-            x2={width}
-            y2={height - 2}
-            className="stroke-base-content/20"
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-      </svg>
+      {chart}
       {sub && <span className="text-base-content/50 text-[10px]">{sub}</span>}
     </div>
   );

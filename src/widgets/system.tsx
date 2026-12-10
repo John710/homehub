@@ -68,7 +68,17 @@ function Stat({
   );
 }
 
-/** "System" widget: CPU load, memory, disk, load average and host uptime. */
+/** A small card without a bar: load average, uptime. */
+function InfoCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+      <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
+      <span className="truncate font-medium text-sm tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+/** The "System" widget: host CPU load, memory, disk, load average and uptime. */
 export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const resources = config.resources === "charts" ? "charts" : "numbers";
@@ -106,23 +116,28 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
+  const loadValue = `${stats.load1.toFixed(2)} · ${stats.load5.toFixed(2)} · ${stats.load15.toFixed(2)}`;
+
   return (
     <div className="flex h-full flex-col gap-2 p-2">
       {resources === "charts" ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="flex flex-col gap-2">
           <Sparkline
+            horizontal
             points={history.map((point) => point.cpuPercent)}
             label={t("system.cpu")}
             value={`${stats.cpuPercent.toFixed(1)}%`}
             sub={`${stats.cpus} ${t("system.cores")}`}
           />
           <Sparkline
+            horizontal
             points={history.map((point) => point.memPercent)}
             label={t("system.memory")}
             value={formatBytes(stats.memUsed)}
             sub={`/ ${formatBytes(stats.memTotal)}`}
           />
           <Sparkline
+            horizontal
             points={history.map((point) => point.diskPercent)}
             label={t("system.disk")}
             value={formatBytes(stats.diskUsed)}
@@ -151,14 +166,10 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
           />
         </div>
       )}
-      <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-base-content/60 text-xs">
-        <span>
-          {t("system.load")}: {stats.load1.toFixed(2)} · {stats.load5.toFixed(2)} ·{" "}
-          {stats.load15.toFixed(2)}
-        </span>
-        <span>
-          {t("system.uptime")}: {formatUptime(stats.uptime)}
-        </span>
+
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <InfoCard label={t("system.load")} value={loadValue} />
+        <InfoCard label={t("system.uptime")} value={formatUptime(stats.uptime)} />
       </div>
     </div>
   );
