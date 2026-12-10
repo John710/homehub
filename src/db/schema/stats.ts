@@ -25,6 +25,8 @@ export const systemStat = sqliteTable(
     cpuPercent: real("cpu_percent").notNull().default(0),
     memPercent: real("mem_percent").notNull().default(0),
     diskPercent: real("disk_percent").notNull().default(0),
+    /** JSON array of { mount, device, percent }, one entry per real filesystem. */
+    disksJson: text("disks_json").notNull().default("[]"),
     sampledAt: integer("sampled_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [index("system_stat_sampled_idx").on(t.sampledAt)],

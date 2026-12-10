@@ -19,6 +19,10 @@ export function isWidgetType(value: unknown): value is WidgetType {
   return typeof value === "string" && (WIDGET_TYPES as readonly string[]).includes(value);
 }
 
+/** The host metrics the "System" widget can show, in the order they are laid out. */
+export const SYSTEM_METRICS = ["cpu", "memory", "disk", "load", "uptime"] as const;
+export type SystemMetric = (typeof SYSTEM_METRICS)[number];
+
 const httpUrl = z
   .string()
   .url("Некорректный URL")
@@ -97,6 +101,7 @@ export const configSchemas = {
   }),
   system: z.object({
     resources: z.enum(["numbers", "charts"]).default("numbers"),
+    metrics: z.array(z.enum(SYSTEM_METRICS)).default([...SYSTEM_METRICS]),
   }),
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),
@@ -162,7 +167,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "birthdays":
       return { url: "" };
     case "system":
-      return { resources: "numbers" };
+      return { resources: "numbers", metrics: [...SYSTEM_METRICS] };
     case "familee":
       return { connectionId: "", days: 14 };
   }

@@ -5,6 +5,20 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.9] — 2026-12-10
+
+### Added
+
+- “System” widget: the owner chooses which metrics to show (CPU, memory, disks, load, uptime) in the
+  widget settings.
+- “System” widget: every disk of the host, not only the root one. The compose file mounts the host
+  root read-only (`/:/host:ro`); the widget reads the host's mount table and keeps a per-disk history
+  (`0007_system_disk_history`).
+
+### Changed
+
+- “System” widget: the load and uptime cards dropped their captions, so all three load values fit.
+
 ## [0.4.8] — 2026-12-10
 
 ### Changed

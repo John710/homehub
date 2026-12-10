@@ -4,10 +4,48 @@ import os from "node:os";
 /**
  * HomeHub — host system metrics.
  *
- * CPU and memory are read from /proc (in a container the kernel is shared with the host, so these are
- * host metrics). CPU usage is computed from the difference with the previous read. Disk is the root
- * filesystem (for Docker this is the host disk where the overlay lives).
+ * CPU and memory are read from /proc (in a container the kernel is shared with the host, so these
+ * are host metrics). CPU usage is computed from the difference with the previous read.
+ *
+ * Disks: a container does not see the host's disks unless the host root is mounted at /host
+ * (see docker-compose.yml: `- /:/host:ro`). When it is, the host's own mount table is read
+ * (/host/proc/1/mounts) and every real filesystem is reported, so several disks are shown without
+ * any configuration. Without that mount only the container's own mounts are visible, which still
+ * yields the root disk.
  */
+
+/** Where the host root is mounted read-only, or "" when it is not (see docker-compose.yml). */
+const HOST_ROOT = "/host";
+
+/** Filesystem types that are real storage; everything else (proc, tmpfs, overlay, ...) is skipped. */
+const REAL_FILESYSTEMS = new Set([
+  "ext2",
+  "ext3",
+  "ext4",
+  "xfs",
+  "btrfs",
+  "zfs",
+  "f2fs",
+  "vfat",
+  "msdos",
+  "exfat",
+  "ntfs",
+  "ntfs3",
+  "fuseblk",
+  "reiserfs",
+  "jfs",
+  "udf",
+  "iso9660",
+  "hfs",
+  "hfsplus",
+  "nfs",
+  "nfs4",
+  "cifs",
+  "smb3",
+]);
+
+/** Mount points that are system noise on a home dashboard. */
+const SKIP_MOUNTS = ["/boot", "/sys", "/proc", "/dev", "/run", "/snap"];
 
 let prevCpu: { idle: number; total: number } | null = null;
 
@@ -37,14 +75,90 @@ function percent(used: number, total: number): number {
   return total > 0 ? Math.round((used / total) * 1000) / 10 : 0;
 }
 
+/** One real filesystem of the host. */
+export interface DiskUsage {
+  /** The device or dataset (for example /dev/sda1, tank/data). */
+  device: string;
+  /** The mount point on the host (for example / or /mnt/data). */
+  mount: string;
+  used: number;
+  total: number;
+  percent: number;
+}
+
+/** The mount table to read and the prefix the statfs paths need. */
+function hostMounts(): { path: string; prefix: string } {
+  const host = `${HOST_ROOT}/proc/1/mounts`;
+  try {
+    fs.accessSync(host, fs.constants.R_OK);
+    return { path: host, prefix: HOST_ROOT };
+  } catch {
+    return { path: "/proc/mounts", prefix: "" };
+  }
+}
+
+/** The octal escapes the mount table uses for spaces and other awkward characters. */
+function unescapeMount(value: string): string {
+  return value.replace(/\\(\d{3})/g, (_match, octal: string) => {
+    return String.fromCharCode(Number.parseInt(octal, 8));
+  });
+}
+
+/** Every real filesystem of the host, the root disk first. */
+function readDisks(): DiskUsage[] {
+  const { path, prefix } = hostMounts();
+  let text: string;
+  try {
+    text = fs.readFileSync(path, "utf8");
+  } catch {
+    return [];
+  }
+
+  // One device may be mounted (or bind-mounted) several times: keep "/" when it is there, else the
+  // shortest mount point, so a work directory never hides a disk.
+  const mounts = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const parts = line.split(" ");
+    if (parts.length < 3) continue;
+    const [device, rawMount, type] = parts;
+    if (!REAL_FILESYSTEMS.has(type)) continue;
+
+    const mount = unescapeMount(rawMount);
+    if (SKIP_MOUNTS.some((skip) => mount === skip || mount.startsWith(`${skip}/`))) continue;
+
+    const current = mounts.get(device);
+    if (!current) {
+      mounts.set(device, mount);
+    } else if (mount === "/" || (current !== "/" && mount.length < current.length)) {
+      mounts.set(device, mount);
+    }
+  }
+
+  const disks: DiskUsage[] = [];
+  for (const [device, mount] of mounts) {
+    try {
+      const stat = fs.statfsSync(`${prefix}${mount}`);
+      const total = stat.blocks * stat.bsize;
+      const used = (stat.blocks - stat.bfree) * stat.bsize;
+      disks.push({ device, mount, used, total, percent: percent(used, total) });
+    } catch {
+      // A mount that vanished between the read and the statfs is simply not shown.
+    }
+  }
+
+  return disks.sort((a, b) => {
+    if (a.mount === "/") return -1;
+    if (b.mount === "/") return 1;
+    return a.mount.localeCompare(b.mount);
+  });
+}
+
 export interface SystemMetrics {
   cpuPercent: number;
   memUsed: number;
   memTotal: number;
   memPercent: number;
-  diskUsed: number;
-  diskTotal: number;
-  diskPercent: number;
+  disks: DiskUsage[];
   load1: number;
   load5: number;
   load15: number;
@@ -73,23 +187,13 @@ export function readSystemMetrics(): SystemMetrics {
     mem = { total: 0, used: 0 };
   }
 
-  let disk = { total: 0, used: 0 };
-  try {
-    const stat = fs.statfsSync("/");
-    disk = { total: stat.blocks * stat.bsize, used: (stat.blocks - stat.bfree) * stat.bsize };
-  } catch {
-    disk = { total: 0, used: 0 };
-  }
-
   const load = os.loadavg();
   return {
     cpuPercent: Math.round(cpuPercent * 10) / 10,
     memUsed: mem.used,
     memTotal: mem.total,
     memPercent: percent(mem.used, mem.total),
-    diskUsed: disk.used,
-    diskTotal: disk.total,
-    diskPercent: percent(disk.used, disk.total),
+    disks: readDisks(),
     load1: load[0] ?? 0,
     load5: load[1] ?? 0,
     load15: load[2] ?? 0,
