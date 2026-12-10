@@ -4,20 +4,18 @@
  * HomeHub — a sparkline for the charts mode.
  *
  * The scale is strictly by data: the maximum of the history is the top of the chart, the
- * minimum the bottom. `horizontal` lays the label/value block out to the left of the chart.
+ * minimum the bottom. The caption sits on top of the chart card.
  */
 export function Sparkline({
   points,
   label,
   value,
   sub,
-  horizontal = false,
 }: {
   points: number[];
   label: string;
   value: string;
   sub?: string;
-  horizontal?: boolean;
 }) {
   const width = 100;
   const height = 30;
@@ -43,7 +41,7 @@ export function Sparkline({
   const chart = (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className={horizontal ? "h-5 w-full" : "h-6 w-full"}
+      className="block h-4 w-full"
       preserveAspectRatio="none"
       aria-hidden="true"
     >
@@ -72,27 +70,14 @@ export function Sparkline({
     </svg>
   );
 
-  if (horizontal) {
-    return (
-      <div className="flex items-center gap-3 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
-        <div className="flex w-20 shrink-0 flex-col">
-          <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
-          <span className="font-medium text-xs tabular-nums">{value}</span>
-          {sub && <span className="text-base-content/50 text-[10px]">{sub}</span>}
-        </div>
-        <div className="min-w-0 flex-1">{chart}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
-      <div className="flex items-baseline justify-between gap-2">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
+      <div className="flex min-w-0 items-baseline gap-1.5 px-2 pt-1 pb-0.5">
         <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
-        <span className="font-medium text-xs tabular-nums">{value}</span>
+        <span className="ml-auto font-medium text-xs tabular-nums">{value}</span>
+        {sub && <span className="text-base-content/50 text-[10px] tabular-nums">{sub}</span>}
       </div>
-      {chart}
-      {sub && <span className="text-base-content/50 text-[10px]">{sub}</span>}
+      <div className="min-w-0">{chart}</div>
     </div>
   );
 }

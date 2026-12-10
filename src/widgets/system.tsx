@@ -69,13 +69,13 @@ function Stat({
   );
 }
 
-/** A small card without a bar: load average, uptime. */
+/** A small one-line card without a bar: load average, uptime. */
 function InfoCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+    <div className="flex min-w-0 items-baseline gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
       <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
-      <span className="truncate font-medium text-sm tabular-nums">{value}</span>
-      {sub && <span className="truncate text-base-content/50 text-[10px]">{sub}</span>}
+      <span className="ml-auto truncate font-medium text-sm tabular-nums">{value}</span>
+      {sub && <span className="truncate text-base-content/50 text-[10px] tabular-nums">{sub}</span>}
     </div>
   );
 }
@@ -123,21 +123,18 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
       {resources === "charts" ? (
         <div className="flex flex-col gap-2">
           <Sparkline
-            horizontal
             points={history.map((point) => point.cpuPercent)}
             label={t("system.cpu")}
             value={`${stats.cpuPercent.toFixed(1)}%`}
             sub={`${stats.cpus} ${t("system.cores")}`}
           />
           <Sparkline
-            horizontal
             points={history.map((point) => point.memPercent)}
             label={t("system.memory")}
             value={formatBytes(stats.memUsed)}
             sub={`/ ${formatBytes(stats.memTotal)}`}
           />
           <Sparkline
-            horizontal
             points={history.map((point) => point.diskPercent)}
             label={t("system.disk")}
             value={formatBytes(stats.diskUsed)}
@@ -169,11 +166,17 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
 
       <div className="mt-auto grid grid-cols-2 gap-2">
         <Tooltip label={t("system.loadHint")} className="min-w-0">
-          <InfoCard
-            label={t("system.load")}
-            value={stats.load1.toFixed(2)}
-            sub={`${stats.load5.toFixed(2)} · ${stats.load15.toFixed(2)}`}
-          />
+          <div className="flex min-w-0 items-baseline gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+            <span className="text-base-content/60 text-[10px] uppercase tracking-wide">
+              {t("system.load")}
+            </span>
+            <span className="ml-auto font-medium text-sm tabular-nums">
+              {stats.load1.toFixed(2)}
+            </span>
+            <span className="truncate text-base-content/50 text-[10px] tabular-nums">
+              {stats.load5.toFixed(2)} · {stats.load15.toFixed(2)}
+            </span>
+          </div>
         </Tooltip>
         <InfoCard label={t("system.uptime")} value={formatUptime(stats.uptime)} />
       </div>

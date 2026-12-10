@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.8] — 2026-12-10
+
+### Changed
+
+- “System” widget: the chart cards keep the caption on top and let the chart span the whole
+  card, with a smaller chart height; the load and uptime cards are one-liners, with the
+  5/15-minute load values to the right of the 1-minute value.
+
 ## [0.4.7] — 2026-12-10
 
 ### Fixed
