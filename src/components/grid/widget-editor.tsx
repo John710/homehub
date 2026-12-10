@@ -7,6 +7,7 @@ import { ImageField } from "@/components/image-field";
 import { INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
+import { UPTIME_METHODS } from "@/lib/uptime";
 import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 
@@ -456,8 +457,11 @@ function Fields({
               value={form.method}
               onChange={(e) => set("method", e.target.value)}
             >
-              <option value="GET">GET</option>
-              <option value="HEAD">HEAD</option>
+              {UPTIME_METHODS.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
             </select>
           </label>
           <label className={labelClass}>

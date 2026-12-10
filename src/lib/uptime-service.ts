@@ -4,7 +4,13 @@ import { db } from "@/db";
 import { statusSample, widget } from "@/db/schema";
 import { httpRequest } from "@/lib/http";
 import { safeJson } from "@/lib/tenant";
-import { parseUptimeItems, type UptimeHistoryItem, uptimePercent } from "@/lib/uptime";
+import {
+  classifyStatus,
+  isUptimeMethod,
+  parseUptimeItems,
+  type UptimeHistoryItem,
+  uptimePercent,
+} from "@/lib/uptime";
 
 type WidgetRow = typeof widget.$inferSelect;
 
@@ -13,13 +19,17 @@ export const MIN_SAMPLE_INTERVAL_MS = 45_000;
 /** Сколько последних проверок отдаём для шкалы. */
 const BAR_SAMPLES = 60;
 
+function expectOf(config: Record<string, unknown>): number | undefined {
+  return typeof config.expectStatus === "number" ? config.expectStatus : undefined;
+}
+
 /** Проверяет адреса виджета и сохраняет результаты в БД. */
 export async function checkWidget(row: WidgetRow): Promise<void> {
   const config = safeJson(row.configJson);
   const items = parseUptimeItems(config);
   if (items.length === 0) return;
-  const method = config.method === "HEAD" ? "HEAD" : "GET";
-  const expect = typeof config.expectStatus === "number" ? config.expectStatus : 200;
+  const method = isUptimeMethod(config.method) ? config.method : "GET";
+  const expect = expectOf(config);
 
   for (const item of items) {
     const last = db
@@ -32,24 +42,24 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
     if (last && Date.now() - last.at.getTime() < MIN_SAMPLE_INTERVAL_MS) continue;
 
     const started = Date.now();
-    let ok = false;
-    let latencyMs = 0;
+    let status: number | null = null;
     try {
       const res = await httpRequest(item.url, { method, timeoutMs: 8000, discardBody: true });
-      latencyMs = Date.now() - started;
-      ok = res.status === expect;
+      status = res.status;
     } catch {
-      latencyMs = Date.now() - started;
-      ok = false;
+      status = null;
     }
+    // «Доступно» для процента — всё, кроме явного отказа (down): warn считаем живым.
+    const state = classifyStatus(status, expect);
 
     db.insert(statusSample)
       .values({
         id: randomUUID(),
         widgetId: row.id,
         url: item.url,
-        ok,
-        latencyMs,
+        ok: state !== "down",
+        statusCode: status,
+        latencyMs: Date.now() - started,
         checkedAt: new Date(),
       })
       .run();
@@ -60,10 +70,15 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
 export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
   const config = safeJson(row.configJson);
   const items = parseUptimeItems(config);
+  const expect = expectOf(config);
   return items.map((item) => {
     const where = and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url));
     const recent = db
-      .select({ ok: statusSample.ok, at: statusSample.checkedAt })
+      .select({
+        ok: statusSample.ok,
+        statusCode: statusSample.statusCode,
+        at: statusSample.checkedAt,
+      })
       .from(statusSample)
       .where(where)
       .orderBy(desc(statusSample.checkedAt))
@@ -82,7 +97,12 @@ export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
       percent: uptimePercent(total, up),
       total,
       up,
-      samples: recent.reverse().map((r) => ({ ok: r.ok, at: r.at.getTime() })),
+      samples: recent.reverse().map((r) => ({
+        ok: r.ok,
+        state: classifyStatus(r.statusCode, expect),
+        status: r.statusCode,
+        at: r.at.getTime(),
+      })),
     };
   });
 }

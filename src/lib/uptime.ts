@@ -7,8 +7,21 @@ export interface UptimeItem {
   label?: string;
 }
 
+/** HTTP-методы, доступные для проверок аптайма. */
+export const UPTIME_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
+export type UptimeMethod = (typeof UPTIME_METHODS)[number];
+
+export function isUptimeMethod(value: unknown): value is UptimeMethod {
+  return typeof value === "string" && (UPTIME_METHODS as readonly string[]).includes(value);
+}
+
+export type UptimeState = "up" | "warn" | "down";
+
 export interface UptimeSample {
   ok: boolean;
+  state: UptimeState;
+  /** Код ответа; null — запрос не удался. */
+  status: number | null;
   /** Момент проверки, epoch ms. */
   at: number;
 }
@@ -52,4 +65,18 @@ export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] 
 export function uptimePercent(total: number, up: number): number {
   if (total <= 0) return 100;
   return Math.round((up / total) * 1000) / 10;
+}
+
+/**
+ * Классификация ответа:
+ *  - `up` (зелёный): 2xx/3xx или явно ожидаемый статус;
+ *  - `warn` (жёлтый): 401/403 — сервис отвечает, но требует авторизацию;
+ *  - `down` (красный): остальное (404, 5xx, ошибка сети).
+ */
+export function classifyStatus(status: number | null, expectStatus?: number): UptimeState {
+  if (status === null) return "down";
+  if (expectStatus !== undefined && status === expectStatus) return "up";
+  if (status >= 200 && status < 400) return "up";
+  if (status === 401 || status === 403) return "warn";
+  return "down";
 }

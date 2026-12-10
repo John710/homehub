@@ -32,6 +32,13 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     return <div className="flex h-full items-center justify-center text-2xl opacity-50">—</div>;
   }
 
+  // Подсказка при наведении: дата и время с секундами в выбранном поясе.
+  const tooltip = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+    timeZone: tz,
+  }).format(now);
+
   if (view === "analog") {
     const { hour, minute, second } = zonedTime(now, tz);
     const secondAngle = second * 6;
@@ -39,7 +46,10 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const hourAngle = (hour % 12) * 30 + minute * 0.5;
 
     return (
-      <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+      <div
+        className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1"
+        title={tooltip}
+      >
         {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
         <svg
           viewBox="0 0 100 100"
@@ -117,7 +127,10 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   }).format(now);
 
   return (
-    <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+    <div
+      className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1"
+      title={tooltip}
+    >
       {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
       <span className="hh-clock-time font-semibold tabular-nums">{time}</span>
       <span className="hh-clock-extra text-base-content/60 text-xs">{date}</span>

@@ -53,7 +53,7 @@ export const configSchemas = {
       )
       .max(20)
       .default([]),
-    method: z.enum(["GET", "HEAD"]).optional(),
+    method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
     expectStatus: z.number().int().min(100).max(599).optional(),
   }),
   api: z.object({

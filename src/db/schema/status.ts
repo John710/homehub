@@ -12,6 +12,8 @@ export const statusSample = sqliteTable(
       .references(() => widget.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
     ok: integer("ok", { mode: "boolean" }).notNull(),
+    /** Код ответа; NULL — запрос не удался (сеть/таймаут). */
+    statusCode: integer("status_code"),
     latencyMs: integer("latency_ms").notNull().default(0),
     checkedAt: integer("checked_at", { mode: "timestamp" }).notNull(),
   },
