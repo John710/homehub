@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.25] — 2026-12-10
+
+### Added
+
+- The **version line in the footer now carries the GitHub mark** and links to the project, and it
+  announces a newer release when there is one: `GET /api/version` asks GitHub at most once every six
+  hours (a failed check is retried after ten minutes), so a page never waits on it, and a panel with
+  no way out simply shows its version. The release helpers (`parseVersion`, `compareVersions`,
+  `isNewer`, `versionFromRelease`) live in `src/lib/app-version.ts`, as in familee and finapp.
+
 ## [0.4.24] — 2026-12-10
 
 ### Added

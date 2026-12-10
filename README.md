@@ -83,6 +83,11 @@ list. To build both architectures locally:
 docker buildx build --platform linux/amd64,linux/arm64 -t homehub:test .
 ```
 
+The footer carries the version beside the GitHub mark, and it tells you when a
+newer release exists. `GET /api/version` asks GitHub at most once every six hours
+(a failed check is retried after ten minutes), so a page never waits on the
+network; a panel with no way out simply shows its version.
+
 ## Remote hosts (agent)
 
 The “System” widget can show another machine (a Raspberry Pi, a NAS, a second

@@ -1,6 +1,8 @@
 {
   "app": {
-    "name": "HomeHub"
+    "name": "HomeHub",
+    "updateAvailable": "update {version} available",
+    "githubTitle": "Open the project on GitHub"
   },
   "common": {
     "close": "Close",
