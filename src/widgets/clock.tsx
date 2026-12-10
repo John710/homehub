@@ -27,10 +27,10 @@ function hourPosition(hour: number): { x: number; y: number } {
   };
 }
 
-/** Number color: 12 is red, 3/6/9 are green (like the second hand), the rest are muted. */
-function numberClass(hour: number): string {
-  if (hour === 12) return "fill-error";
-  if (hour % 3 === 0) return "fill-primary";
+/** Number color by dial position: 12 is red, 3/6/9 are green (like the second hand), the rest muted. */
+function numberClass(index: number): string {
+  if (index === 0) return "fill-error";
+  if (index % 3 === 0) return "fill-primary";
   return "fill-base-content/40";
 }
 
@@ -64,9 +64,11 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const secondAngle = second * 6;
     const minuteAngle = minute * 6 + second * 0.1;
     const hourAngle = (hour % 12) * 30 + minute * 0.5;
-    // Show only the current hour's number — where the hour hand points.
-    const hourNumber = hour % 12 === 0 ? 12 : hour % 12;
-    const marker = hourPosition(hourNumber);
+    // Show only the current hour's number — where the hour hand points. With the 24-hour
+    // format the afternoon reads 13..23; the colour follows the dial position.
+    const dialIndex = hour % 12;
+    const hourNumber = !hour12 && hour >= 13 ? hour : dialIndex === 0 ? 12 : dialIndex;
+    const marker = hourPosition(dialIndex);
 
     return (
       <Tooltip label={tooltip} className="block h-full w-full">
@@ -87,7 +89,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
             />
             {TICKS.map((angle) =>
               // The current hour's tick is replaced by a number.
-              angle === (hourNumber % 12) * 30 ? null : (
+              angle === dialIndex * 30 ? null : (
                 <line
                   key={angle}
                   x1="50"
@@ -107,7 +109,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
               dominantBaseline="central"
               fontSize="11"
               fontWeight="700"
-              className={numberClass(hourNumber)}
+              className={numberClass(dialIndex)}
             >
               {hourNumber}
             </text>

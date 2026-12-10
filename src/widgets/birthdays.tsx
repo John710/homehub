@@ -43,17 +43,32 @@ export function BirthdaysWidget({ config }: { config: Record<string, unknown> })
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url: requestUrl, method: "GET" }),
       });
-      const data = (await res.json()) as { text?: string; message?: string; error?: string };
+      const data = (await res.json()) as {
+        status?: number;
+        text?: string;
+        message?: string;
+        error?: string;
+      };
       if (!res.ok) {
         setError(data.message ?? data.error ?? t("birthdays.error"));
+        return;
+      }
+      // The proxy always answers 200; a non-2xx upstream (for example an auth proxy) is an error.
+      const upstream = typeof data.status === "number" ? data.status : 200;
+      if (upstream >= 400) {
+        setError(`${t("birthdays.error")} (HTTP ${upstream})`);
         return;
       }
       const parsed = JSON.parse(String(data.text ?? "{}")) as {
         tree?: string;
         items?: BirthdayItem[];
       };
+      if (!Array.isArray(parsed.items)) {
+        setError(t("birthdays.error"));
+        return;
+      }
       setTree(parsed.tree ?? "");
-      setItems(Array.isArray(parsed.items) ? parsed.items : []);
+      setItems(parsed.items);
       setError(null);
     } catch {
       setError(t("birthdays.error"));
