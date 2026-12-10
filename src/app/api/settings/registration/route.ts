@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getRegistrationMode, setRegistrationMode } from "@/lib/config";
 import { getSession, isAdmin } from "@/lib/guard";
 
-const schema = z.object({ mode: z.enum(["open", "invite", "closed"]) });
+const schema = z.object({ mode: z.enum(["invite", "closed"]) });
 
 /** GET /api/settings/registration — current registration mode (admin). */
 export async function GET() {

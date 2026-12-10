@@ -1,17 +1,28 @@
+import { count } from "drizzle-orm";
 import { LoginForm } from "@/components/auth/login-form";
-import { getRegistrationMode } from "@/lib/config";
+import { db } from "@/db";
+import { user } from "@/db/schema";
+import { redirect } from "@/i18n/navigation";
 import { safeNextPath } from "@/lib/redirect";
 
+// The user count is read at runtime: otherwise the static prerender would fix the value from
+// the build environment (in Docker it is not set).
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage({
+  params,
   searchParams,
 }: {
+  params: Promise<{ locale: string }>;
   searchParams: Promise<{ next?: string }>;
 }) {
+  const { locale } = await params;
   const { next } = await searchParams;
-  return (
-    <LoginForm
-      next={safeNextPath(next)}
-      showRegisterLink={(await getRegistrationMode()) !== "closed"}
-    />
-  );
+
+  // Like Familee, there is no public registration: on a fresh install the first administrator is
+  // sent straight to the setup form, and everybody else joins through an invite code.
+  const [{ value: userCount }] = await db.select({ value: count() }).from(user);
+  if (userCount === 0) redirect({ href: "/register", locale });
+
+  return <LoginForm next={safeNextPath(next)} />;
 }

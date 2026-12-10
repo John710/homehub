@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { setting } from "@/db/schema";
 import { env } from "@/lib/env";
 
-export type RegistrationMode = "open" | "invite" | "closed";
+export type RegistrationMode = "invite" | "closed";
 
 /** Reads a setting value from the DB (the value is stored as JSON). */
 export async function getSetting<T>(key: string): Promise<T | undefined> {
@@ -31,7 +31,7 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
  */
 export async function getRegistrationMode(): Promise<RegistrationMode> {
   const value = await getSetting<string>("registration_mode");
-  if (value === "open" || value === "invite" || value === "closed") return value;
+  if (value === "invite" || value === "closed") return value;
   return env.REGISTRATION_MODE;
 }
 

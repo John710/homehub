@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-type Mode = "open" | "invite" | "closed";
+type Mode = "invite" | "closed";
 
 const selectClass = "select w-full max-w-md";
 const labelClass = "flex flex-col gap-1 text-sm";
@@ -51,7 +51,6 @@ export function SettingsForm({ initialMode }: { initialMode: Mode }) {
             setSaved(false);
           }}
         >
-          <option value="open">{t("settings.mode.open")}</option>
           <option value="invite">{t("settings.mode.invite")}</option>
           <option value="closed">{t("settings.mode.closed")}</option>
         </select>

@@ -22,6 +22,8 @@ export interface ConnectionOption {
 
 /** The canonical layout (desktop). Narrow screens reflow automatically. */
 const DEFAULT_COLUMNS = 12;
+/** Grid cell height in pixels: shared by gridstack and the skeletons. */
+const CELL_HEIGHT = 90;
 
 /** gs-* attributes for gridstack (not part of the React types, so we spread them). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
@@ -52,6 +54,8 @@ export function GridBoard({
   const [dirty, setDirty] = useState(false);
   // Whether the widget type picker is open (the "Add" button).
   const [picker, setPicker] = useState(false);
+  // Whether the grid is ready (gridstack initialized): skeletons are shown until then.
+  const [ready, setReady] = useState(false);
   // Widget creation: the type and the first free cell; the form opens right away.
   const [create, setCreate] = useState<{
     type: WidgetType;
@@ -78,7 +82,7 @@ export function GridBoard({
       const instance = GridStack.init(
         {
           column: DEFAULT_COLUMNS,
-          cellHeight: 90,
+          cellHeight: CELL_HEIGHT,
           margin: 8,
           mode: "top",
           draggable: { handle: ".widget-handle", cancel: ".widget-no-drag" },
@@ -107,6 +111,7 @@ export function GridBoard({
       });
       syncWidgets();
       refreshAutoHeight();
+      setReady(true);
     })();
     return () => {
       disposed = true;
@@ -254,21 +259,53 @@ export function GridBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      <div ref={gridEl} className="grid-stack">
-        {widgets.map((item) => (
-          <div key={item.id} className="grid-stack-item" {...widgetAttrs(item)}>
-            <div className="grid-stack-item-content">
-              <WidgetCard
-                widget={item}
-                connections={connections}
-                editing={editing}
-                onUpdate={updateWidget}
-                onDelete={(id) => void deleteWidget(id)}
-              />
+      {(() => {
+        const rowsHeight = widgets.reduce(
+          (max, item) => Math.max(max, (item.layout.y + item.layout.h) * CELL_HEIGHT),
+          0,
+        );
+        return (
+          <div className="relative" style={ready ? undefined : { minHeight: rowsHeight }}>
+            <div ref={gridEl} className={`grid-stack ${ready ? "" : "invisible"}`}>
+              {widgets.map((item) => (
+                <div key={item.id} className="grid-stack-item" {...widgetAttrs(item)}>
+                  <div className="grid-stack-item-content">
+                    <WidgetCard
+                      widget={item}
+                      connections={connections}
+                      editing={editing}
+                      onUpdate={updateWidget}
+                      onDelete={(id) => void deleteWidget(id)}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
+
+            {/* Skeletons in the widget positions until the grid is ready (no top-left pile-up). */}
+            {!ready && widgets.length > 0 && (
+              <div
+                className="absolute inset-x-0 top-0"
+                style={{ height: rowsHeight }}
+                aria-hidden="true"
+              >
+                {widgets.map((item) => (
+                  <div
+                    key={item.id}
+                    className="absolute animate-pulse rounded-box bg-base-200"
+                    style={{
+                      left: `${(item.layout.x / DEFAULT_COLUMNS) * 100}%`,
+                      top: item.layout.y * CELL_HEIGHT,
+                      width: `${(item.layout.w / DEFAULT_COLUMNS) * 100}%`,
+                      height: item.layout.h * CELL_HEIGHT,
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        ))}
-      </div>
+        );
+      })()}
 
       {widgets.length === 0 && (
         <p className="text-base-content/60 text-sm">
