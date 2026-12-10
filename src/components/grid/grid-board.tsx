@@ -3,7 +3,7 @@
 import "gridstack/dist/gridstack.min.css";
 
 import type { GridStack } from "gridstack";
-import { Check, Pencil } from "lucide-react";
+import { Check, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -50,6 +50,8 @@ export function GridBoard({
   const [editing, setEditing] = useState(false);
   // Были ли изменения за сессию правки — чтобы спросить подтверждение на «Готово».
   const [dirty, setDirty] = useState(false);
+  // Открыто ли окно выбора типа виджета (кнопка «Добавить»).
+  const [picker, setPicker] = useState(false);
   // Создание виджета: тип и первая свободная ячейка; форма открывается сразу.
   const [create, setCreate] = useState<{
     type: WidgetType;
@@ -248,24 +250,10 @@ export function GridBoard({
     setEditing(false);
   }
 
+  const hasFamilee = connections.some((c) => c.providerId === "familee");
+
   return (
     <div className="flex flex-col gap-4">
-      {editing && (
-        <div className="widget-no-drag flex flex-wrap items-center gap-2">
-          <span className="text-base-content/60 text-sm">{t("builder.add")}:</span>
-          {WIDGET_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => openCreate(type)}
-            >
-              {WIDGET_LABELS[type]}
-            </button>
-          ))}
-        </div>
-      )}
-
       <div ref={gridEl} className="grid-stack">
         {widgets.map((item) => (
           <div key={item.id} className="grid-stack-item" {...widgetAttrs(item)}>
@@ -303,18 +291,68 @@ export function GridBoard({
         />
       )}
 
-      {/* Плавающая кнопка (не занимает места сверху, как в Home Assistant). */}
-      <button
-        type="button"
-        className="widget-no-drag btn btn-primary fixed right-6 bottom-6 z-30 gap-2 shadow-lg"
-        onClick={() => void toggleEditing()}
-        title={editing ? t("builder.done") : t("builder.editPage")}
-      >
-        {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}
-        <span className="hidden sm:inline">
-          {editing ? t("builder.done") : t("builder.editPage")}
-        </span>
-      </button>
+      {/* Кнопки внизу по центру: «Добавить» появляется в режиме правки над «Готово». */}
+      <div className="widget-no-drag fixed bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+        {editing && (
+          <button
+            type="button"
+            className="btn btn-secondary gap-2 shadow-lg"
+            onClick={() => setPicker(true)}
+          >
+            <Plus className="size-5" />
+            <span className="hidden sm:inline">{t("builder.add")}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-primary gap-2 shadow-lg"
+          onClick={() => void toggleEditing()}
+          title={editing ? t("builder.done") : t("builder.editPage")}
+        >
+          {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}
+          <span className="hidden sm:inline">
+            {editing ? t("builder.done") : t("builder.editPage")}
+          </span>
+        </button>
+      </div>
+
+      {picker && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: клик по фону закрывает окно
+        <div
+          className="widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPicker(false);
+          }}
+        >
+          <div className="flex w-full max-w-sm flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg">
+            <h2 className="font-semibold text-base">{t("builder.add")}</h2>
+            <div className="flex flex-col gap-1">
+              {WIDGET_TYPES.filter((type) => type !== "birthdays" || hasFamilee).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="btn btn-ghost justify-start"
+                  onClick={() => {
+                    setPicker(false);
+                    openCreate(type);
+                  }}
+                >
+                  {WIDGET_LABELS[type]}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPicker(false)}
+              >
+                {t("builder.cancel")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
