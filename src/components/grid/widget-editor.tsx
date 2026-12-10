@@ -717,7 +717,7 @@ function Fields({
                 if (!host) return null;
                 if (host.icon) {
                   return (
-                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
+                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
                     <img src={host.icon} alt="" className="size-6 rounded object-contain" />
                   );
                 }

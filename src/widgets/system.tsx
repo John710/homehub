@@ -2,7 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import type { ConnectionOption } from "@/components/grid/grid-board";
+import { HostIcon } from "@/components/host-icon";
 import { Tooltip } from "@/components/tooltip";
+import { isHostType } from "@/lib/infra";
 import { SYSTEM_METRICS, type SystemMetric } from "@/lib/widgets";
 import { Sparkline } from "@/widgets/sparkline";
 
@@ -86,7 +89,13 @@ function Stat({
 }
 
 /** The "System" widget: the host metrics the owner chose (CPU, memory, disks, load, uptime). */
-export function SystemWidget({ config }: { config: Record<string, unknown> }) {
+export function SystemWidget({
+  config,
+  connections = [],
+}: {
+  config: Record<string, unknown>;
+  connections?: ConnectionOption[];
+}) {
   const t = useTranslations();
   const resources = config.resources === "charts" ? "charts" : "numbers";
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
@@ -126,18 +135,43 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
     return () => window.clearInterval(id);
   }, [load]);
 
+  // The host this widget shows: the local one, or an agent connection with its own icon and name.
+  const host = connectionId ? connections.find((item) => item.id === connectionId) : undefined;
+  const hostName = connectionId
+    ? host?.name || host?.baseUrl || connectionId
+    : t("system.hostLocal");
+  const hostType = isHostType(host?.hostType) ? host.hostType : "server";
+
+  const header = (
+    <div className="flex min-w-0 items-center gap-1.5 px-1 text-base-content/60 text-xs">
+      {host?.icon ? (
+        // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
+        <img src={host.icon} alt="" className="size-4 shrink-0 rounded object-contain" />
+      ) : (
+        <HostIcon type={hostType} className="size-4 shrink-0" />
+      )}
+      <span className="truncate">{hostName}</span>
+    </div>
+  );
+
   if (error) {
     return (
-      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        {t("system.unreachable")}
+      <div className="flex h-full flex-col gap-1 p-2">
+        {header}
+        <div className="flex flex-1 items-center justify-center text-center text-base-content/60 text-sm">
+          {t("system.unreachable")}
+        </div>
       </div>
     );
   }
 
   if (!stats) {
     return (
-      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        {t("system.loading")}
+      <div className="flex h-full flex-col gap-1 p-2">
+        {header}
+        <div className="flex flex-1 items-center justify-center text-center text-base-content/60 text-sm">
+          {t("system.loading")}
+        </div>
       </div>
     );
   }
@@ -248,6 +282,7 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
 
   return (
     <div className="flex h-full flex-col gap-2 p-2">
+      {header}
       {resources === "charts" ? (
         <div className="flex flex-col gap-2">{charts}</div>
       ) : (

@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.15] — 2026-12-10
+
+### Added
+
+- The “System” widget shows which host it belongs to (the machine icon and the connection name), so
+  several hosts on one dashboard are told apart at a glance.
+
 ## [0.4.14] — 2026-12-10
 
 ### Build and release
