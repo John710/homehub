@@ -62,6 +62,30 @@ restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
 > `BASE_URL` must match the address the dashboard is opened at: better-auth
 > checks the request origin.
 
+## Remote hosts (agent)
+
+The “System” widget can show another machine (a Raspberry Pi, a NAS, a second
+server) through a small agent. Build its image from this repository and run it
+on that host:
+
+```bash
+docker build -f Dockerfile.agent -t ghcr.io/john710/homehub-agent:latest .
+```
+
+Then on the host (see `docker-compose.agent.yml`):
+
+```bash
+AGENT_TOKEN="<long random string>" docker compose -f docker-compose.agent.yml up -d
+```
+
+The agent answers `GET /metrics` (host metrics, the same shape the local reader
+produces) and `GET /health`, and forwards every other path to the Docker API
+(read-only; container start/stop/restart only with `AGENT_ALLOW_ACTIONS=1`).
+In HomeHub → Connections add the “HomeHub agent” provider with the agent URL and
+the token, pick the machine type (and, if you like, upload your own icon), then
+choose that host in the “System” widget. The “Containers” widget accepts the same
+connection.
+
 ## Development
 
 Code is written locally; install and checks run **on the server** (`docker`).
@@ -84,6 +108,7 @@ src/
   i18n/          localization
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
   widgets/       link, note, clock, status, api, infra, container
+agent/           server.mjs — the remote-host agent (image Dockerfile.agent)
 drizzle/         SQL migrations
 scripts/         entrypoint.mjs, migrate.mjs
 ```

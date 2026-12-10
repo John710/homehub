@@ -89,6 +89,7 @@ function Stat({
 export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const resources = config.resources === "charts" ? "charts" : "numbers";
+  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [history, setHistory] = useState<SystemPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +105,8 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/system");
+      const query = connectionId ? `?connectionId=${encodeURIComponent(connectionId)}` : "";
+      const res = await fetch(`/api/system${query}`);
       const data = (await res.json()) as SystemStats & { history?: SystemPoint[]; error?: string };
       if (!res.ok) {
         setError(data.error ?? "error");
@@ -116,7 +118,7 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
     } catch {
       setError("error");
     }
-  }, []);
+  }, [connectionId]);
 
   useEffect(() => {
     void load();
@@ -124,7 +126,15 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
     return () => window.clearInterval(id);
   }, [load]);
 
-  if (error || !stats) {
+  if (error) {
+    return (
+      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
+        {t("system.unreachable")}
+      </div>
+    );
+  }
+
+  if (!stats) {
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
         {t("system.loading")}
@@ -214,7 +224,7 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   if (show("load")) {
     bottom.push(
       <Tooltip key="load" label={t("system.loadHint")} className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
+        <div className="flex w-full min-w-0 items-center justify-center gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
           <span className="font-medium text-sm tabular-nums">{stats.load1.toFixed(2)}</span>
           <span className="flex min-w-0 flex-col text-base-content/60 text-[10px] leading-tight tabular-nums">
             <span>{stats.load5.toFixed(2)}</span>
@@ -227,7 +237,7 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   if (show("uptime")) {
     bottom.push(
       <Tooltip key="uptime" label={t("system.uptimeHint")} className="min-w-0">
-        <div className="flex min-w-0 items-baseline rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+        <div className="flex w-full min-w-0 items-center justify-center rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
           <span className="truncate font-medium text-sm tabular-nums">
             {formatUptime(stats.uptime)}
           </span>

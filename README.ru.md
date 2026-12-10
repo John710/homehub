@@ -59,6 +59,30 @@ OIDC и SSRF-allowlist.
 > `BASE_URL` должен совпадать с адресом, по которому открывают панель:
 > better-auth сверяет origin запросов.
 
+## Другие хосты (агент)
+
+Виджет «Система» умеет показывать другую машину (Raspberry Pi, NAS, второй
+сервер) через небольшой агент. Соберите его образ из этого репозитория и
+запустите на том хосте:
+
+```bash
+docker build -f Dockerfile.agent -t ghcr.io/john710/homehub-agent:latest .
+```
+
+Затем на хосте (см. `docker-compose.agent.yml`):
+
+```bash
+AGENT_TOKEN="<длинная случайная строка>" docker compose -f docker-compose.agent.yml up -d
+```
+
+Агент отдаёт `GET /metrics` (метрики хоста в том же формате, что локальный
+читатель) и `GET /health`, а остальные пути проксирует в Docker API (только
+чтение; start/stop/restart контейнеров — лишь при `AGENT_ALLOW_ACTIONS=1`).
+В HomeHub → «Подключения» добавьте провайдера «HomeHub агент» с адресом агента
+и токеном, выберите тип машины (при желании загрузите свою иконку), затем
+выберите этот хост в виджете «Система». Виджет «Контейнеры» принимает то же
+подключение.
+
 ## Разработка
 
 Код пишется локально, установка и проверки — **на сервере** (`docker`).
@@ -82,6 +106,7 @@ src/
   i18n/          локализация
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
   widgets/       link, note, clock, status, api, infra, container
+agent/           server.mjs — агент для других хостов (образ Dockerfile.agent)
 drizzle/         SQL-миграции
 scripts/         entrypoint.mjs, migrate.mjs
 ```

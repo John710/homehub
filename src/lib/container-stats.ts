@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { containerStat, integrationConnection, widget } from "@/db/schema";
 import { containerStats } from "@/lib/docker-api";
+import { AGENT_PROVIDER_ID } from "@/lib/infra";
 import { safeJson } from "@/lib/tenant";
 
 /** At most one write per this interval (dedup between the widget and the scheduler). */
@@ -76,7 +77,12 @@ export async function runContainerStatsChecks(): Promise<void> {
     db
       .select()
       .from(integrationConnection)
-      .where(eq(integrationConnection.providerId, "docker"))
+      .where(
+        or(
+          eq(integrationConnection.providerId, "docker"),
+          eq(integrationConnection.providerId, AGENT_PROVIDER_ID),
+        ),
+      )
       .all()
       .map((conn) => [conn.id, conn]),
   );

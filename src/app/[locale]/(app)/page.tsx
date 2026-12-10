@@ -32,12 +32,14 @@ export default async function StartPage() {
     .from(integrationConnection)
     .where(eq(integrationConnection.userId, session.user.id));
   const connections = connRows.map((row) => {
-    const name = safeJson(row.extraJson).name;
+    const extra = safeJson(row.extraJson);
     return {
       id: row.id,
       providerId: row.providerId,
       baseUrl: row.baseUrl,
-      name: typeof name === "string" ? name : undefined,
+      name: typeof extra.name === "string" ? extra.name : undefined,
+      icon: typeof extra.icon === "string" ? extra.icon : undefined,
+      hostType: typeof extra.hostType === "string" ? extra.hostType : undefined,
     };
   });
 

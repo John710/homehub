@@ -22,6 +22,8 @@ export const systemStat = sqliteTable(
   "system_stat",
   {
     id: text("id").primaryKey(),
+    /** The host connection this point belongs to; "" is the local host. */
+    connectionId: text("connection_id").notNull().default(""),
     cpuPercent: real("cpu_percent").notNull().default(0),
     memPercent: real("mem_percent").notNull().default(0),
     diskPercent: real("disk_percent").notNull().default(0),
@@ -29,5 +31,8 @@ export const systemStat = sqliteTable(
     disksJson: text("disks_json").notNull().default("[]"),
     sampledAt: integer("sampled_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [index("system_stat_sampled_idx").on(t.sampledAt)],
+  (t) => [
+    index("system_stat_sampled_idx").on(t.sampledAt),
+    index("system_stat_host_idx").on(t.connectionId, t.sampledAt),
+  ],
 );

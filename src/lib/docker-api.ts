@@ -4,42 +4,26 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
-import { type AuthType, buildAuth } from "@/lib/connections";
-import { decryptSecret } from "@/lib/crypto";
+import { connectionJson } from "@/lib/connection-http";
 import {
   computeStats,
   type DockerStats,
   normalizeContainer,
   type RawContainer,
 } from "@/lib/docker";
-import { HttpError, httpRequest } from "@/lib/http";
-import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
 /** A generic Docker API request: injects the connection's authorization. */
-export async function dockerRequest<T = unknown>(
+export function dockerRequest<T = unknown>(
   conn: ConnectionRow,
   path: string,
   method: "GET" | "POST" = "GET",
   maxBytes = DEFAULT_MAX_BYTES,
 ): Promise<T> {
-  const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
-  const extra = safeJson(conn.extraJson);
-  const target = new URL(path, conn.baseUrl).toString();
-  const built = buildAuth(conn.authType as AuthType, secret, extra, target, conn.baseUrl);
-  const res = await httpRequest(built.url, {
-    method,
-    headers: built.headers,
-    timeoutMs: 12_000,
-    maxBytes,
-  });
-  if (res.status >= 400) {
-    throw new HttpError(res.status === 404 ? 404 : 502, `Docker: HTTP ${res.status}`);
-  }
-  return (res.text ? JSON.parse(res.text) : null) as T;
+  return connectionJson<T>(conn, path, method, maxBytes);
 }
 
 export async function listContainers(conn: ConnectionRow) {

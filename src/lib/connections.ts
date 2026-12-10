@@ -9,20 +9,26 @@ const httpUrl = z
   .url("Некорректный URL")
   .refine((u) => /^https?:\/\//i.test(u), "Разрешены только http/https");
 
+/** Connection extras. An uploaded icon is a data URL kept in this field; it must stay small. */
+const extraSchema = z.record(z.string(), z.unknown()).refine((extra) => {
+  const icon = extra.icon;
+  return icon === undefined || (typeof icon === "string" && icon.length <= 120_000);
+}, "Иконка подключения слишком большая");
+
 export const connectionCreateSchema = z.object({
   providerKind: z.enum(["pack", "infra"]),
   providerId: z.string().trim().min(1).max(64),
   baseUrl: httpUrl,
   authType: z.enum(AUTH_TYPES),
   secret: z.string().max(4096).optional(),
-  extra: z.record(z.string(), z.unknown()).default({}),
+  extra: extraSchema.default({}),
 });
 
 export const connectionUpdateSchema = z.object({
   baseUrl: httpUrl.optional(),
   authType: z.enum(AUTH_TYPES).optional(),
   secret: z.string().max(4096).optional(),
-  extra: z.record(z.string(), z.unknown()).optional(),
+  extra: extraSchema.optional(),
 });
 
 export type ConnectionCreateInput = z.infer<typeof connectionCreateSchema>;

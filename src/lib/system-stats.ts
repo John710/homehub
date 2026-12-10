@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { systemStat } from "@/db/schema";
 import { type DiskUsage, readSystemMetrics } from "@/lib/system-metrics";
@@ -23,6 +23,13 @@ export interface SystemPoint {
   at: number;
 }
 
+/** The metrics a point is built from (the local host or a remote one). */
+export interface SystemSample {
+  cpuPercent: number;
+  memPercent: number;
+  disks: DiskUsage[];
+}
+
 function parseDisks(json: string, fallbackPercent: number): DiskPoint[] {
   try {
     const parsed = JSON.parse(json) as DiskPoint[];
@@ -34,15 +41,12 @@ function parseDisks(json: string, fallbackPercent: number): DiskPoint[] {
   return fallbackPercent ? [{ device: "", mount: "/", percent: fallbackPercent }] : [];
 }
 
-/** Writes a system metrics point if the previous one is not too fresh. */
-export function recordSystemStat(sample: {
-  cpuPercent: number;
-  memPercent: number;
-  disks: DiskUsage[];
-}): void {
+/** Writes a system metrics point if the previous one for this host is not too fresh. */
+export function recordSystemStat(connectionId: string, sample: SystemSample): void {
   const last = db
     .select({ at: systemStat.sampledAt })
     .from(systemStat)
+    .where(eq(systemStat.connectionId, connectionId))
     .orderBy(desc(systemStat.sampledAt))
     .limit(1)
     .get();
@@ -52,6 +56,7 @@ export function recordSystemStat(sample: {
   db.insert(systemStat)
     .values({
       id: randomUUID(),
+      connectionId,
       cpuPercent: sample.cpuPercent,
       memPercent: sample.memPercent,
       diskPercent: root?.percent ?? 0,
@@ -67,11 +72,12 @@ export function recordSystemStat(sample: {
     .run();
 }
 
-/** Latest points for the chart (old → new). */
-export function loadSystemHistory(): SystemPoint[] {
+/** Latest points for a host's chart (old → new). */
+export function loadSystemHistory(connectionId = ""): SystemPoint[] {
   return db
     .select()
     .from(systemStat)
+    .where(eq(systemStat.connectionId, connectionId))
     .orderBy(desc(systemStat.sampledAt))
     .limit(HISTORY_LIMIT)
     .all()
@@ -84,10 +90,10 @@ export function loadSystemHistory(): SystemPoint[] {
     }));
 }
 
-/** Background-captures system metrics for history. */
+/** Background-captures the local host's metrics for history. */
 export function sampleSystemStat(): void {
   const metrics = readSystemMetrics();
-  recordSystemStat({
+  recordSystemStat("", {
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,
     disks: metrics.disks,

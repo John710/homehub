@@ -5,6 +5,23 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.11] — 2026-12-10
+
+### Added
+
+- **A HomeHub agent** (`agent/server.mjs`, image `ghcr.io/john710/homehub-agent`): a tiny service for
+  another host that reports its metrics and, optionally, its Docker API, behind a token.
+- **Remote hosts in the “System” widget:** choose “This host” or an agent connection in the widget
+  settings; every host keeps its own history (`0008_system_host_history`).
+- **Agent connections** in the settings: the machine type (server, Raspberry Pi, NAS, router,
+  computer, laptop, other) with a built-in icon and an optional uploaded one.
+- The “Containers” widget, the image-update check and the container history accept an agent
+  connection, so a remote host's containers sit next to the local ones.
+
+### Changed
+
+- “System” widget: the load and uptime cards are centered.
+
 ## [0.4.10] — 2026-12-10
 
 ### Changed

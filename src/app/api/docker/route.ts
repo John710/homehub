@@ -15,6 +15,7 @@ import {
 } from "@/lib/docker-api";
 import { HttpError } from "@/lib/http";
 import { checkContainerUpdate, loadUpdates } from "@/lib/image-updates";
+import { AGENT_PROVIDER_ID } from "@/lib/infra";
 import { SsrfError } from "@/lib/ssrf";
 
 const bodySchema = z.object({
@@ -53,7 +54,8 @@ export async function POST(request: Request) {
     )
     .get();
   if (!conn) return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
-  if (conn.providerId !== "docker") {
+  // A plain Docker connection or a HomeHub agent (it forwards the Docker API too).
+  if (conn.providerId !== "docker" && conn.providerId !== AGENT_PROVIDER_ID) {
     return NextResponse.json({ error: "NOT_DOCKER" }, { status: 400 });
   }
 
