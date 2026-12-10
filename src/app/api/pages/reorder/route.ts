@@ -9,7 +9,7 @@ const reorderSchema = z.object({
   ids: z.array(z.string().min(1)).max(500),
 });
 
-/** PUT /api/pages/reorder — сохранить порядок страниц (position = индекс). */
+/** PUT /api/pages/reorder — save page order (position = index). */
 export async function PUT(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

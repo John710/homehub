@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * HomeHub — меню профиля в шапке.
+ * HomeHub — profile menu in the header.
  *
- * Клиентский компонент: закрывается при смене страницы, клике вне и по Escape.
- * Язык — сворачиваемый подпункт (показывает текущий код и раскрывается по клику),
- * чтобы список из многих языков не разворачивался сразу.
+ * A client component: it closes on page change, outside click and Escape.
+ * Language is a collapsible sub-item (shows the current code and expands on click),
+ * so a list of many languages does not unfold at once.
  */
 
 import { Check, ChevronDown, Languages, Settings, UserRound } from "lucide-react";
@@ -29,7 +29,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
   const [, startTransition] = useTransition();
   const { open, toggle, ref } = useDismissable();
 
-  // Меню закрыто — подсписок языков тоже свёрнут.
+  // The menu is closed — the language sub-list is collapsed too.
   useEffect(() => {
     if (!open) setLangOpen(false);
   }, [open]);
@@ -53,7 +53,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
           onClick={toggle}
         >
           {image ? (
-            // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
+            // biome-ignore lint/performance/noImgElement: our own route serves the avatar
             <img src={image} alt={name} className="size-6 rounded-full object-cover" />
           ) : (
             <UserRound className="size-5" />
@@ -66,7 +66,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
           <div className="flex items-center gap-3 border-base-300 border-b px-4 py-3">
             <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/15 text-primary">
               {image ? (
-                // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
+                // biome-ignore lint/performance/noImgElement: our own route serves the avatar
                 <img src={image} alt={name} className="size-9 object-cover" />
               ) : (
                 <UserRound className="size-5" aria-hidden="true" />

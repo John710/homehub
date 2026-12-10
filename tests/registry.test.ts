@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { localDigest, parseImageRef } from "@/lib/registry";
 
 describe("parseImageRef", () => {
-  it("официальный образ Docker Hub", () => {
+  it("official Docker Hub image", () => {
     assert.deepEqual(parseImageRef("nginx:1.27"), {
       registry: "registry-1.docker.io",
       repository: "library/nginx",
@@ -11,7 +11,7 @@ describe("parseImageRef", () => {
     });
   });
 
-  it("образ с namespace", () => {
+  it("image with a namespace", () => {
     assert.deepEqual(parseImageRef("linuxserver/nextcloud:latest"), {
       registry: "registry-1.docker.io",
       repository: "linuxserver/nextcloud",
@@ -27,7 +27,7 @@ describe("parseImageRef", () => {
     });
   });
 
-  it("без тега — latest", () => {
+  it("no tag — latest", () => {
     assert.deepEqual(parseImageRef("redis"), {
       registry: "registry-1.docker.io",
       repository: "library/redis",
@@ -35,7 +35,7 @@ describe("parseImageRef", () => {
     });
   });
 
-  it("отбрасывает digest", () => {
+  it("drops the digest", () => {
     assert.deepEqual(parseImageRef("nginx@sha256:abc"), {
       registry: "registry-1.docker.io",
       repository: "library/nginx",
@@ -46,12 +46,12 @@ describe("parseImageRef", () => {
 
 describe("localDigest", () => {
   const ref = parseImageRef("linuxserver/nextcloud:latest");
-  it("находит digest по имени", () => {
+  it("finds the digest by name", () => {
     assert.ok(ref);
     assert.equal(localDigest(["linuxserver/nextcloud@sha256:deadbeef"], ref), "sha256:deadbeef");
   });
 
-  it("null без digest", () => {
+  it("null without a digest", () => {
     assert.ok(ref);
     assert.equal(localDigest([], ref), null);
   });

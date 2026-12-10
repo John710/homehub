@@ -1,11 +1,11 @@
-/** Название города из IANA-зоны: "Europe/Moscow" → "Moscow", "America/New_York" → "New York". */
+/** City name from an IANA zone: "Europe/Moscow" → "Moscow", "America/New_York" → "New York". */
 export function cityFromZone(zone: string | undefined): string {
   if (!zone) return "";
   const last = zone.split("/").at(-1) ?? zone;
   return last.replace(/_/g, " ");
 }
 
-/** Проверяет, что зона известна Intl; иначе — undefined. */
+/** Checks that the zone is known to Intl; otherwise undefined. */
 export function validTimeZone(zone: string | undefined): string | undefined {
   if (!zone) return undefined;
   try {
@@ -16,7 +16,7 @@ export function validTimeZone(zone: string | undefined): string | undefined {
   }
 }
 
-/** Часы/минуты/секунды в заданной зоне (или в локальной, если зона не задана/некорректна). */
+/** Hours/minutes/seconds in the given zone (or the local one if the zone is unset/invalid). */
 export function zonedTime(
   date: Date,
   timeZone?: string,

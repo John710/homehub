@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * HomeHub — имя, аватар и пароль вошедшего пользователя.
+ * HomeHub — name, avatar and password of the signed-in user.
  *
- * Имя идёт через better-auth updateUser, аватар — через /api/profile/avatar,
- * пароль — через changePassword (нужен текущий). Прочие сессии завершаются
- * при смене пароля.
+ * The name goes through better-auth updateUser, the avatar through /api/profile/avatar,
+ * the password through changePassword (the current one is required). Other sessions are ended
+ * when the password changes.
  */
 
 import { Check, UserRound } from "lucide-react";
@@ -98,7 +98,7 @@ export function ProfileForm({ name, image }: { name: string; image?: string | nu
       <form onSubmit={onAvatar} className="flex flex-wrap items-end gap-4">
         <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-200 text-base-content/60">
           {image ? (
-            // biome-ignore lint/performance/noImgElement: аватар отдаёт наш собственный роут
+            // biome-ignore lint/performance/noImgElement: our own route serves the avatar
             <img src={image} alt={name} className="size-16 object-cover" />
           ) : (
             <UserRound className="size-7" aria-hidden="true" />

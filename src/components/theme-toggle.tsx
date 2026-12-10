@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * HomeHub — выбор темы.
+ * HomeHub — theme selection.
  *
- * Три состояния: светлая, тёмная и «как в системе». До монтирования настоящая тема
- * неизвестна (её ставит скрипт next-themes), поэтому иконка появляется только после
- * гидратации. Выпадающий список ведёт себя единообразно (см. useDismissable).
+ * Three states: light, dark and "system". Until mounted the real theme is
+ * unknown (the next-themes script sets it), so the icon appears only after
+ * hydration. The dropdown behaves uniformly (see useDismissable).
  */
 
 import { Monitor, Moon, Sun } from "lucide-react";

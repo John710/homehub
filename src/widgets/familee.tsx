@@ -6,8 +6,8 @@ import { matchServiceIcon } from "@/lib/service-icons";
 import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
 
 /**
- * Виджет «familee» — контейнер данных familee через подключение (API-ключ).
- * Сейчас показывает ближайшие дни рождения; позже сюда можно добавить другое (фото, события).
+ * "familee" widget — a familee data container through a connection (API key).
+ * For now it shows upcoming birthdays; later other things can be added here (photos, events).
  */
 export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();

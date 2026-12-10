@@ -16,7 +16,7 @@ const EXT: Record<string, string> = {
   "image/gif": "gif",
 };
 
-/** POST /api/profile/avatar — загрузка аватара (multipart, поле file). */
+/** POST /api/profile/avatar — avatar upload (multipart, field file). */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * HomeHub — поле изображения: загрузка файла вместо указания ссылки.
+ * HomeHub — image field: upload a file instead of specifying a link.
  *
- * Загруженное изображение сохраняется на сервере (/api/uploads) и возвращается
- * относительным URL; его и хранит конфиг виджета (например, иконка ссылки).
+ * The uploaded image is stored on the server (/api/uploads) and returned as a
+ * relative URL; that is what the widget config keeps (for example a link icon).
  */
 
 import { useTranslations } from "next-intl";
@@ -46,7 +46,7 @@ export function ImageField({
     <div className="flex items-center gap-2">
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-field bg-base-200">
         {value ? (
-          // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+          // biome-ignore lint/performance/noImgElement: our own route serves the image
           <img src={value} alt={label ?? ""} className="size-10 object-cover" />
         ) : (
           <span className="text-base-content/40 text-xs">—</span>

@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * HomeHub — стилизованные окна подтверждения.
+ * HomeHub — styled confirmation dialogs.
  *
- * `useConfirm()` возвращает функцию `confirm({...}) => Promise<boolean>`, которая рисует
- * модальное окно на daisyUI и резолвится в true/false — вместо нативных window.confirm.
+ * `useConfirm()` returns a `confirm({...}) => Promise<boolean>` function that renders
+ * a daisyUI modal and resolves to true/false — instead of native window.confirm.
  */
 
 import { useTranslations } from "next-intl";
@@ -16,7 +16,7 @@ export interface ConfirmOptions {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  /** Красная (опасная) кнопка подтверждения — для удаления. */
+  /** The red (danger) confirmation button — for deletion. */
   danger?: boolean;
 }
 

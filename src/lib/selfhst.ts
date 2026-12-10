@@ -1,22 +1,22 @@
 /**
- * HomeHub — иконки из коллекции selfh.st/icons.
+ * HomeHub — icons from the selfh.st/icons collection.
  *
- * Здесь только чистые хелперы (без серверных импортов), поэтому модуль можно
- * использовать и в клиентских компонентах. Загрузка и поиск индекса — в роуте
- * `/api/icons` (серверная часть).
+ * Here there are only pure helpers (no server imports), so the module can also be
+ * used in client components. Index loading and search live in the
+ * `/api/icons` route (the server part).
  */
 
-/** Форматы, которые отдаёт коллекция. */
+/** The formats the collection serves. */
 export type IconFormat = "svg" | "png" | "webp";
-/** Вариант цвета: обычный, для светлой темы, для тёмной темы. */
+/** Color variant: regular, for the light theme, for the dark theme. */
 export type IconVariant = "default" | "light" | "dark";
 
-/** Базовый URL коллекции через jsDelivr. */
+/** Base URL of the collection via jsDelivr. */
 export const SELFHST_BASE = "https://cdn.jsdelivr.net/gh/selfhst/icons@main";
-/** Индекс коллекции (метаданные всех иконок). */
+/** The collection index (metadata of all icons). */
 export const SELFHST_INDEX_URL = `${SELFHST_BASE}/index.json`;
 
-/** Ссылка на конкретный файл иконки (формат + вариант). */
+/** A link to a specific icon file (format + variant). */
 export function selfhstIconUrl(
   ref: string,
   format: IconFormat,
@@ -27,25 +27,25 @@ export function selfhstIconUrl(
 }
 
 /**
- * Пытается угадать slug иконки по имени Docker-образа.
+ * Tries to guess an icon slug from a Docker image name.
  *
- * «linuxserver/nextcloud:latest» → «nextcloud»,
- * «ghcr.io/immich-app/immich» → «immich», «redis:7-alpine» → «redis».
+ * "linuxserver/nextcloud:latest" → "nextcloud",
+ * "ghcr.io/immich-app/immich" → "immich", "redis:7-alpine" → "redis".
  */
 export function guessIconRef(image: string): string | undefined {
   if (!image) return undefined;
   let value = image.trim().toLowerCase();
-  // Отбрасываем digest, затем тег.
+  // We drop the digest, then the tag.
   value = value.split("@")[0];
   const lastSlash = value.lastIndexOf("/");
   const colon = value.indexOf(":", lastSlash + 1);
   if (colon !== -1) value = value.slice(0, colon);
-  // Отбрасываем хост реестра (если перед первым слэшем есть точка).
+  // We drop the registry host (if there is a dot before the first slash).
   const firstSlash = value.indexOf("/");
   if (firstSlash !== -1 && value.slice(0, firstSlash).includes(".")) {
     value = value.slice(firstSlash + 1);
   }
-  // Последний сегмент пути — имя приложения.
+  // The last path segment is the application name.
   const segment = value.split("/").pop() ?? value;
   let ref = segment.replace(/[_.]/g, "-").replace(/[^a-z0-9-]/g, "");
   ref = ref.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
@@ -53,7 +53,7 @@ export function guessIconRef(image: string): string | undefined {
   return ref || undefined;
 }
 
-/** Минимальные метаданные иконки из индекса selfh.st. */
+/** Minimal icon metadata from the selfh.st index. */
 export interface SelfhstIcon {
   name: string;
   ref: string;
@@ -64,7 +64,7 @@ export interface SelfhstIcon {
   tags: string;
 }
 
-/** Поиск по индексу: пустой запрос — первые N иконок. */
+/** Search over the index: an empty query returns the first N icons. */
 export function searchIcons(icons: SelfhstIcon[], query: string, limit = 48): SelfhstIcon[] {
   const q = query.trim().toLowerCase();
   if (!q) return icons.slice(0, limit);

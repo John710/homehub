@@ -1,11 +1,11 @@
-# HomeHub — единый перевод строки везде
+# HomeHub — a single line ending everywhere
 #
-# Репозиторий хранит LF и при checkout отдаёт LF, независимо от core.autocrlf.
-# Иначе на Windows файлы приходят с CRLF, форматтер ругается на каждый файл,
-# а сборка, переписывающая tsconfig.json, оставляет «лишние» изменения.
+# The repo stores LF and hands out LF on checkout, regardless of core.autocrlf.
+# Otherwise on Windows files arrive with CRLF, the formatter complains about every file,
+# and the build, which rewrites tsconfig.json, leaves "extra" changes.
 * text=auto eol=lf
 
-# Бинарные файлы хранятся побайтово.
+# Binary files are stored byte-for-byte.
 *.png binary
 *.jpg binary
 *.jpeg binary

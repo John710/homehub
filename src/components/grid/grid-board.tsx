@@ -20,10 +20,10 @@ export interface ConnectionOption {
   name?: string;
 }
 
-/** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
+/** The canonical layout (desktop). Narrow screens reflow automatically. */
 const DEFAULT_COLUMNS = 12;
 
-/** Атрибуты gs-* для gridstack (не входят в типы React, поэтому отдаём спредом). */
+/** gs-* attributes for gridstack (not part of the React types, so we spread them). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
   return {
     "gs-id": item.id,
@@ -46,13 +46,13 @@ export function GridBoard({
   const t = useTranslations();
   const confirm = useConfirm();
   const [widgets, setWidgets] = useState<WidgetData[]>(initialWidgets);
-  // Просмотр/редактирование как в Home Assistant: виджеты меняются только в режиме правки.
+  // View/edit as in Home Assistant: widgets change only in edit mode.
   const [editing, setEditing] = useState(false);
-  // Были ли изменения за сессию правки — чтобы спросить подтверждение на «Готово».
+  // Whether there were changes during the edit session — to ask for confirmation on "Done".
   const [dirty, setDirty] = useState(false);
-  // Открыто ли окно выбора типа виджета (кнопка «Добавить»).
+  // Whether the widget type picker is open (the "Add" button).
   const [picker, setPicker] = useState(false);
-  // Создание виджета: тип и первая свободная ячейка; форма открывается сразу.
+  // Widget creation: the type and the first free cell; the form opens right away.
   const [create, setCreate] = useState<{
     type: WidgetType;
     layout: { x: number; y: number; w: number; h: number };
@@ -62,14 +62,14 @@ export function GridBoard({
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
   const saveTimer = useRef<number | null>(null);
   const editingRef = useRef(false);
-  // id, уже превращённые в виджеты gridstack (чтобы не делать makeWidget повторно).
+  // ids already turned into gridstack widgets (so we do not call makeWidget again).
   const madeIds = useRef<Set<string>>(new Set());
-  // Последняя подгонка авто-высоты: ширина и подпись содержимого, чтобы не перебивать ручной ресайз.
+  // Last auto-height fit: width and content signature, so we do not override a manual resize.
   const fitRef = useRef<Map<string, { w: number; key: string }>>(new Map());
   widgetsRef.current = widgets;
   editingRef.current = editing;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: сетка инициализируется один раз
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the grid is initialized once
   useEffect(() => {
     let disposed = false;
     void (async () => {
@@ -95,10 +95,10 @@ export function GridBoard({
         gridEl.current,
       );
       if (!instance) return;
-      // В просмотре сетка статична; если правку включили до инициализации — учитываем это.
+      // In view mode the grid is static; if editing was enabled before initialization, we account for it.
       instance.setStatic(!editingRef.current);
       grid.current = instance;
-      // Существующие элементы приняты при инициализации; если нет — сделаем их сами.
+      // Existing elements were adopted at initialization; if not, we make them ourselves.
       madeIds.current = new Set(widgetsRef.current.map((w) => w.id));
       if (instance.engine.nodes.length === 0) madeIds.current.clear();
       instance.on("change", () => {
@@ -115,18 +115,18 @@ export function GridBoard({
     };
   }, []);
 
-  // Синхронизируем режим правки с сеткой.
+  // Sync the edit mode with the grid.
   useEffect(() => {
     grid.current?.setStatic(!editing);
   }, [editing]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: реагируем на изменение списка виджетов
+  // biome-ignore lint/correctness/useExhaustiveDependencies: we react to the widget list changing
   useEffect(() => {
     syncWidgets();
     refreshAutoHeight();
   }, [widgets]);
 
-  /** Растит (или сжимает) высоту виджетов-ссылок под фактическую высоту содержимого. */
+  /** Grows (or shrinks) the height of link widgets to the actual content height. */
   function refreshAutoHeight() {
     const instance = grid.current;
     if (!instance || !gridEl.current) return;
@@ -145,7 +145,7 @@ export function GridBoard({
       const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
       const key = `${item.config.view ?? "cards"}:${count}`;
       const last = fitRef.current.get(item.id);
-      // Подгоняем только при смене ширины или содержимого; ручную высоту не перебиваем.
+      // We fit only when the width or content changes; we do not override a manual height.
       if (last && last.w === node.w && last.key === key) continue;
       fitRef.current.set(item.id, { w: node.w, key });
       const inner = el.querySelector<HTMLElement>(".hh-links");
@@ -160,7 +160,7 @@ export function GridBoard({
     }
   }
 
-  /** Регистрирует в gridstack ещё не известные ему элементы-виджеты. */
+  /** Registers widget elements that gridstack does not know about yet. */
   function syncWidgets() {
     const instance = grid.current;
     if (!instance || !gridEl.current) return;
@@ -175,7 +175,7 @@ export function GridBoard({
         w: item.layout.w,
         h: item.layout.h,
       });
-      // makeWidget не всегда готовит ручки drag/resize — в правке переподготовим.
+      // makeWidget does not always prepare drag/resize handles — we re-prepare them in edit mode.
       if (editingRef.current) instance.setStatic(false);
       (
         instance as unknown as { refreshDragHandles?: (el: HTMLElement) => void }
@@ -210,7 +210,7 @@ export function GridBoard({
     });
   }
 
-  /** Открывает форму нового виджета; место — первая свободная ячейка. */
+  /** Opens the new-widget form; the position is the first free cell. */
   function openCreate(type: WidgetType) {
     const existing = widgetsRef.current.map((w) => ({
       x: w.layout.x,
@@ -218,7 +218,7 @@ export function GridBoard({
       w: w.layout.w,
       h: w.layout.h,
     }));
-    // У часов карточка квадратная; контейнеру нужно чуть больше места.
+    // The clock's card is square; the container needs a bit more room.
     const [w, h] = type === "clock" ? [3, 3] : type === "container" ? [4, 3] : [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });
   }
@@ -239,7 +239,7 @@ export function GridBoard({
     setDirty(true);
   }
 
-  /** Включить/выключить правку. На выходе, если были изменения, спрашиваем подтверждение. */
+  /** Toggle editing. On exit, if there were changes, we ask for confirmation. */
   async function toggleEditing() {
     if (!editing) {
       setDirty(false);
@@ -291,7 +291,7 @@ export function GridBoard({
         />
       )}
 
-      {/* Кнопки справа, по центру полосы футера: «Добавить» появляется в режиме правки над «Готово». */}
+      {/* Buttons on the right, centered in the footer bar: "Add" appears in edit mode above "Done". */}
       <div className="widget-no-drag fixed right-6 bottom-3 z-30 flex flex-col items-end gap-2">
         {editing && (
           <button
@@ -317,7 +317,7 @@ export function GridBoard({
       </div>
 
       {picker && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: клик по фону закрывает окно
+        // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
         <div
           className="widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
           onMouseDown={(event) => {

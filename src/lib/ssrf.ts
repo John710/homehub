@@ -3,12 +3,12 @@ import net from "node:net";
 import { allowedHosts, env } from "@/lib/env";
 
 /**
- * Защита от SSRF для виджета `api` и infra-провайдеров.
+ * SSRF protection for the `api` widget and infra providers.
  *
- * Правила (раздел 9 плана):
- *  - loopback, link-local, cloud metadata (169.254.169.254) блокируются всегда;
- *  - приватные (RFC1918) и CGNAT-адреса блокируются, пока
- *    ALLOW_PRIVATE_NETWORKS=false и адрес/хост не в ALLOWED_HOSTS.
+ * Rules (section 9 of the plan):
+ *  - loopback, link-local, cloud metadata (169.254.169.254) are always blocked;
+ *  - private (RFC1918) and CGNAT addresses are blocked while
+ *    ALLOW_PRIVATE_NETWORKS=false and the address/host is not in ALLOWED_HOSTS.
  */
 
 export class SsrfError extends Error {
@@ -27,7 +27,7 @@ function classifyIpv4(addr: string): IpClass {
   }
   const [a, b] = parts;
   if (a === 0 || a === 127) return "loopback";
-  if (a === 169 && b === 254) return "linklocal"; // включает 169.254.169.254 (metadata)
+  if (a === 169 && b === 254) return "linklocal"; // includes 169.254.169.254 (metadata)
   if (a === 10) return "private";
   if (a === 172 && b >= 16 && b <= 31) return "private";
   if (a === 192 && b === 168) return "private";
@@ -37,12 +37,12 @@ function classifyIpv4(addr: string): IpClass {
 }
 
 /**
- * Разворачивает IPv6 (включая сжатую запись `::`) в 8 групп по 16 бит.
- * Возвращает null, если адрес записан некорректно.
+ * Expands IPv6 (including the compressed `::` form) into 8 groups of 16 bits.
+ * Returns null if the address is malformed.
  */
 function expandIpv6(addr: string): string[] | null {
   let zone = addr.split("%")[0];
-  // Смешанная запись вида ::ffff:192.168.50.7 — переводим хвост в hex.
+  // Mixed form like ::ffff:192.168.50.7 — convert the tail to hex.
   if (zone.includes(".")) {
     const lastColon = zone.lastIndexOf(":");
     const v4 = lastColon === -1 ? "" : zone.slice(lastColon + 1);
@@ -64,9 +64,9 @@ function expandIpv6(addr: string): string[] | null {
 }
 
 /**
- * IPv4-адрес, встроенный в IPv6: `::ffff:a.b.c.d` (IPv4-mapped) и
- * `2002::/16` (6to4). Иначе null. Без этого `::ffff:127.0.0.1` выглядел
- * как публичный адрес и обходил проверку loopback.
+ * IPv4 address embedded in IPv6: `::ffff:a.b.c.d` (IPv4-mapped) and
+ * `2002::/16` (6to4). Otherwise null. Without this `::ffff:127.0.0.1` looked
+ * like a public address and bypassed the loopback check.
  */
 function embeddedIpv4(groups: string[]): string | null {
   const hex = groups.join("");
@@ -100,13 +100,13 @@ function classifyIpv6(addr: string): IpClass {
 }
 
 function classifyIp(addr: string): IpClass {
-  const normalized = addr.split("%")[0]; // убрать zone id у IPv6
+  const normalized = addr.split("%")[0]; // strip the zone id from IPv6
   if (net.isIPv4(normalized)) return classifyIpv4(normalized);
   if (net.isIPv6(normalized)) return classifyIpv6(normalized);
   return "reserved";
 }
 
-/** Разрядность адреса: 32 для IPv4, 128 для IPv6, null — не адрес. */
+/** Address width: 32 for IPv4, 128 for IPv6, null — not an address. */
 function addrBits(addr: string): number | null {
   const normalized = addr.split("%")[0];
   if (net.isIPv4(normalized)) return 32;
@@ -134,7 +134,7 @@ function ipInCidr(addr: string, cidr: string): boolean {
   if (!base || !Number.isInteger(prefix) || prefix < 0) return false;
   const bits = addrBits(addr);
   const baseBits = addrBits(base);
-  // Сравнивать можно только адреса одного семейства: у IPv4 и IPv6 разные разрядности.
+  // Addresses of the same family can only be compared: IPv4 and IPv6 have different widths.
   if (bits === null || baseBits === null || bits !== baseBits || prefix > bits) return false;
   const a = addrToBigInt(addr);
   const b = addrToBigInt(base);
@@ -143,7 +143,7 @@ function ipInCidr(addr: string, cidr: string): boolean {
   return a >> shift === b >> shift;
 }
 
-/** IPv4, встроенный в IPv6-адрес (::ffff:a.b.c.d, 2002::/16), либо null. */
+/** IPv4 embedded in an IPv6 address (::ffff:a.b.c.d, 2002::/16), or null. */
 function embeddedIpv4Of(addr: string): string | null {
   const normalized = addr.split("%")[0];
   if (!net.isIPv6(normalized)) return null;
@@ -151,10 +151,10 @@ function embeddedIpv4Of(addr: string): string | null {
   return groups ? embeddedIpv4(groups) : null;
 }
 
-/** Проверка адреса против ALLOWED_HOSTS (хосты или подсети CIDR). */
+/** Check an address against ALLOWED_HOSTS (hosts or CIDR subnets). */
 function isAllowed(addr: string, hostname: string): boolean {
-  // ::ffff:a.b.c.d — тот же хост, что и a.b.c.d, поэтому IPv4-подсеть
-  // из ALLOWED_HOSTS должна совпадать и с такой записью адреса.
+  // ::ffff:a.b.c.d — the same host as a.b.c.d, so an IPv4 subnet
+  // from ALLOWED_HOSTS must also match such an address form.
   const embedded = embeddedIpv4Of(addr);
   for (const entry of allowedHosts) {
     if (entry === hostname) return true;
@@ -169,7 +169,7 @@ function isAllowed(addr: string, hostname: string): boolean {
 }
 
 /**
- * Проверяет URL на допустимость. Бросает SsrfError, если адрес запрещён.
+ * Checks a URL for validity. Throws SsrfError if the address is forbidden.
  */
 export async function assertUrlAllowed(urlStr: string): Promise<void> {
   let parsed: URL;
@@ -181,7 +181,7 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new SsrfError(`Протокол не разрешён: ${parsed.protocol}`);
   }
-  // URL.hostname у IPv6-литералов приходит в скобках: [::1] → ::1
+  // URL.hostname for IPv6 literals comes in brackets: [::1] → ::1
   const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
   let addresses: string[];
@@ -204,11 +204,11 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
 }
 
 /**
- * Проверка уже разрешённого адреса — без DNS.
+ * Check of an already resolved address — without DNS.
  *
- * Вызывается резолвером в lib/http.ts в момент установки соединения:
- * проверяется именно тот адрес, к которому пойдёт TCP, поэтому окно
- * DNS-rebinding (проверка и запрос резолвят имя отдельно) закрыто.
+ * Called by the resolver in lib/http.ts at connect time:
+ * exactly the address the TCP connection will use is checked, so the
+ * DNS-rebinding window (the check and the request resolve the name separately) is closed.
  */
 export function assertAddressAllowed(addr: string, hostname: string): void {
   const cls = classifyIp(addr);

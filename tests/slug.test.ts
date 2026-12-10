@@ -3,33 +3,33 @@ import { describe, it } from "node:test";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 describe("slugify", () => {
-  it("транслитерирует кириллицу", () => {
+  it("transliterates Cyrillic", () => {
     assert.equal(slugify("Моя панель"), "moya-panel");
     assert.equal(slugify("Дом"), "dom");
   });
 
-  it("сохраняет латиницу и цифры, схлопывает разделители", () => {
+  it("keeps Latin letters and digits, collapses separators", () => {
     assert.equal(slugify("  Hello   World 42  "), "hello-world-42");
     assert.equal(slugify("a---b"), "a-b");
   });
 
-  it("убирает крайние разделители и спецсимволы", () => {
+  it("strips edge separators and special characters", () => {
     assert.equal(slugify("!!! тест ???"), "test");
     assert.equal(slugify("..."), "page");
   });
 
-  it("возвращает 'page' для пустого ввода", () => {
+  it("returns 'page' for empty input", () => {
     assert.equal(slugify(""), "page");
     assert.equal(slugify("   "), "page");
   });
 });
 
 describe("uniqueSlug", () => {
-  it("возвращает базовый slug, если он свободен", () => {
+  it("returns the base slug if it is free", () => {
     assert.equal(uniqueSlug("home", new Set()), "home");
   });
 
-  it("добавляет числовой суффикс при конфликте", () => {
+  it("adds a numeric suffix on conflict", () => {
     assert.equal(uniqueSlug("home", new Set(["home"])), "home-2");
     assert.equal(uniqueSlug("home", new Set(["home", "home-2"])), "home-3");
   });

@@ -9,7 +9,7 @@ import { layoutSaveSchema } from "@/lib/widgets";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** PUT /api/pages/:id/layout — сохранить раскладку сетки (батчем). */
+/** PUT /api/pages/:id/layout — save the grid layout (in a batch). */
 export async function PUT(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

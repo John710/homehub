@@ -5,7 +5,7 @@ import { getSession, isAdmin } from "@/lib/guard";
 
 const schema = z.object({ mode: z.enum(["open", "invite", "closed"]) });
 
-/** GET /api/settings/registration — текущий режим регистрации (админ). */
+/** GET /api/settings/registration — current registration mode (admin). */
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -13,7 +13,7 @@ export async function GET() {
   return NextResponse.json({ mode: await getRegistrationMode() });
 }
 
-/** PUT /api/settings/registration — сменить режим регистрации (админ). */
+/** PUT /api/settings/registration — change the registration mode (admin). */
 export async function PUT(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

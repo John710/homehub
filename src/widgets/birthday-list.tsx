@@ -14,12 +14,12 @@ export interface BirthdayItem {
   treeTitle?: string;
 }
 
-/** Аватар с фолбэком на инициал: внешняя картинка может быть недоступна. */
+/** Avatar with a fallback to the initial: the external image may be unavailable. */
 function Avatar({ name, url }: { name: string; url: string | null }) {
   const [failed, setFailed] = useState(false);
   if (url && !failed) {
     return (
-      // biome-ignore lint/performance/noImgElement: изображение отдаёт внешний сервис
+      // biome-ignore lint/performance/noImgElement: an external service serves the image
       <img
         src={url}
         alt=""
@@ -35,7 +35,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
   );
 }
 
-/** Общий список дней рождения: используется виджетами «Дни рождения» (URL) и «familee» (подключение). */
+/** Shared birthday list: used by the "Birthdays" (URL) and "familee" (connection) widgets. */
 export function BirthdayList({
   items,
   title,
@@ -65,7 +65,7 @@ export function BirthdayList({
       {(title || icon) && (
         <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
           {icon && (
-            // biome-ignore lint/performance/noImgElement: иконка отдаётся нашим роутом
+            // biome-ignore lint/performance/noImgElement: our route serves the icon
             <img src={icon} alt="" className="size-4" />
           )}
           {title}

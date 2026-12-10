@@ -44,8 +44,8 @@ export function RegisterForm({
     event.preventDefault();
     setError(null);
     setPending(true);
-    // inviteCode не объявлен в схеме better-auth; передаём его отдельным полем
-    // тела запроса — гейт регистрации читает его из ctx.body до валидации.
+    // inviteCode is not declared in the better-auth schema; we pass it as a separate
+    // request body field — the registration gate reads it from ctx.body before validation.
     const payload = {
       name,
       email,

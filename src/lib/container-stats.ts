@@ -5,9 +5,9 @@ import { containerStat, integrationConnection, widget } from "@/db/schema";
 import { containerStats } from "@/lib/docker-api";
 import { safeJson } from "@/lib/tenant";
 
-/** Не чаще одной записи в этот интервал (дедуп между виджетом и планировщиком). */
+/** At most one write per this interval (dedup between the widget and the scheduler). */
 export const MIN_STAT_INTERVAL_MS = 60_000;
-/** Сколько последних точек отдаём для графика. */
+/** How many latest points we return for the chart. */
 const HISTORY_LIMIT = 60;
 
 export interface StatPoint {
@@ -23,7 +23,7 @@ interface StatInput {
   memPercent: number;
 }
 
-/** Записывает точку потребления, если прошлая не слишком свежая. */
+/** Writes a consumption point if the previous one is not too fresh. */
 export function recordStat(connectionId: string, containerId: string, stats: StatInput): void {
   const last = db
     .select({ at: containerStat.sampledAt })
@@ -49,7 +49,7 @@ export function recordStat(connectionId: string, containerId: string, stats: Sta
     .run();
 }
 
-/** Последние точки для графика (старые → новые). */
+/** Latest points for the chart (old → new). */
 export function loadHistory(connectionId: string, containerId: string): StatPoint[] {
   const rows = db
     .select()
@@ -67,7 +67,7 @@ export function loadHistory(connectionId: string, containerId: string): StatPoin
   }));
 }
 
-/** Фоново снимает потребление контейнеров, на которые ссылаются виджеты «Контейнер». */
+/** Background-captures consumption of containers referenced by "Container" widgets. */
 export async function runContainerStatsChecks(): Promise<void> {
   const widgets = db.select().from(widget).where(eq(widget.type, "container")).all();
   if (widgets.length === 0) return;
@@ -96,7 +96,7 @@ export async function runContainerStatsChecks(): Promise<void> {
       try {
         recordStat(connectionId, id, await containerStats(conn, id));
       } catch {
-        // контейнер остановлен или недоступен — пропускаем
+        // container is stopped or unavailable — skip
       }
     }
   }

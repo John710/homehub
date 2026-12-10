@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-/* ── Кэш проверок обновлений образов (по подключению и контейнеру) ── */
+/* ── Image update check cache (by connection and container) ── */
 
 export const imageUpdate = sqliteTable(
   "image_update",

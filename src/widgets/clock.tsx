@@ -5,20 +5,20 @@ import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
 
-/** Углы часовых меток (12 штук по 30°). Ключ — сам угол, чтобы не использовать индекс. */
+/** Clock tick angles (12 ticks at 30°). The key is the angle itself, to avoid using the index. */
 const TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
 
-/** Цвет метки: 12 — красная, 3/6/9 — зелёные (как секундная стрелка), прочие — приглушённые. */
+/** Tick color: 12 is red, 3/6/9 are green (like the second hand), the rest are muted. */
 function tickClass(angle: number): string {
   if (angle === 0) return "stroke-error";
   if (angle % 90 === 0) return "stroke-primary";
   return "stroke-base-content/40";
 }
 
-/** Радиус, на котором рисуется число текущего часа (центр 50,50). */
+/** The radius at which the current hour's number is drawn (center 50,50). */
 const NUMBER_RADIUS = 38;
 
-/** Координаты числа на циферблате (12 — вверху, по часовой стрелке). */
+/** The number's coordinates on the dial (12 at the top, clockwise). */
 function hourPosition(hour: number): { x: number; y: number } {
   const angle = ((hour % 12) * 30 * Math.PI) / 180;
   return {
@@ -27,7 +27,7 @@ function hourPosition(hour: number): { x: number; y: number } {
   };
 }
 
-/** Цвет числа: 12 — красный, 3/6/9 — зелёные (как секундная стрелка), прочие — приглушённые. */
+/** Number color: 12 is red, 3/6/9 are green (like the second hand), the rest are muted. */
 function numberClass(hour: number): string {
   if (hour === 12) return "fill-error";
   if (hour % 3 === 0) return "fill-primary";
@@ -52,7 +52,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     return <div className="flex h-full items-center justify-center text-2xl opacity-50">—</div>;
   }
 
-  // Подсказка при наведении: дата и время с секундами в выбранном поясе.
+  // Hover tooltip: date and time with seconds in the selected zone.
   const tooltip = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -64,7 +64,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const secondAngle = second * 6;
     const minuteAngle = minute * 6 + second * 0.1;
     const hourAngle = (hour % 12) * 30 + minute * 0.5;
-    // Показываем только число текущего часа — то, куда указывает часовая стрелка.
+    // Show only the current hour's number — where the hour hand points.
     const hourNumber = hour % 12 === 0 ? 12 : hour % 12;
     const marker = hourPosition(hourNumber);
 
@@ -86,7 +86,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
               strokeWidth="1"
             />
             {TICKS.map((angle) =>
-              // Метку текущего часа заменяет цифра.
+              // The current hour's tick is replaced by a number.
               angle === (hourNumber % 12) * 30 ? null : (
                 <line
                   key={angle}

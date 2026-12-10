@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Поддерживаемые типы виджетов MVP. */
+/** Supported MVP widget types. */
 export const WIDGET_TYPES = [
   "link",
   "note",
@@ -104,7 +104,7 @@ export const configSchemas = {
   }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
-/** Раскладка виджета в сетке (колонок 12). */
+/** A widget's layout in the grid (12 columns). */
 export const layoutSchema = z.object({
   x: z.number().int().min(0).max(11),
   y: z.number().int().min(0),
@@ -131,7 +131,7 @@ export const layoutSaveSchema = z.object({
   items: z.array(layoutSchema.extend({ id: z.string().min(1) })).max(200),
 });
 
-/** Валидирует config для конкретного типа виджета. */
+/** Validates the config for a specific widget type. */
 export function validateWidgetConfig(
   type: WidgetType,
   config: unknown,
@@ -141,7 +141,7 @@ export function validateWidgetConfig(
   return { ok: true, config: parsed.data as Record<string, unknown> };
 }
 
-/** Конфигурация виджета по умолчанию для нового элемента. */
+/** The default widget config for a new element. */
 export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case "link":
@@ -167,7 +167,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
   }
 }
 
-/** Виджет в форме для клиента. */
+/** A widget in the client-side shape. */
 export interface WidgetData {
   id: string;
   type: WidgetType;

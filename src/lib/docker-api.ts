@@ -1,6 +1,6 @@
 /**
- * HomeHub — серверные вызовы Docker Engine API через подключение.
- * Используется роутом `/api/docker` и фоновым планировщиком проверки образов.
+ * HomeHub — server-side Docker Engine API calls through a connection.
+ * Used by the `/api/docker` route and the background image check scheduler.
  */
 
 import type { integrationConnection } from "@/db/schema";
@@ -19,7 +19,7 @@ type ConnectionRow = typeof integrationConnection.$inferSelect;
 
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
-/** Обобщённый запрос к Docker API: подставляет авторизацию подключения. */
+/** A generic Docker API request: injects the connection's authorization. */
 export async function dockerRequest<T = unknown>(
   conn: ConnectionRow,
   path: string,

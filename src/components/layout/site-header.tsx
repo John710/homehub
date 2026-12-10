@@ -6,7 +6,7 @@ import { CommandPalette, CommandPaletteButton } from "./command-palette";
 import { NotificationBell } from "./notification-bell";
 import { ProfileMenu } from "./profile-menu";
 
-/** Верхняя панель (как site-header.tsx в familee). */
+/** Top bar (as site-header.tsx in familee). */
 export async function SiteHeader({ name, image }: { name: string; image?: string | null }) {
   const t = await getTranslations();
 
@@ -29,7 +29,7 @@ export async function SiteHeader({ name, image }: { name: string; image?: string
         </div>
       </div>
 
-      {/* Окно поиска смонтировано один раз, рядом с шапкой: сочетание работает на каждой странице. */}
+      {/* The search dialog is mounted once, next to the header: the shortcut works on every page. */}
       <CommandPalette />
     </header>
   );

@@ -16,7 +16,7 @@ import { ensureStartPage } from "@/lib/page-service";
 import { START_SLUG } from "@/lib/pages";
 import { safeJson } from "@/lib/tenant";
 
-/** Настройки: страницы, подключения и (для администратора) доступ панели. */
+/** Settings: pages, connections and (for an administrator) panel access. */
 export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");

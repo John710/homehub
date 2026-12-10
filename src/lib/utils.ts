@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
-/** Склеивает классы и снимает конфликты Tailwind (последний в группе побеждает). */
+/** Merges classes and resolves Tailwind conflicts (the last one in a group wins). */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

@@ -1,23 +1,23 @@
 /**
- * HomeHub — загрузка переводов на каждый запрос.
+ * HomeHub — loading translations on every request.
  *
- * Главное здесь — «мягкий» перевод: файл запрошенного языка накладывается поверх
- * базового. Если язык переведён лишь наполовину, остальные ключи спокойно берутся
- * из базового, а не превращаются в подписи вида "login.title" на экране.
+ * The key thing here is the "soft" translation: the requested language's file is layered on top of
+ * the base. If a language is only half translated, the remaining keys are quietly taken
+ * from the base instead of turning into labels like "login.title" on screen.
  */
 
 import { hasLocale } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
 import { defaultLocale, type Locale, routing } from "./routing";
 
-/** Дерево переводов: значение — либо строка, либо вложенный раздел. */
+/** Translation tree: a value is either a string or a nested section. */
 type MessageTree = { [key: string]: string | MessageTree };
 
 function isSection(value: unknown): value is MessageTree {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Накладывает override на base; пустые строки считаются «ещё не переведено». */
+/** Layers override on top of base; empty strings count as "not translated yet". */
 function withFallback(base: MessageTree, override: MessageTree): MessageTree {
   const result: MessageTree = { ...base };
 
@@ -51,7 +51,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     locale,
     messages,
 
-    /** Отсутствующий ключ — незавершённый перевод, а не поломка. */
+    /** A missing key is an incomplete translation, not a failure. */
     onError(error) {
       if (error.code === "MISSING_MESSAGE") {
         if (process.env.NODE_ENV !== "production") {

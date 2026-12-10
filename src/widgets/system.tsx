@@ -68,7 +68,7 @@ function Stat({
   );
 }
 
-/** Виджет «Система»: загрузка CPU, память, диск, load average и аптайм хоста. */
+/** "System" widget: CPU load, memory, disk, load average and host uptime. */
 export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const resources = config.resources === "charts" ? "charts" : "numbers";

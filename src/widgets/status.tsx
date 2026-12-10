@@ -5,7 +5,7 @@ import { Tooltip } from "@/components/tooltip";
 import type { UptimeHistoryItem, UptimeState } from "@/lib/uptime";
 
 const POLL_MS = 60_000;
-/** Сколько делений рисуем заранее: свободные — серые, по мере проверок заполняются. */
+/** How many segments we draw in advance: free ones are grey and fill in as checks arrive. */
 const SLOTS = 60;
 
 function percentClass(percent: number): string {
@@ -14,7 +14,7 @@ function percentClass(percent: number): string {
   return "text-error";
 }
 
-/** Цвет деления: зелёный — доступно, жёлтый — нужен вход, красный — недоступно. */
+/** Segment color: green — available, yellow — sign-in needed, red — unavailable. */
 function sampleClass(state: UptimeState): string {
   if (state === "up") return "bg-success";
   if (state === "warn") return "bg-warning";
@@ -27,7 +27,7 @@ function stateLabel(state: UptimeState): string {
   return "Недоступно";
 }
 
-/** Виджет «Аптайм»: список адресов со шкалой доступности из истории проверок. */
+/** "Uptime" widget: a list of addresses with an availability bar from the check history. */
 export function StatusWidget({ id }: { config: Record<string, unknown>; id?: string }) {
   const [items, setItems] = useState<UptimeHistoryItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -94,13 +94,13 @@ export function StatusWidget({ id }: { config: Record<string, unknown>; id?: str
             </div>
             <div className="flex h-9 items-stretch gap-[2px] rounded-md bg-base-200/50 p-1">
               {Array.from({ length: SLOTS }, (_, index) => {
-                // Слева — ещё не проверенные слоты (серые), справа — фактические проверки.
+                // On the left are not-yet-checked slots (grey), on the right the actual checks.
                 const offset = Math.max(0, SLOTS - item.samples.length);
                 const sample = index >= offset ? item.samples[index - offset] : null;
                 if (!sample) {
                   return (
                     <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: пустые слоты стабильны
+                      // biome-ignore lint/suspicious/noArrayIndexKey: empty slots are stable
                       key={`empty-${index}`}
                       className="flex-1 rounded-[2px] bg-base-300/70"
                     />
@@ -108,7 +108,7 @@ export function StatusWidget({ id }: { config: Record<string, unknown>; id?: str
                 }
                 return (
                   <Tooltip
-                    // biome-ignore lint/suspicious/noArrayIndexKey: слоты шкалы не переупорядочиваются
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the bar's slots are not reordered
                     key={`${sample.at}-${index}`}
                     className="flex-1"
                     label={`${stateLabel(sample.state)}${

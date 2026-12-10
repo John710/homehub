@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * HomeHub — переключение языка.
+ * HomeHub — language switcher.
  *
- * Используется на страницах входа (до авторизации); в самой панели выбор языка живёт
- * в меню профиля. Список языков берётся из src/i18n/routing.ts, поэтому новый язык
- * появляется здесь сам. Поведение закрытия — см. useDismissable.
+ * Used on the sign-in pages (before authorization); inside the panel the language choice lives
+ * in the profile menu. The language list comes from src/i18n/routing.ts, so a new language
+ * appears here by itself. For close behavior see useDismissable.
  */
 
 import { Check, Languages } from "lucide-react";
@@ -25,7 +25,7 @@ export function LocaleSwitcher() {
   const router = useRouter();
   const currentPath = usePathname();
   const [isPending, startTransition] = useTransition();
-  // Escape возвращает фокус туда, где он был, как и положено меню.
+  // Escape returns focus to where it was, as a menu should.
   const buttonRef = useRef<HTMLButtonElement>(null);
   const { open, toggle, close, ref } = useDismissable(() => buttonRef.current?.focus());
 

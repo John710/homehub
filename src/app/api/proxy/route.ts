@@ -12,9 +12,9 @@ import { SsrfError } from "@/lib/ssrf";
 
 const proxyBodySchema = z
   .object({
-    /** Абсолютный URL цели. Либо задаётся он, либо connectionId (+path). */
+    /** Absolute target URL. Either this is given, or connectionId (+path). */
     url: z.string().url("Некорректный URL").optional(),
-    /** Относительный путь от baseUrl подключения. */
+    /** Relative path from the connection's baseUrl. */
     path: z.string().trim().max(400).optional(),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
     headers: z.record(z.string(), z.string()).optional(),
@@ -29,9 +29,9 @@ const proxyBodySchema = z
   });
 
 /**
- * POST /api/proxy — серверный HTTP-запрос от имени пользователя.
- * SSRF-проверка — в lib/http (assertUrlAllowed + резолвер при подключении).
- * Секрет подключения применяется только к своему origin (lib/connections).
+ * POST /api/proxy — a server-side HTTP request on behalf of the user.
+ * The SSRF check lives in lib/http (assertUrlAllowed + resolver at connect time).
+ * The connection secret is applied only to its own origin (lib/connections).
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });

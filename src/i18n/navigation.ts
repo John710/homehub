@@ -1,8 +1,8 @@
 /**
- * HomeHub — навигация, знающая о языке.
+ * HomeHub — locale-aware navigation.
  *
- * Вместо next/link и next/navigation приложение использует обёртки отсюда: они сами
- * добавляют префикс языка и сохраняют его при переходах.
+ * Instead of next/link and next/navigation the app uses the wrappers from here: they
+ * add the language prefix themselves and keep it across navigations.
  */
 
 import { createNavigation } from "next-intl/navigation";

@@ -10,16 +10,16 @@ import { getRegistrationMode } from "@/lib/config";
 import { env } from "@/lib/env";
 
 /**
- * Первый зарегистрированный пользователь становится администратором
+ * The first registered user becomes an administrator
  * (databaseHooks user.create.before).
  *
- * Роль приглашения передаётся из before-хука регистрации (где известен код)
- * в databaseHooks через таблицу `verification`
- * (identifier = `homehub:invite:<email>`). Раньше это был process-local Map:
- * он терялся при перезапуске процесса и накапливал просроченные записи.
- * Отметка «использовано» делается в after-хуке плагина на /sign-up/email —
- * databaseHooks user.create.after в better-auth 1.7.30 в production-сборке
- * Next.js не вызывается (очередь after-commit-хуков не сбрасывается).
+ * The invite role is passed from the registration before-hook (where the code is known)
+ * into databaseHooks through the `verification` table
+ * (identifier = `homehub:invite:<email>`). This used to be a process-local Map:
+ * it was lost on process restart and accumulated expired entries.
+ * The "used" mark is made in the plugin's after-hook on /sign-up/email —
+ * databaseHooks user.create.after in better-auth 1.7.30, in a Next.js production build,
+ * is not called (the after-commit hook queue is not flushed).
  */
 const PENDING_PREFIX = "homehub:invite:";
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -28,7 +28,7 @@ function pendingKey(email: string): string {
   return `${PENDING_PREFIX}${email.toLowerCase()}`;
 }
 
-/** Запоминает подтверждённый инвайт до создания пользователя. */
+/** Remembers the confirmed invite until the user is created. */
 async function putPendingInvite(email: string, code: string): Promise<void> {
   const key = pendingKey(email);
   const now = new Date();
@@ -58,7 +58,7 @@ async function clearPendingInvite(email: string): Promise<void> {
   await db.delete(verification).where(eq(verification.identifier, pendingKey(email)));
 }
 
-/** Инвайт, который ещё можно использовать. */
+/** An invite that can still be used. */
 async function findUsableInvite(code: string) {
   const trimmed = code.trim();
   if (!trimmed) return null;
@@ -68,7 +68,7 @@ async function findUsableInvite(code: string) {
   return inv;
 }
 
-/** Гейт регистрации: open | invite | closed + отметка использованного инвайта. */
+/** Registration gate: open | invite | closed + the used-invite mark. */
 const registrationGate: BetterAuthPlugin = {
   id: "registration-gate",
   hooks: {
@@ -85,8 +85,8 @@ const registrationGate: BetterAuthPlugin = {
           }
           const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
           if (mode === "invite") {
-            // Первый пользователь создаётся без инвайта: гейт иначе не даёт
-            // поднять панель «с нуля» (админа, который выдаст инвайт, ещё нет).
+            // The first user is created without an invite: otherwise the gate does not let
+            // you bring up the panel "from scratch" (there is no admin to issue an invite yet).
             const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
             if (userCount > 0) {
               const inv = await findUsableInvite(body.inviteCode ?? "");
@@ -117,7 +117,7 @@ const registrationGate: BetterAuthPlugin = {
           if (!newUser || !email) return;
           const code = await getPendingInvite(email);
           if (!code) return;
-          // Атомарно: код помечается использованным, только если он ещё свободен.
+          // Atomically: the code is marked used only if it is still free.
           await db
             .update(invite)
             .set({ usedBy: newUser.id, usedAt: new Date() })

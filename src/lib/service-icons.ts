@@ -1,8 +1,8 @@
 import { guessIconRef } from "@/lib/selfhst";
 
 /**
- * Встроенные иконки наших сервисов: подставляются сразу, без обращения к selfh.st/icons.
- * Ключ — нормализованное имя (совпадает с guessIconRef по имени образа/сервиса).
+ * Built-in icons of our services: substituted right away, without contacting selfh.st/icons.
+ * The key is a normalized name (matches guessIconRef by image/service name).
  */
 export const SERVICE_ICONS: Record<string, string> = {
   familee: "/icons/familee.svg",
@@ -10,7 +10,7 @@ export const SERVICE_ICONS: Record<string, string> = {
   homehub: "/icons/homehub.svg",
 };
 
-/** Иконка нашего сервиса по имени образа или сервиса, либо undefined. */
+/** An icon of our service by image or service name, or undefined. */
 export function matchServiceIcon(value: string): string | undefined {
   const ref = guessIconRef(value);
   return ref ? SERVICE_ICONS[ref] : undefined;

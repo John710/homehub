@@ -1,6 +1,6 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-/* ── better-auth core tables (модель: user, session, account, verification) ── */
+/* ── better-auth core tables (model: user, session, account, verification) ── */
 
 export const user = sqliteTable(
   "user",

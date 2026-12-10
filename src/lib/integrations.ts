@@ -1,8 +1,8 @@
 import type { AuthType } from "@/lib/connections";
 
 /**
- * Контракт пакета интеграций (finapp, familee и т.п.). По нему панель
- * предзаполняет подключение; виджеты обращаются к API пакета через /api/proxy.
+ * Integration pack contract (finapp, familee, etc.). From it the panel
+ * prefills a connection; widgets call the pack's API through /api/proxy.
  */
 export interface IntegrationPack {
   id: string;

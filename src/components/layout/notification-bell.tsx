@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * HomeHub — колокольчик в шапке: список уведомлений, пока пустой.
+ * HomeHub — the header bell: a notifications list, empty for now.
  *
- * Disclosure, а не меню: кнопка показывает/прячет список (aria-expanded и aria-controls),
- * без ролей меню и стрелок — Tab ходит по ссылкам. Поведение закрытия — см. useDismissable.
+ * A disclosure, not a menu: the button shows/hides the list (aria-expanded and aria-controls),
+ * with no menu roles or arrows — Tab walks the links. For close behavior see useDismissable.
  */
 
 import { Bell } from "lucide-react";

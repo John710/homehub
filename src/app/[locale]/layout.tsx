@@ -9,7 +9,7 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
-/** Inter — интерфейс, Literata — заголовки (как в familee). */
+/** Inter — the interface, Literata — headings (as in familee). */
 const inter = Inter({
   subsets: ["latin", "cyrillic"],
   variable: "--font-inter",
@@ -22,7 +22,7 @@ const literata = Literata({
   display: "swap",
 });
 
-/** Все локали (и будущие) собираются заранее. */
+/** All locales (including future ones) are built ahead of time. */
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
@@ -54,7 +54,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
 
-  /** Позволяет рендерить страницы со словарями статически. */
+  /** Allows rendering pages with dictionaries statically. */
   setRequestLocale(locale);
 
   return (

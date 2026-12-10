@@ -1,8 +1,8 @@
 /**
- * HomeHub — чистые хелперы для Docker Engine API.
+ * HomeHub — pure helpers for the Docker Engine API.
  *
- * Здесь только нормализация ответов (без сетевых вызовов), чтобы это можно было
- * покрыть юнит-тестами. Сами запросы к Docker — в роуте `/api/docker`.
+ * Here there is only response normalization (no network calls), so it can be
+ * covered by unit tests. The Docker requests themselves live in the `/api/docker` route.
  */
 
 export interface DockerPort {
@@ -48,7 +48,7 @@ export interface RawContainer {
   Ports?: RawPort[];
 }
 
-/** Приводит контейнер из `/containers/json` к нашему виду. */
+/** Maps a container from `/containers/json` to our shape. */
 export function normalizeContainer(raw: RawContainer): DockerContainer {
   const name = (raw.Names?.[0] ?? "").replace(/^\//, "");
   return {
@@ -84,8 +84,8 @@ interface RawStats {
 }
 
 /**
- * Считает загрузку CPU и памяти из one-shot stats (`/stats?stream=false`).
- * Формула CPU — как в `docker stats`.
+ * Computes CPU and memory usage from one-shot stats (`/stats?stream=false`).
+ * The CPU formula is the same as in `docker stats`.
  */
 export function computeStats(raw: RawStats): DockerStats {
   const cpu = raw.cpu_stats ?? {};

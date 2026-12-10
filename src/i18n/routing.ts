@@ -1,29 +1,29 @@
 /**
- * HomeHub — список языков и правила маршрутизации.
+ * HomeHub — language list and routing rules.
  *
- * Чтобы добавить язык, положите messages/<код>.json: список читается из имён файлов
- * на этапе сборки (см. next.config.ts). Непереведённые ключи берутся из базового
- * языка (см. src/i18n/request.ts).
+ * To add a language, put messages/<code>.json: the list is read from the file names
+ * at build time (see next.config.ts). Untranslated keys come from the base
+ * language (see src/i18n/request.ts).
  */
 
 import { defineRouting } from "next-intl/routing";
 
-/** Коды языков (BCP 47): по одному на файл messages/*.json. */
+/** Language codes (BCP 47): one per messages/*.json file. */
 export const locales: string[] = JSON.parse(process.env.HOMEHUB_LOCALES ?? '["ru","en"]');
 
 export type Locale = string;
 
-/** Базовый язык: он живёт в URL без префикса. */
+/** Base language: it lives in the URL without a prefix. */
 export const defaultLocale: Locale = "ru";
 
-/** Cookie выбранного языка. */
+/** Cookie of the chosen language. */
 export const localeCookieName = "homehub.locale";
 
 export const routing = defineRouting({
   locales,
   defaultLocale,
 
-  /** "as-needed": базовый язык — без префикса (/), остальные — с ним (/en). */
+  /** "as-needed": the base language is without a prefix (/), the others with it (/en). */
   localePrefix: "as-needed",
 
   localeCookie: {
@@ -32,6 +32,6 @@ export const routing = defineRouting({
     sameSite: "lax",
   },
 
-  /** Первый визит следует за Accept-Language браузера. */
+  /** The first visit follows the browser's Accept-Language. */
   localeDetection: true,
 });

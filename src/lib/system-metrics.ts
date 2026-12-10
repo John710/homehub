@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 
 /**
- * HomeHub — системные показатели хоста.
+ * HomeHub — host system metrics.
  *
- * CPU и память читаются из /proc (в контейнере ядро общее с хостом, поэтому это показатели
- * хоста). Загрузка CPU считается по разнице с предыдущим чтением. Диск — корневая файловая
- * система (у Docker это диск хоста, где лежит overlay).
+ * CPU and memory are read from /proc (in a container the kernel is shared with the host, so these are
+ * host metrics). CPU usage is computed from the difference with the previous read. Disk is the root
+ * filesystem (for Docker this is the host disk where the overlay lives).
  */
 
 let prevCpu: { idle: number; total: number } | null = null;

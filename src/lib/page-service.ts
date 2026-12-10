@@ -5,8 +5,8 @@ import { page } from "@/db/schema";
 import { START_SLUG } from "@/lib/pages";
 
 /**
- * Стартовая страница пользователя: существует всегда и открывается на "/".
- * Создаётся при первом обращении, если её ещё нет.
+ * The user's start page: always exists and opens at "/".
+ * Created on first access if it does not exist yet.
  */
 export async function ensureStartPage(userId: string, title: string) {
   const existing = await db

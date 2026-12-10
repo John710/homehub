@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * HomeHub — единая логика выпадающих элементов (меню, поповеры, HUD-меню):
- * открытие/закрытие, закрытие по клику вне, по Escape и при смене страницы.
+ * HomeHub — unified logic for dropdown elements (menus, popovers, HUD menus):
+ * opening/closing, closing on outside click, on Escape and on page change.
  *
- * Используется всеми выпадашками, чтобы не дублировать обработчики.
+ * Used by all dropdowns to avoid duplicating the handlers.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,13 +20,13 @@ export function useDismissable<T extends HTMLElement = HTMLDivElement>(onEscape?
   const toggle = useCallback(() => setOpen((value) => !value), []);
   const close = useCallback(() => setOpen(false), []);
 
-  // Переход на другую страницу закрывает выпадашку.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: закрываем именно по смене пути
+  // Navigating to another page closes the dropdown.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: we close exactly on a path change
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
-  // Клик вне или Escape закрывает.
+  // An outside click or Escape closes it.
   useEffect(() => {
     if (!open) return;
     function onPointer(event: MouseEvent) {

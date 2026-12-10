@@ -9,7 +9,7 @@ import { isWidgetType, validateWidgetConfig, widgetUpdateSchema } from "@/lib/wi
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** PATCH /api/widgets/:id — обновить config и/или layout. */
+/** PATCH /api/widgets/:id — update config and/or layout. */
 export async function PATCH(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -47,7 +47,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   return NextResponse.json({ widget: toWidgetData(updated) });
 }
 
-/** DELETE /api/widgets/:id — удалить виджет. */
+/** DELETE /api/widgets/:id — delete a widget. */
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

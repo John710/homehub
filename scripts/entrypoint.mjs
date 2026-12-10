@@ -1,13 +1,13 @@
 /**
- * Точка входа контейнера.
+ * Container entrypoint.
  *
- * Гарантирует, что панель запускается «из коробки» после git clone:
- *  - если AUTH_SECRET / APP_ENCRYPTION_KEY не заданы, генерирует их и
- *    сохраняет в каталоге данных (переживают перезапуск, ./data в volume);
- *  - применяет миграции;
- *  - запускает сервер.
+ * Guarantees the panel starts "out of the box" after a git clone:
+ *  - if AUTH_SECRET / APP_ENCRYPTION_KEY are not set, generates and
+ *    stores them in the data directory (they survive restarts, ./data is in a volume);
+ *  - applies migrations;
+ *  - starts the server.
  *
- * Запуск: node scripts/entrypoint.mjs
+ * Run: node scripts/entrypoint.mjs
  */
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";

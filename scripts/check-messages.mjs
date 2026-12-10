@@ -1,9 +1,9 @@
 /**
- * HomeHub — проверка словарей.
+ * HomeHub — dictionary check.
  *
- * Все строки интерфейса лежат в messages/*.json (вложенные ключи). Словари обязаны
- * иметь одни и те же ключи и никаких пустых значений, чтобы язык никогда не показывал
- * пустую метку. Запуск: `npm run test:i18n`. Зависимостей нет намеренно.
+ * All UI strings live in messages/*.json (nested keys). Dictionaries must
+ * have the same keys and no empty values, so a language never shows
+ * an empty label. Run: `npm run test:i18n`. No dependencies on purpose.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const locales = readdirSync(join(root, "messages"))
   .map((file) => file.slice(0, -".json".length))
   .sort();
 
-/** Разворачивает вложенное дерево в плоскую карту: { "events.birth": "Birth", ... }. */
+/** Expands the nested tree into a flat map: { "events.birth": "Birth", ... }. */
 function flatten(node, prefix = "", out = {}) {
   for (const [key, value] of Object.entries(node)) {
     const full = prefix ? `${prefix}.${key}` : key;

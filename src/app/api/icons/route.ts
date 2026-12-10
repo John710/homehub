@@ -18,7 +18,7 @@ import { SERVICE_ICONS } from "@/lib/service-icons";
 import { SsrfError } from "@/lib/ssrf";
 import { uploadsDir } from "@/lib/uploads";
 
-/** Индекс selfh.st кэшируется в памяти процесса (живёт недолго, меняется редко). */
+/** The selfh.st index is cached in process memory (short-lived, rarely changes). */
 let indexCache: { at: number; icons: SelfhstIcon[] } | null = null;
 const INDEX_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -55,7 +55,7 @@ async function loadIcons(): Promise<SelfhstIcon[]> {
   return icons;
 }
 
-/** GET /api/icons?q=… — поиск по коллекции selfh.st. */
+/** GET /api/icons?q=… — search the selfh.st collection. */
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -80,8 +80,8 @@ const installSchema = z
 const REF_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
- * POST /api/icons — скачать иконку selfh.st в наше хранилище (/api/uploads).
- * Просим PNG: он есть у всех иконок и безопасен при прямой отдаче (в отличие от SVG).
+ * POST /api/icons — download a selfh.st icon into our storage (/api/uploads).
+ * We request PNG: every icon has it and it is safe to serve directly (unlike SVG).
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
   const ref = (parsed.data.ref ?? guessIconRef(parsed.data.image ?? "") ?? "").toLowerCase();
   if (!REF_RE.test(ref)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
-  // Иконки наших сервисов уже есть локально — отдаём их без обращения к сети.
+  // Icons of our services already exist locally — we serve them without touching the network.
   const builtin = SERVICE_ICONS[ref];
   if (builtin) return NextResponse.json({ url: builtin, ref });
 

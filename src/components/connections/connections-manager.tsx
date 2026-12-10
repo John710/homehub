@@ -24,7 +24,7 @@ const AUTH_TYPE_LABELS: Record<AuthType, string> = {
 
 const CUSTOM = "__custom__";
 
-/** Варианты интервала автопроверки обновлений образов (минуты; 0 — вручную). */
+/** Image update auto-check interval options (minutes; 0 — manually). */
 const INTERVAL_OPTIONS = [
   { value: "0", key: "off" },
   { value: "30", key: "30" },
@@ -364,7 +364,7 @@ export function ConnectionsManager({
           </label>
         )}
 
-        {/* Имя пользователя нужно только для basic (например, OpenWrt). */}
+        {/* The username is only needed for basic (for example OpenWrt). */}
         {form.authType === "basic" && (
           <label className={labelClass}>
             <span className={labelTextClass}>{t("connections.username")}</span>
@@ -376,7 +376,7 @@ export function ConnectionsManager({
           </label>
         )}
 
-        {/* Свой заголовок/параметр — только для произвольных подключений. */}
+        {/* A custom header/parameter — only for arbitrary connections. */}
         {!selectedPreset && form.authType === "apikey_header" && (
           <label className={labelClass}>
             <span className={labelTextClass}>{t("connections.headerName")}</span>

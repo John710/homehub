@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 
-/** Текущий пользователь сессии (как lib/session.ts в familee). */
+/** The session's current user (as lib/session.ts in familee). */
 export async function getCurrentUser() {
   const session = await auth.api.getSession({ headers: await headers() });
   return session?.user ?? null;

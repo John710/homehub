@@ -10,7 +10,7 @@ import { safeJson } from "@/lib/tenant";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** PATCH /api/connections/:id — обновить подключение. */
+/** PATCH /api/connections/:id — update a connection. */
 export async function PATCH(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -50,7 +50,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   });
 }
 
-/** DELETE /api/connections/:id — удалить подключение. */
+/** DELETE /api/connections/:id — delete a connection. */
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

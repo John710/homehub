@@ -1,26 +1,26 @@
 "use client";
 
 /**
- * HomeHub — удержание клавиатуры внутри окна поверх страницы.
+ * HomeHub — keeping the keyboard inside a dialog above the page.
  *
- * Диалог модален, но страница под ним остаётся в документе: Tab на последней кнопке окна
- * увёл бы фокус на ссылку невидимой страницы, а следующий Enter сработал бы по странице, а
- * не по окну. Хук слушает Tab, пока окно открыто, и разворачивает фокус: за последним
- * контролом — на первый, за первым — на последний. Escape оставлен окну, которое знает,
- * что значит «закрыть»; окно регистрирует его через `useEscapeLayer`, чтобы при нескольких
- * слоях (палитра поверх другого окна) одно нажатие закрывало только верхний.
+ * The dialog is modal, but the page below it stays in the document: Tab on the dialog's last button
+ * would move focus to a link of the invisible page, and the next Enter would act on the page, not
+ * on the dialog. The hook listens for Tab while the dialog is open and wraps focus: after the last
+ * control to the first, after the first to the last. Escape is left to the dialog, which knows
+ * what "close" means; the dialog registers it through `useEscapeLayer`, so with several
+ * layers (a palette over another dialog) one key press closes only the top one.
  *
- * Вызывающий хранит ref бокса с контролами (не затемнённого фона).
+ * The caller keeps the ref of the box with the controls (not the dimmed backdrop).
  */
 
 import { type RefObject, useEffect, useRef } from "react";
 
-/** Слои, слушающие Escape; последний открытый — в конце. */
+/** Layers listening for Escape; the last opened one is at the end. */
 const escapeLayers: symbol[] = [];
 
 /**
- * Пока `open`, Escape вызывает `onEscape` — но только если это верхний зарегистрированный слой.
- * Обработчик может меняться на каждом рендере; слой держит своё место в стеке.
+ * While `open`, Escape calls `onEscape` — but only if this is the top registered layer.
+ * The handler may change on every render; the layer keeps its place in the stack.
  */
 export function useEscapeLayer(open: boolean, onEscape: () => void): void {
   const latest = useRef(onEscape);
@@ -49,7 +49,7 @@ export function useEscapeLayer(open: boolean, onEscape: () => void): void {
   }, [open]);
 }
 
-/** Что может взять фокус в диалоге. */
+/** What can take focus in the dialog. */
 const FOCUSABLE = [
   "button:not([disabled])",
   "a[href]",
@@ -69,7 +69,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean):
   useEffect(() => {
     if (!open) return;
 
-    // Окно берёт фокус при открытии и возвращает его контролу, который его открыл, при закрытии.
+    // The dialog takes focus when opened and returns it to the control that opened it when closed.
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = ref.current;
     const first = root ? focusableIn(root)[0] : undefined;

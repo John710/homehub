@@ -1,6 +1,6 @@
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-/* ── Настройки панели (key-value, значения в JSON) ── */
+/* ── Panel settings (key-value, values in JSON) ── */
 
 export const setting = sqliteTable("setting", {
   key: text("key").primaryKey(),

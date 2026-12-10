@@ -1,7 +1,7 @@
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth";
 
-/* ── Коды приглашений ── */
+/* ── Invite codes ── */
 
 export const invite = sqliteTable(
   "invite",

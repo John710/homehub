@@ -6,7 +6,7 @@ import { isWidgetType, type WidgetData } from "@/lib/widgets";
 export type PageRow = typeof page.$inferSelect;
 export type WidgetRow = typeof widget.$inferSelect;
 
-/** Страница, принадлежащая пользователю, или undefined. */
+/** A page owned by the user, or undefined. */
 export async function getOwnedPage(userId: string, pageId: string): Promise<PageRow | undefined> {
   return db
     .select()
@@ -15,7 +15,7 @@ export async function getOwnedPage(userId: string, pageId: string): Promise<Page
     .get();
 }
 
-/** Виджет, чья страница принадлежит пользователю, или undefined. */
+/** A widget whose page is owned by the user, or undefined. */
 export async function getOwnedWidget(
   userId: string,
   widgetId: string,
