@@ -24,6 +24,8 @@ export interface ConnectionOption {
 const DEFAULT_COLUMNS = 12;
 /** Grid cell height in pixels: shared by gridstack and the skeletons. */
 const CELL_HEIGHT = 90;
+/** Gap between grid cells in pixels: shared by gridstack and the skeletons. */
+const CELL_MARGIN = 8;
 
 /** gs-* attributes for gridstack (not part of the React types, so we spread them). */
 function widgetAttrs(item: WidgetData): Record<string, string | number> {
@@ -83,7 +85,7 @@ export function GridBoard({
         {
           column: DEFAULT_COLUMNS,
           cellHeight: CELL_HEIGHT,
-          margin: 8,
+          margin: CELL_MARGIN,
           mode: "top",
           draggable: { handle: ".widget-handle", cancel: ".widget-no-drag" },
           resizable: { handles: "se" },
@@ -294,10 +296,10 @@ export function GridBoard({
                     key={item.id}
                     className="absolute animate-pulse rounded-box bg-base-200"
                     style={{
-                      left: `${(item.layout.x / DEFAULT_COLUMNS) * 100}%`,
-                      top: item.layout.y * CELL_HEIGHT,
-                      width: `${(item.layout.w / DEFAULT_COLUMNS) * 100}%`,
-                      height: item.layout.h * CELL_HEIGHT,
+                      left: `calc(${(item.layout.x / DEFAULT_COLUMNS) * 100}% + ${CELL_MARGIN / 2}px)`,
+                      top: item.layout.y * CELL_HEIGHT + CELL_MARGIN / 2,
+                      width: `calc(${(item.layout.w / DEFAULT_COLUMNS) * 100}% - ${CELL_MARGIN}px)`,
+                      height: item.layout.h * CELL_HEIGHT - CELL_MARGIN,
                     }}
                   />
                 ))}
