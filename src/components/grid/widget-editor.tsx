@@ -226,6 +226,16 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
         title: get("title"),
       };
+    case "weather":
+      return {
+        source: get("source") || "openmeteo",
+        place: get("place"),
+        latitude: typeof config.latitude === "number" ? String(config.latitude) : "",
+        longitude: typeof config.longitude === "number" ? String(config.longitude) : "",
+        connectionId: get("connectionId"),
+        entityId: get("entityId"),
+        title: get("title"),
+      };
   }
 }
 
@@ -337,6 +347,26 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         title: optional(form.title),
       };
+    case "weather": {
+      const source = form.source === "homeassistant" ? "homeassistant" : "openmeteo";
+      if (source === "homeassistant") {
+        return {
+          source,
+          connectionId: optional(form.connectionId),
+          entityId: optional(form.entityId),
+          title: optional(form.title),
+        };
+      }
+      const latitude = Number(form.latitude);
+      const longitude = Number(form.longitude);
+      return {
+        source,
+        place: optional(form.place),
+        latitude: form.latitude.trim() && Number.isFinite(latitude) ? latitude : undefined,
+        longitude: form.longitude.trim() && Number.isFinite(longitude) ? longitude : undefined,
+        title: optional(form.title),
+      };
+    }
   }
 }
 
@@ -817,6 +847,8 @@ function Fields({
       );
     case "homeassistant":
       return <HomeAssistantFields form={form} set={set} connections={connections} />;
+    case "weather":
+      return <WeatherFields form={form} set={set} connections={connections} />;
   }
 }
 
@@ -930,6 +962,196 @@ function StatusRows({
       >
         {t("field.addLink")}
       </button>
+    </div>
+  );
+}
+
+/** One city from the geocoding search. */
+interface PlaceListItem {
+  name: string;
+  region: string;
+  country: string;
+  lat: number;
+  lon: number;
+}
+
+/** "Weather" widget fields: the source, and the place or the Home Assistant entity. */
+function WeatherFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const haConnections = connections.filter((c) => c.providerId === "homeassistant");
+  const [query, setQuery] = useState("");
+  const [places, setPlaces] = useState<PlaceListItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [entities, setEntities] = useState<HaListItem[]>([]);
+  const [loadingEntities, setLoadingEntities] = useState(false);
+
+  // The city search is debounced: every keystroke would otherwise be a request.
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2) {
+      setPlaces([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setSearching(true);
+        try {
+          const res = await fetch(`/api/weather/geocode?q=${encodeURIComponent(term)}`);
+          const data = (await res.json()) as { places?: PlaceListItem[] };
+          setPlaces(data.places ?? []);
+        } catch {
+          setPlaces([]);
+        } finally {
+          setSearching(false);
+        }
+      })();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when the source or connection changes
+  useEffect(() => {
+    if (form.source !== "homeassistant" || !form.connectionId) {
+      setEntities([]);
+      return;
+    }
+    let active = true;
+    setLoadingEntities(true);
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/homeassistant?connectionId=${encodeURIComponent(form.connectionId)}`,
+        );
+        const data = (await res.json()) as { entities?: HaListItem[] };
+        if (!active) return;
+        setEntities((data.entities ?? []).filter((entity) => entity.domain === "weather"));
+      } catch {
+        if (active) setEntities([]);
+      } finally {
+        if (active) setLoadingEntities(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [form.source, form.connectionId]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* The source is a choice only when Home Assistant is connected; otherwise Open-Meteo. */}
+      {haConnections.length > 0 && (
+        <label className={labelClass}>
+          <span className="text-base-content/60">{t("weather.source")}</span>
+          <select
+            className={inputClass}
+            value={form.source}
+            onChange={(e) => set("source", e.target.value)}
+          >
+            <option value="openmeteo">{t("weather.sourceOpenMeteo")}</option>
+            <option value="homeassistant">{t("weather.sourceHomeAssistant")}</option>
+          </select>
+        </label>
+      )}
+
+      {form.source === "homeassistant" ? (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {haConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("weather.entity")}</span>
+            <select
+              className={inputClass}
+              value={form.entityId}
+              onChange={(e) => set("entityId", e.target.value)}
+            >
+              <option value="">—</option>
+              {entities.map((entity) => (
+                <option key={entity.entityId} value={entity.entityId}>
+                  {entity.name}
+                </option>
+              ))}
+            </select>
+            {loadingEntities && (
+              <span className="text-base-content/60 text-xs">{t("common.loading")}</span>
+            )}
+          </label>
+        </>
+      ) : (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("weather.city")}</span>
+            <input
+              className={inputClass}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("weather.cityPlaceholder")}
+            />
+          </label>
+          {searching && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
+          {places.length > 0 && (
+            <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
+              {places.map((place) => (
+                <li key={`${place.name}-${place.lat}-${place.lon}`}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
+                    onClick={() => {
+                      set("latitude", String(place.lat));
+                      set("longitude", String(place.lon));
+                      set(
+                        "place",
+                        [place.name, place.region, place.country].filter(Boolean).join(", "),
+                      );
+                      setPlaces([]);
+                      setQuery("");
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
+                    <span className="shrink-0 text-base-content/50 text-xs">
+                      {[place.region, place.country].filter(Boolean).join(", ")}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {form.place && (
+            <span className="text-base-content/60 text-xs">
+              {t("weather.chosen", { place: form.place })}
+            </span>
+          )}
+        </>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
     </div>
   );
 }

@@ -5,6 +5,21 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.20] — 2026-12-10
+
+### Added
+
+- A **“Weather” widget**: the current reading (temperature, what it feels like, wind, humidity,
+  precipitation) with an icon for the weather, plus a four-day forecast.
+- Its source is chosen in the settings: **Open-Meteo** (a city search, no key needed) or a **Home
+  Assistant** `weather.*` entity — the choice appears only when Home Assistant is connected.
+
+## [0.4.19] — 2026-12-10
+
+### Changed
+
+- The “Edit” button in the builder is an icon that unfolds its label on hover (or on keyboard focus).
+
 ## [0.4.18] — 2026-12-10
 
 ### Added

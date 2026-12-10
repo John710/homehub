@@ -349,12 +349,13 @@ export function GridBoard({
         )}
         <button
           type="button"
-          className="btn btn-primary gap-2 shadow-lg"
+          className="btn btn-primary group gap-0 shadow-lg"
           onClick={() => void toggleEditing()}
           title={editing ? t("builder.done") : t("builder.editPage")}
         >
           {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}
-          <span className="hidden sm:inline">
+          {/* The label is folded away: the button is an icon that opens on hover (or on focus). */}
+          <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-2 group-hover:max-w-40 group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-40 group-focus-visible:opacity-100">
             {editing ? t("builder.done") : t("builder.editPage")}
           </span>
         </button>
