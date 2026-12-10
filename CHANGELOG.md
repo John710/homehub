@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.26] — 2026-12-10
+
+### Changed
+
+- The **FinApp icon in the built-in set is the app's current mark**: `public/icons/finapp.svg`
+  (the wallet from finapp's own favicon) replaces `finapp.png`, the old green square with a ruble
+  sign, so all three services of the household are drawn in the same style. The icon is served
+  locally, without asking selfh.st.
+
 ## [0.4.25] — 2026-12-10
 
 ### Added
