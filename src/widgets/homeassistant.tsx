@@ -3,9 +3,12 @@
 /**
  * HomeHub — the "Home Assistant" widget.
  *
- * A switch-like entity (light, switch, input_boolean, fan) gets a button that toggles it through
- * /api/homeassistant; a sensor gets a reading with an icon for its device class. The states are
- * refreshed every ten seconds; the long-lived token stays on the server.
+ * Two modes, as in the container widget:
+ *   · single — one entity, shown large: a switch becomes a big button, a sensor a big reading or a
+ *     chart of its history;
+ *   · list   — the chosen entities as rows, switches with a small button.
+ * The states come from /api/homeassistant and are refreshed every ten seconds; the long-lived token
+ * stays on the server.
  */
 
 import {
@@ -13,6 +16,7 @@ import {
   BatteryMedium,
   Droplets,
   Gauge,
+  Power,
   Sun,
   Thermometer,
   Wind,
@@ -21,7 +25,8 @@ import {
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { isHaSensorDomain, isHaSwitchDomain } from "@/lib/homeassistant";
+import { isHaSwitchDomain } from "@/lib/homeassistant";
+import { Sparkline } from "@/widgets/sparkline";
 
 interface HaEntity {
   entityId: string;
@@ -35,8 +40,13 @@ interface HaEntity {
 const POLL_MS = 10_000;
 
 /** The icon of a reading, by the device class Home Assistant reports. */
-function SensorIcon({ deviceClass }: { deviceClass: string | null }) {
-  const className = "size-4 shrink-0 text-base-content/45";
+function SensorIcon({
+  deviceClass,
+  className = "size-4 shrink-0 text-base-content/45",
+}: {
+  deviceClass: string | null;
+  className?: string;
+}) {
   switch (deviceClass) {
     case "temperature":
       return <Thermometer className={className} />;
@@ -66,14 +76,12 @@ function isOn(state: string): boolean {
   return state === "on" || state === "home" || state === "open" || state === "playing";
 }
 
-function isOff(state: string): boolean {
-  return state === "off" || state === "closed" || state === "idle";
-}
-
 export function HomeAssistantWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
+  const mode = config.mode === "list" ? "list" : "single";
+  const resources = config.resources === "charts" ? "charts" : "numbers";
   const entityIds = useMemo(
     () =>
       Array.isArray(config.entities)
@@ -84,6 +92,7 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
   const ids = entityIds.join(",");
 
   const [entities, setEntities] = useState<HaEntity[]>([]);
+  const [history, setHistory] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
 
@@ -111,11 +120,40 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
     }
   }, [connectionId, ids, entityIds]);
 
+  const single = mode === "single" ? (entities[0] ?? null) : null;
+  const charting =
+    mode === "single" &&
+    resources === "charts" &&
+    single !== null &&
+    !isHaSwitchDomain(single.domain);
+
+  const loadHistory = useCallback(async () => {
+    if (!charting || !connectionId || !single) {
+      setHistory([]);
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(single.entityId)}`,
+      );
+      const data = (await res.json()) as { points?: Array<{ value: number }> };
+      setHistory(res.ok ? (data.points ?? []).map((point) => point.value) : []);
+    } catch {
+      setHistory([]);
+    }
+  }, [charting, connectionId, single]);
+
   useEffect(() => {
     void load();
     const timer = window.setInterval(() => void load(), POLL_MS);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  useEffect(() => {
+    void loadHistory();
+    const timer = window.setInterval(() => void loadHistory(), 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [loadHistory]);
 
   async function toggle(entity: HaEntity) {
     setPending(entity.entityId);
@@ -159,6 +197,68 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
     );
   }
 
+  // ── One entity, shown large ────────────────────────────────────────────────────────────────
+  if (mode === "single") {
+    if (!single) {
+      return (
+        <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
+          {t("homeassistant.empty")}
+        </div>
+      );
+    }
+    const on = isOn(single.state);
+    const unavailable = single.state === "unavailable" || single.state === "unknown";
+
+    if (isHaSwitchDomain(single.domain)) {
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-2">
+          <Tooltip label={single.entityId}>
+            <span className="max-w-full truncate text-base-content/60 text-sm">{single.name}</span>
+          </Tooltip>
+          <button
+            type="button"
+            className={`btn btn-circle btn-lg ${on ? "btn-success" : "btn-ghost border-base-300"}`}
+            disabled={unavailable || pending === single.entityId}
+            onClick={() => void toggle(single)}
+          >
+            <Power className="size-8" />
+          </button>
+          <span className="font-medium text-sm">
+            {unavailable
+              ? t("homeassistant.unavailable")
+              : on
+                ? t("homeassistant.on")
+                : t("homeassistant.off")}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-2">
+        <Tooltip label={single.entityId}>
+          <span className="max-w-full truncate text-base-content/60 text-sm">{single.name}</span>
+        </Tooltip>
+        {resources === "charts" ? (
+          <div className="w-full px-1">
+            <Sparkline
+              points={history}
+              label=""
+              value={reading(single)}
+              svgClassName="block h-20 w-full"
+            />
+          </div>
+        ) : (
+          <span className="flex items-center gap-2">
+            <SensorIcon deviceClass={single.deviceClass} className="size-8 text-base-content/45" />
+            <span className="font-semibold text-3xl tabular-nums">{reading(single)}</span>
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  // ── Several entities as rows ───────────────────────────────────────────────────────────────
   return (
     <div className="flex h-full flex-col gap-1">
       {title && (
@@ -200,11 +300,7 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
               ) : (
                 <span
                   className={`shrink-0 text-sm tabular-nums ${
-                    unavailable
-                      ? "text-base-content/50"
-                      : isHaSensorDomain(entity.domain)
-                        ? "font-medium"
-                        : ""
+                    unavailable ? "text-base-content/50" : "font-medium"
                   }`}
                 >
                   {reading(entity)}

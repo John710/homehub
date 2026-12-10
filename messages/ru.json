@@ -314,6 +314,12 @@
     "unavailable": "Недоступно",
     "noConnection": "Добавьте подключение Home Assistant в «Настройки → Подключения».",
     "devices": "Устройства",
+    "mode": "Вид",
+    "modeSingle": "Один",
+    "modeList": "Несколько",
+    "resources": "Показывать",
+    "numbers": "Цифры",
+    "charts": "График",
     "search": "Поиск устройства",
     "selected": "Выбрано: {count}",
     "none": "Ничего не найдено"

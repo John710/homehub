@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.21] — 2026-12-10
+
+### Added
+
+- “Home Assistant” widget: two modes, as in the container widget — **one** entity shown large (a
+  switch becomes a big button, a sensor a large reading) or **several** as a list. A single sensor
+  can also be drawn as a **chart** of its history (taken from Home Assistant's own recorder).
+
 ## [0.4.20] — 2026-12-10
 
 ### Added
