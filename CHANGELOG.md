@@ -5,6 +5,19 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.22] — 2026-12-10
+
+### Added
+
+- “Weather” widget: two sizes — **large** (the reading, the details and the four-day forecast) and
+  **small** (today only, for a normal card).
+
+### Fixed
+
+- “Weather” widget: picking a city no longer clears the field — the chosen place stays visible.
+- “Home Assistant” widget: the chart averages the period into fixed buckets, so a sensor that
+  changes every second no longer draws a jagged line.
+
 ## [0.4.21] — 2026-12-10
 
 ### Added

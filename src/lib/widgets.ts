@@ -113,6 +113,8 @@ export const configSchemas = {
   weather: z.object({
     /** Open-Meteo by coordinates, or a Home Assistant weather entity. */
     source: z.enum(["openmeteo", "homeassistant"]).default("openmeteo"),
+    /** large: the reading, the details and the forecast · small: today only, for a small card. */
+    view: z.enum(["large", "small"]).default("large"),
     place: z.string().trim().max(120).optional(),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
@@ -179,7 +181,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "homeassistant":
       return { connectionId: "", entities: [], mode: "single", resources: "numbers" };
     case "weather":
-      return { source: "openmeteo" };
+      return { source: "openmeteo", view: "large" };
   }
 }
 

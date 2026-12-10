@@ -326,6 +326,9 @@
   },
   "weather": {
     "source": "Source",
+    "view": "View",
+    "viewLarge": "Large (with the forecast)",
+    "viewSmall": "Small (today only)",
     "sourceOpenMeteo": "Open-Meteo",
     "sourceHomeAssistant": "Home Assistant",
     "entity": "Weather entity",

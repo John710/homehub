@@ -14,8 +14,8 @@ import { connectionJson } from "@/lib/connection-http";
  */
 
 const HA_PROVIDER_ID = "homeassistant";
-/** The most points the chart draws; a longer period is thinned out. */
-const MAX_POINTS = 80;
+/** How many points the chart draws; the period is averaged into that many buckets. */
+const MAX_POINTS = 60;
 
 interface RawHistoryEntry {
   state?: string;
@@ -63,9 +63,35 @@ export async function GET(request: Request) {
         value: Number(entry.state),
       }))
       .filter((point) => point.at > 0 && Number.isFinite(point.value));
+    if (points.length === 0) return NextResponse.json({ points: [] });
 
-    const step = Math.max(1, Math.ceil(points.length / MAX_POINTS));
-    const sampled = points.filter((_, index) => index % step === 0);
+    // The period is averaged into a fixed number of buckets: a raw recorder series is far too
+    // jagged for a small card (a sensor may change every second), and averaging keeps the shape
+    // while removing the spikes.
+    const first = points[0].at;
+    const last = points[points.length - 1].at;
+    const span = Math.max(1, last - first);
+    const buckets = Math.min(MAX_POINTS, points.length);
+    const sums = new Array<number>(buckets).fill(0);
+    const counts = new Array<number>(buckets).fill(0);
+    for (const point of points) {
+      const index = Math.min(buckets - 1, Math.floor(((point.at - first) / span) * buckets));
+      sums[index] += point.value;
+      counts[index] += 1;
+    }
+
+    const sampled: Array<{ at: number; value: number }> = [];
+    let previous = points[0].value;
+    for (let index = 0; index < buckets; index++) {
+      // An empty bucket (a gap in the history) carries the previous average instead of a zero.
+      const value = counts[index] > 0 ? sums[index] / counts[index] : previous;
+      previous = value;
+      sampled.push({
+        at: Math.round(first + (span * (index + 0.5)) / buckets),
+        value: Math.round(value * 100) / 100,
+      });
+    }
+
     return NextResponse.json({ points: sampled });
   } catch {
     return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });

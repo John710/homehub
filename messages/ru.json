@@ -326,6 +326,9 @@
   },
   "weather": {
     "source": "Источник",
+    "view": "Вид",
+    "viewLarge": "Большой (с прогнозом)",
+    "viewSmall": "Маленький (только сейчас)",
     "sourceOpenMeteo": "Open-Meteo",
     "sourceHomeAssistant": "Home Assistant",
     "entity": "Датчик погоды",
