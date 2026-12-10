@@ -126,12 +126,11 @@ function Sparkline({
   let linePath = "";
   let areaPath = "";
   if (hasData) {
-    // Авто-масштаб по данным: иначе при ровной нагрузке линия выглядит плоской.
+    // Авто-масштаб строго по данным: максимум истории — верх графика, минимум — низ.
     const min = Math.min(...points);
     const max = Math.max(...points);
-    const pad = (max - min) * 0.15 || 1;
-    const lo = min - pad;
-    const hi = max + pad;
+    const lo = max === min ? min - (Math.abs(min) || 1) : min;
+    const hi = max === min ? max + (Math.abs(max) || 1) : max;
     const toX = (index: number) => (index / (points.length - 1)) * width;
     const toY = (point: number) => height - ((point - lo) / (hi - lo)) * height;
     linePath = points
