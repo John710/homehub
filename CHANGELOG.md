@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.10] — 2026-12-10
+
+### Changed
+
+- “System” widget: the 5- and 15-minute load values are stacked next to the 1-minute value, so all
+  three fit even in a narrow card.
+
 ## [0.4.9] — 2026-12-10
 
 ### Added
