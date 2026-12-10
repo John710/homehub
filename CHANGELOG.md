@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.16] — 2026-12-10
+
+### Changed
+
+- The page form in the settings no longer asks for a template: a page is created blank and filled in
+  the builder.
+- The pages appear in the top bar (the current one is highlighted), so switching a page takes one
+  click.
+
 ## [0.4.15] — 2026-12-10
 
 ### Added

@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -7,12 +7,11 @@ import { ConnectionsManager } from "@/components/connections/connections-manager
 import { PagesManager } from "@/components/pages/pages-manager";
 import { IconsManager } from "@/components/settings/icons-manager";
 import { db } from "@/db";
-import { integrationConnection, invite, page } from "@/db/schema";
+import { integrationConnection, invite } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { toInviteSummary } from "@/lib/invites";
-import { ensureStartPage } from "@/lib/page-service";
-import { START_SLUG } from "@/lib/pages";
+import { ensureStartPage, listPages } from "@/lib/page-service";
 import { safeJson } from "@/lib/tenant";
 import { listUploads } from "@/lib/uploads";
 import { uploadUsage } from "@/lib/uploads-usage";
@@ -27,12 +26,7 @@ export default async function SettingsPage() {
 
   await ensureStartPage(session.user.id, t("pages.start"));
 
-  const pageRows = await db
-    .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })
-    .from(page)
-    .where(eq(page.userId, session.user.id))
-    .orderBy(asc(page.position), asc(page.createdAt));
-  const pages = pageRows.map((row) => ({ ...row, isStart: row.slug === START_SLUG }));
+  const pages = await listPages(session.user.id);
 
   const connRows = await db
     .select()
