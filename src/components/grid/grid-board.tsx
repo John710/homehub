@@ -291,8 +291,8 @@ export function GridBoard({
         />
       )}
 
-      {/* Кнопки справа, в полосе футера: «Добавить» появляется в режиме правки над «Готово». */}
-      <div className="widget-no-drag fixed right-6 bottom-6 z-30 flex flex-col items-end gap-2">
+      {/* Кнопки справа, по центру полосы футера: «Добавить» появляется в режиме правки над «Готово». */}
+      <div className="widget-no-drag fixed right-6 bottom-3 z-30 flex flex-col items-end gap-2">
         {editing && (
           <button
             type="button"

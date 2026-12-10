@@ -97,7 +97,7 @@ export const configSchemas = {
   system: z.object({}),
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),
-    days: z.number().int().min(1).max(90).optional(),
+    days: z.number().int().min(1).max(365).optional(),
     title: z.string().trim().max(120).optional(),
   }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;

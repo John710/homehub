@@ -122,16 +122,26 @@ function Sparkline({
 }) {
   const width = 100;
   const height = 30;
-  const path =
-    points.length > 1
-      ? points
-          .map((point, index) => {
-            const x = (index / (points.length - 1)) * width;
-            const y = height - (Math.min(100, Math.max(0, point)) / 100) * height;
-            return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-          })
-          .join(" ")
-      : "";
+  const hasData = points.length > 1;
+  let linePath = "";
+  let areaPath = "";
+  if (hasData) {
+    // Авто-масштаб по данным: иначе при ровной нагрузке линия выглядит плоской.
+    const min = Math.min(...points);
+    const max = Math.max(...points);
+    const pad = (max - min) * 0.15 || 1;
+    const lo = min - pad;
+    const hi = max + pad;
+    const toX = (index: number) => (index / (points.length - 1)) * width;
+    const toY = (point: number) => height - ((point - lo) / (hi - lo)) * height;
+    linePath = points
+      .map(
+        (point, index) =>
+          `${index === 0 ? "M" : "L"}${toX(index).toFixed(1)},${toY(point).toFixed(1)}`,
+      )
+      .join(" ");
+    areaPath = `${linePath} L${width},${height} L0,${height} Z`;
+  }
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
       <div className="flex items-baseline justify-between gap-2">
@@ -144,14 +154,17 @@ function Sparkline({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        {path ? (
-          <path
-            d={path}
-            className="stroke-primary"
-            fill="none"
-            strokeWidth="1.5"
-            vectorEffect="non-scaling-stroke"
-          />
+        {hasData ? (
+          <>
+            <path d={areaPath} className="fill-primary/10" stroke="none" />
+            <path
+              d={linePath}
+              className="stroke-primary"
+              fill="none"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
         ) : (
           <line
             x1="0"
