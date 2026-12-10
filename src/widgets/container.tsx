@@ -247,10 +247,12 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
                   />
                 </Tooltip>
                 {updates[item.id] && (
-                  <span
-                    className="absolute -top-0.5 -left-0.5 inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100"
-                    title={t("container.updateAvailable")}
-                  />
+                  <Tooltip
+                    label={t("container.updateAvailable")}
+                    className="absolute -top-0.5 -right-0.5 inline-flex"
+                  >
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100" />
+                  </Tooltip>
                 )}
               </span>
               <span className="line-clamp-2 text-xs">
