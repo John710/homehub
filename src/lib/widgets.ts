@@ -9,6 +9,7 @@ export const WIDGET_TYPES = [
   "container",
   "familee",
   "homeassistant",
+  "weather",
   "system",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
@@ -105,6 +106,16 @@ export const configSchemas = {
     entities: z.array(z.string().trim().max(255)).max(200).default([]),
     title: z.string().trim().max(120).optional(),
   }),
+  weather: z.object({
+    /** Open-Meteo by coordinates, or a Home Assistant weather entity. */
+    source: z.enum(["openmeteo", "homeassistant"]).default("openmeteo"),
+    place: z.string().trim().max(120).optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    connectionId: z.string().trim().max(64).optional(),
+    entityId: z.string().trim().max(255).optional(),
+    title: z.string().trim().max(120).optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -163,6 +174,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { connectionId: "", days: 14 };
     case "homeassistant":
       return { connectionId: "", entities: [] };
+    case "weather":
+      return { source: "openmeteo" };
   }
 }
 

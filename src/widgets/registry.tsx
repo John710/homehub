@@ -10,6 +10,7 @@ import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
 import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
+import { WeatherWidget } from "@/widgets/weather";
 
 export const WIDGET_LABELS: Record<WidgetType, string> = {
   link: "Ссылка",
@@ -20,6 +21,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   system: "Система",
   familee: "Familee",
   homeassistant: "Home Assistant",
+  weather: "Погода",
 };
 
 export function WidgetView({
@@ -51,5 +53,7 @@ export function WidgetView({
       return <FamileeWidget config={config} />;
     case "homeassistant":
       return <HomeAssistantWidget config={config} />;
+    case "weather":
+      return <WeatherWidget config={config} />;
   }
 }
