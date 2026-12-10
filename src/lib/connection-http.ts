@@ -20,14 +20,17 @@ export async function connectionJson<T = unknown>(
   path: string,
   method: "GET" | "POST" = "GET",
   maxBytes = 2 * 1024 * 1024,
+  body?: string,
 ): Promise<T> {
   const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
   const extra = safeJson(conn.extraJson);
   const target = new URL(path, conn.baseUrl).toString();
   const built = buildAuth(conn.authType as AuthType, secret, extra, target, conn.baseUrl);
+  const headers = body ? { ...built.headers, "content-type": "application/json" } : built.headers;
   const res = await httpRequest(built.url, {
     method,
-    headers: built.headers,
+    headers,
+    body,
     timeoutMs: 12_000,
     maxBytes,
   });
