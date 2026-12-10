@@ -214,10 +214,11 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
   if (show("load")) {
     bottom.push(
       <Tooltip key="load" label={t("system.loadHint")} className="min-w-0">
-        <div className="flex min-w-0 items-baseline gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+        <div className="flex min-w-0 items-center gap-1.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
           <span className="font-medium text-sm tabular-nums">{stats.load1.toFixed(2)}</span>
-          <span className="truncate text-base-content/50 text-[10px] tabular-nums">
-            {stats.load5.toFixed(2)} · {stats.load15.toFixed(2)}
+          <span className="flex min-w-0 flex-col text-base-content/60 text-[10px] leading-tight tabular-nums">
+            <span>{stats.load5.toFixed(2)}</span>
+            <span>{stats.load15.toFixed(2)}</span>
           </span>
         </div>
       </Tooltip>,
