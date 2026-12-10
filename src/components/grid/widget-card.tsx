@@ -43,7 +43,12 @@ export function WidgetCard({
       {/* The widget card is unchanged in both modes. */}
       <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
         <div className="min-h-0 flex-1 overflow-auto p-1">
-          <WidgetView type={widget.type} config={widget.config} id={widget.id} />
+          <WidgetView
+            type={widget.type}
+            config={widget.config}
+            id={widget.id}
+            connections={connections}
+          />
         </div>
       </div>
 

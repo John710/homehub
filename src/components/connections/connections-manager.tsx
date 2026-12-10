@@ -505,7 +505,7 @@ export function ConnectionsManager({
               <div className="flex min-w-0 items-center gap-2">
                 {c.providerId === AGENT_PROVIDER_ID &&
                   (c.extra.icon ? (
-                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is a data URL
+                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
                     <img
                       src={typeof c.extra.icon === "string" ? c.extra.icon : ""}
                       alt=""

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ConnectionOption } from "@/components/grid/grid-board";
 import type { WidgetType } from "@/lib/widgets";
 import { ApiWidget } from "@/widgets/api";
 import { BirthdaysWidget } from "@/widgets/birthdays";
@@ -29,10 +30,13 @@ export function WidgetView({
   type,
   config,
   id,
+  connections = [],
 }: {
   type: WidgetType;
   config: Record<string, unknown>;
   id?: string;
+  /** The user's connections; a widget that points at one (for example the host of "System"). */
+  connections?: ConnectionOption[];
 }) {
   switch (type) {
     case "link":
@@ -52,7 +56,7 @@ export function WidgetView({
     case "birthdays":
       return <BirthdaysWidget config={config} />;
     case "system":
-      return <SystemWidget config={config} />;
+      return <SystemWidget config={config} connections={connections} />;
     case "familee":
       return <FamileeWidget config={config} />;
   }
