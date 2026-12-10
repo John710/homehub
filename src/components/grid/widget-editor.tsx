@@ -215,7 +215,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         ),
       };
     case "birthdays":
-      return { url: get("url"), title: get("title") };
+      return { url: get("url"), days: get("days") || "14", title: get("title") };
     case "system":
       return { resources: get("resources") || "numbers" };
     case "familee":
@@ -303,7 +303,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       };
     }
     case "birthdays":
-      return { url: form.url, title: optional(form.title) };
+      return { url: form.url, days: Number(form.days) || 14, title: optional(form.title) };
     case "system":
       return { resources: form.resources || "numbers" };
     case "familee":
@@ -644,6 +644,17 @@ function Fields({
               value={form.url}
               onChange={(e) => set("url", e.target.value)}
               required
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("familee.days")}</span>
+            <input
+              className={inputClass}
+              type="number"
+              min={1}
+              max={365}
+              value={form.days}
+              onChange={(e) => set("days", e.target.value)}
             />
           </label>
           <label className={labelClass}>

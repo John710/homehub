@@ -11,7 +11,11 @@ import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
 export function BirthdaysWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const url = typeof config.url === "string" ? config.url : "";
+  const days = typeof config.days === "number" ? config.days : 14;
   const title = typeof config.title === "string" && config.title ? config.title : undefined;
+  // Add the window as a query parameter unless the URL already carries one.
+  const requestUrl =
+    url && !/[?&]days=/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}days=${days}` : url;
 
   const [tree, setTree] = useState("");
   const [items, setItems] = useState<BirthdayItem[]>([]);
@@ -37,7 +41,7 @@ export function BirthdaysWidget({ config }: { config: Record<string, unknown> })
       const res = await fetch("/api/proxy", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, method: "GET" }),
+        body: JSON.stringify({ url: requestUrl, method: "GET" }),
       });
       const data = (await res.json()) as { text?: string; message?: string; error?: string };
       if (!res.ok) {
@@ -56,7 +60,7 @@ export function BirthdaysWidget({ config }: { config: Record<string, unknown> })
     } finally {
       setLoading(false);
     }
-  }, [url, t]);
+  }, [url, requestUrl, t]);
 
   useEffect(() => {
     void load();

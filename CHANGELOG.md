@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.5] — 2026-12-10
+
+### Changed
+
+- The “Birthdays” widget has a “days ahead” field (1..365) appended to the URL as `days=`; the
+  “familee” widget’s field allows up to 365 again.
+
 ## [0.4.4] — 2026-12-10
 
 ### Changed
