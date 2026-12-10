@@ -12,6 +12,7 @@ import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
 import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
 import { WidgetEditor } from "./widget-editor";
+import { WidgetPreview } from "./widget-preview";
 
 export interface ConnectionOption {
   id: string;
@@ -261,6 +262,7 @@ export function GridBoard({
   }
 
   const hasFamilee = connections.some((c) => c.providerId === "familee");
+  const hasHomeAssistant = connections.some((c) => c.providerId === "homeassistant");
 
   return (
     <div className="flex flex-col gap-4">
@@ -366,22 +368,28 @@ export function GridBoard({
             if (event.target === event.currentTarget) setPicker(false);
           }}
         >
-          <div className="flex w-full max-w-sm flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg">
+          <div className="flex w-full max-w-lg flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg">
             <h2 className="font-semibold text-base">{t("builder.add")}</h2>
-            <div className="flex flex-col gap-1">
-              {WIDGET_TYPES.filter(
-                (type) => (type !== "birthdays" && type !== "familee") || hasFamilee,
-              ).map((type) => (
+            <div className="grid grid-cols-3 gap-2">
+              {WIDGET_TYPES.filter((type) => {
+                // The familee and Home Assistant widgets are offered only with a connection.
+                if (type === "familee") return hasFamilee;
+                if (type === "homeassistant") return hasHomeAssistant;
+                return true;
+              }).map((type) => (
                 <button
                   key={type}
                   type="button"
-                  className="btn btn-ghost justify-start"
+                  className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
                   onClick={() => {
                     setPicker(false);
                     openCreate(type);
                   }}
                 >
-                  {WIDGET_LABELS[type]}
+                  <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
+                    <WidgetPreview type={type} />
+                  </span>
+                  <span className="w-full truncate text-xs font-medium">{WIDGET_LABELS[type]}</span>
                 </button>
               ))}
             </div>

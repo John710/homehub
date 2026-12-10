@@ -6,11 +6,9 @@ export const WIDGET_TYPES = [
   "note",
   "clock",
   "status",
-  "api",
-  "infra",
   "container",
-  "birthdays",
   "familee",
+  "homeassistant",
   "system",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
@@ -51,6 +49,9 @@ export const configSchemas = {
     view: z.enum(["digital", "analog"]).optional(),
   }),
   status: z.object({
+    /** checks: a list of addresses · service: one service through a connection · response: raw. */
+    mode: z.enum(["checks", "service", "response"]).default("checks"),
+    /** checks: the addresses to watch. */
     items: z
       .array(
         z.object({
@@ -60,21 +61,14 @@ export const configSchemas = {
       )
       .max(20)
       .default([]),
-    method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
-    expectStatus: z.number().int().min(100).max(599).optional(),
-  }),
-  api: z.object({
-    url: httpUrl,
-    connectionId: z.string().trim().min(1).optional(),
-    method: z.enum(["GET", "POST"]).optional(),
+    /** service: the connection and the path to check. */
+    connectionId: z.string().trim().max(64).optional(),
+    path: z.string().trim().max(200).optional(),
+    /** response: the request whose answer is shown. */
+    url: httpUrl.optional(),
     body: z.string().max(4000).optional(),
     label: z.string().trim().max(120).optional(),
-  }),
-  infra: z.object({
-    connectionId: z.string().trim().min(1).optional(),
-    path: z.string().trim().max(200).optional(),
-    label: z.string().trim().max(120).optional(),
-    method: z.enum(["GET", "HEAD"]).optional(),
+    method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
     expectStatus: z.number().int().min(100).max(599).optional(),
   }),
   container: z.object({
@@ -94,11 +88,6 @@ export const configSchemas = {
       .max(50)
       .default([]),
   }),
-  birthdays: z.object({
-    url: httpUrl,
-    days: z.number().int().min(1).max(365).optional(),
-    title: z.string().trim().max(120).optional(),
-  }),
   system: z.object({
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     metrics: z.array(z.enum(SYSTEM_METRICS)).default([...SYSTEM_METRICS]),
@@ -108,6 +97,12 @@ export const configSchemas = {
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),
     days: z.number().int().min(1).max(365).optional(),
+    title: z.string().trim().max(120).optional(),
+  }),
+  homeassistant: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    /** The entity ids to show (light.kitchen, sensor.temperature, ...). */
+    entities: z.array(z.string().trim().max(255)).max(200).default([]),
     title: z.string().trim().max(120).optional(),
   }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
@@ -159,19 +154,15 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "clock":
       return { format: "24", view: "digital" };
     case "status":
-      return { items: [], method: "GET", expectStatus: 200 };
-    case "api":
-      return { url: "", method: "GET" };
-    case "infra":
-      return { path: "/", method: "GET", expectStatus: 200 };
+      return { mode: "checks", items: [], method: "GET", expectStatus: 200 };
     case "container":
       return { mode: "single", resources: "numbers", items: [] };
-    case "birthdays":
-      return { url: "" };
     case "system":
       return { resources: "numbers", metrics: [...SYSTEM_METRICS] };
     case "familee":
       return { connectionId: "", days: 14 };
+    case "homeassistant":
+      return { connectionId: "", entities: [] };
   }
 }
 

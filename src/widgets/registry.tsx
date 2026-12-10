@@ -2,12 +2,10 @@
 
 import type { ConnectionOption } from "@/components/grid/grid-board";
 import type { WidgetType } from "@/lib/widgets";
-import { ApiWidget } from "@/widgets/api";
-import { BirthdaysWidget } from "@/widgets/birthdays";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { FamileeWidget } from "@/widgets/familee";
-import { InfraWidget } from "@/widgets/infra";
+import { HomeAssistantWidget } from "@/widgets/homeassistant";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
 import { StatusWidget } from "@/widgets/status";
@@ -17,13 +15,11 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   link: "Ссылка",
   note: "Заметка",
   clock: "Часы",
-  status: "Аптайм",
-  api: "API",
-  infra: "Инфра",
+  status: "Статус",
   container: "Контейнер",
-  birthdays: "Дни рождения",
   system: "Система",
-  familee: "familee",
+  familee: "Familee",
+  homeassistant: "Home Assistant",
 };
 
 export function WidgetView({
@@ -47,17 +43,13 @@ export function WidgetView({
       return <ClockWidget config={config} />;
     case "status":
       return <StatusWidget config={config} id={id} />;
-    case "api":
-      return <ApiWidget config={config} />;
-    case "infra":
-      return <InfraWidget config={config} />;
     case "container":
       return <ContainerWidget config={config} />;
-    case "birthdays":
-      return <BirthdaysWidget config={config} />;
     case "system":
       return <SystemWidget config={config} connections={connections} />;
     case "familee":
       return <FamileeWidget config={config} />;
+    case "homeassistant":
+      return <HomeAssistantWidget config={config} />;
   }
 }

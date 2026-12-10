@@ -306,6 +306,33 @@
     "statusUsed": "Used",
     "statusExpired": "Expired"
   },
+  "homeassistant": {
+    "empty": "Pick a connection and devices",
+    "unreachable": "Home Assistant is unreachable",
+    "on": "On",
+    "off": "Off",
+    "unavailable": "Unavailable",
+    "noConnection": "Add a Home Assistant connection in Settings → Connections.",
+    "devices": "Devices",
+    "search": "Search devices",
+    "selected": "Selected: {count}",
+    "none": "Nothing found"
+  },
+  "status": {
+    "mode": "Mode",
+    "modeChecks": "Checks",
+    "modeService": "Service",
+    "modeResponse": "Response",
+    "available": "Available",
+    "needsSignIn": "Sign-in required",
+    "unavailable": "Unavailable",
+    "checking": "Checking…",
+    "noAddresses": "No addresses",
+    "checkError": "Check failed",
+    "noConnection": "No connection selected",
+    "service": "Service",
+    "requestError": "The request failed"
+  },
   "settings": {
     "title": "Settings",
     "subtitle": "Pages, connections and dashboard access.",

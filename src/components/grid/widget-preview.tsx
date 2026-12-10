@@ -1,0 +1,104 @@
+import type { WidgetType } from "@/lib/widgets";
+
+/**
+ * HomeHub — a schematic of a widget for the "Add widget" picker.
+ *
+ * A few muted shapes that hint at what the widget shows, so the cards are told apart at a glance
+ * instead of by name only. Purely decorative: the name under the card is what a reader uses.
+ */
+
+function Line({ className = "" }: { className?: string }) {
+  return <span className={`block h-1.5 rounded-full bg-base-content/20 ${className}`} />;
+}
+
+/** A list row: a dot and a line (a check, a birthday, a device). */
+function Row() {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="size-3 shrink-0 rounded-full bg-base-content/25" />
+      <Line className="w-full" />
+    </span>
+  );
+}
+
+/** The availability bar of the status widget. */
+function Bars() {
+  return (
+    <span className="flex h-4 items-stretch gap-[2px]">
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((slot) => (
+        <span key={slot} className="flex-1 rounded-[2px] bg-base-content/20" />
+      ))}
+    </span>
+  );
+}
+
+export function WidgetPreview({ type }: { type: WidgetType }) {
+  switch (type) {
+    case "link":
+      return (
+        <div className="flex items-center gap-1.5">
+          <span className="size-5 rounded bg-base-content/25" />
+          <span className="size-5 rounded bg-base-content/20" />
+          <span className="size-5 rounded bg-base-content/15" />
+        </div>
+      );
+    case "note":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Line className="w-full" />
+          <Line className="w-5/6" />
+          <Line className="w-2/3" />
+        </div>
+      );
+    case "clock":
+      return (
+        <svg viewBox="0 0 24 24" className="size-8 text-base-content/30" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path
+            d="M12 6.5V12l3.5 2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case "status":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Row />
+          <Bars />
+        </div>
+      );
+    case "container":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <span className="h-4 rounded bg-base-content/20" />
+          <Bars />
+        </div>
+      );
+    case "familee":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Row />
+          <Row />
+        </div>
+      );
+    case "homeassistant":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "system":
+      return (
+        <div className="flex items-end gap-1.5">
+          <span className="h-6 flex-1 rounded bg-base-content/20" />
+          <span className="h-4 flex-1 rounded bg-base-content/25" />
+          <span className="h-8 flex-1 rounded bg-base-content/20" />
+        </div>
+      );
+  }
+}

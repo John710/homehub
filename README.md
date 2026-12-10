@@ -18,8 +18,8 @@ connections, invites).
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
   (1/6/12 columns); the pages sit in the top bar and switch in one click.
-- Widgets: link, note, clock, status (uptime), api, infra, container (Docker),
-  system (host CPU/RAM/disks/load/uptime), birthdays, familee (integration).
+- Widgets: link, note, clock, status (checks · service · response), container (Docker),
+  system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (devices).
 - The “System” widget reads host metrics; the compose file mounts the host root
   read-only (`/:/host:ro`) so it lists every disk, not only the root one. Which
   metrics to show is chosen per widget.

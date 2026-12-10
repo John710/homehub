@@ -64,6 +64,20 @@
       "when": 1765414800000,
       "tag": "0008_system_host_history",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1765418400000,
+      "tag": "0009_status_modes",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1765422000000,
+      "tag": "0010_birthdays_to_familee",
+      "breakpoints": true
     }
   ]
 }
