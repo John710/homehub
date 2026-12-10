@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 import { Sparkline } from "@/widgets/sparkline";
 
 interface SystemStats {
@@ -69,11 +70,12 @@ function Stat({
 }
 
 /** A small card without a bar: load average, uptime. */
-function InfoCard({ label, value }: { label: string; value: string }) {
+function InfoCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
       <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
       <span className="truncate font-medium text-sm tabular-nums">{value}</span>
+      {sub && <span className="truncate text-base-content/50 text-[10px]">{sub}</span>}
     </div>
   );
 }
@@ -115,8 +117,6 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
       </div>
     );
   }
-
-  const loadValue = `${stats.load1.toFixed(2)} · ${stats.load5.toFixed(2)} · ${stats.load15.toFixed(2)}`;
 
   return (
     <div className="flex h-full flex-col gap-2 p-2">
@@ -168,7 +168,13 @@ export function SystemWidget({ config }: { config: Record<string, unknown> }) {
       )}
 
       <div className="mt-auto grid grid-cols-2 gap-2">
-        <InfoCard label={t("system.load")} value={loadValue} />
+        <Tooltip label={t("system.loadHint")} className="min-w-0">
+          <InfoCard
+            label={t("system.load")}
+            value={stats.load1.toFixed(2)}
+            sub={`${stats.load5.toFixed(2)} · ${stats.load15.toFixed(2)}`}
+          />
+        </Tooltip>
         <InfoCard label={t("system.uptime")} value={formatUptime(stats.uptime)} />
       </div>
     </div>

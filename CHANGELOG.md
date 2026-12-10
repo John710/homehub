@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.6] — 2026-12-10
+
+### Changed
+
+- “System” widget: the load card is compact (1-minute value large, 5/15 minutes small) with a
+  hint explaining load average; the charts are shorter.
+
 ## [0.4.5] — 2026-12-10
 
 ### Changed

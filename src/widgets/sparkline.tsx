@@ -43,7 +43,7 @@ export function Sparkline({
   const chart = (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className={horizontal ? "h-8 w-full" : "h-6 w-full"}
+      className={horizontal ? "h-5 w-full" : "h-6 w-full"}
       preserveAspectRatio="none"
       aria-hidden="true"
     >
@@ -74,7 +74,7 @@ export function Sparkline({
 
   if (horizontal) {
     return (
-      <div className="flex items-center gap-3 rounded-box border border-base-300 bg-base-200/50 px-3 py-1.5">
+      <div className="flex items-center gap-3 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
         <div className="flex w-20 shrink-0 flex-col">
           <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
           <span className="font-medium text-xs tabular-nums">{value}</span>
