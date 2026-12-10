@@ -687,7 +687,7 @@ function Fields({
               className={inputClass}
               type="number"
               min={1}
-              max={90}
+              max={365}
               value={form.days}
               onChange={(e) => set("days", e.target.value)}
             />
