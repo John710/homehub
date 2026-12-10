@@ -8,9 +8,13 @@ import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
 import { WidgetEditor } from "./widget-editor";
 
-const iconButtonClass = "btn btn-ghost btn-xs";
+const actionButtonClass =
+  "btn btn-circle btn-xs border-base-300 bg-base-100/90 shadow-sm backdrop-blur-sm";
 
-/** Карточка виджета. Шапка с ручкой/кнопками видна только в режиме правки. */
+/**
+ * Карточка виджета. Постоянной шапки нет: в режиме правки при наведении сверху
+ * появляется название виджета (за него можно тянуть) и кнопки правки/удаления.
+ */
 export function WidgetCard({
   widget,
   connections,
@@ -34,8 +38,8 @@ export function WidgetCard({
   }
 
   return (
-    <div className="relative h-full">
-      {/* Карточка виджета неизменна в обоих режимах; панель правки висит над ней. */}
+    <div className="group relative h-full">
+      {/* Карточка виджета неизменна в обоих режимах. */}
       <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
         <div className="min-h-0 flex-1 overflow-auto p-1">
           <WidgetView type={widget.type} config={widget.config} id={widget.id} />
@@ -43,14 +47,14 @@ export function WidgetCard({
       </div>
 
       {editing && (
-        <div className="widget-handle absolute inset-x-0 bottom-full z-20 mb-1 flex cursor-grab items-center justify-between gap-2 rounded-md border border-base-300 bg-base-100 px-2 py-1 shadow-sm">
-          <span className="truncate text-base-content/60 text-xs font-medium">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+          <span className="widget-handle cursor-grab truncate rounded bg-base-100/90 px-2 py-0.5 font-medium text-xs shadow-sm backdrop-blur-sm">
             {WIDGET_LABELS[widget.type]}
           </span>
-          <span className="widget-no-drag flex gap-1">
+          <span className="widget-no-drag flex shrink-0 gap-1">
             <button
               type="button"
-              className={iconButtonClass}
+              className={actionButtonClass}
               title={t("builder.edit")}
               onClick={() => setOpenEditor(true)}
             >
@@ -58,7 +62,7 @@ export function WidgetCard({
             </button>
             <button
               type="button"
-              className={`${iconButtonClass} text-error`}
+              className={`${actionButtonClass} text-error`}
               title={t("builder.delete")}
               onClick={() => void remove()}
             >

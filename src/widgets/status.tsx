@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 import type { UptimeHistoryItem, UptimeState } from "@/lib/uptime";
 
 const POLL_MS = 60_000;
@@ -106,16 +107,20 @@ export function StatusWidget({ id }: { config: Record<string, unknown>; id?: str
                   );
                 }
                 return (
-                  <span
+                  <Tooltip
                     // biome-ignore lint/suspicious/noArrayIndexKey: слоты шкалы не переупорядочиваются
                     key={`${sample.at}-${index}`}
-                    className={`flex-1 rounded-[2px] transition-opacity hover:opacity-70 ${sampleClass(
-                      sample.state,
-                    )}`}
-                    title={`${stateLabel(sample.state)}${
+                    className="flex-1"
+                    label={`${stateLabel(sample.state)}${
                       sample.status ? ` (${sample.status})` : ""
                     } · ${new Date(sample.at).toLocaleString()}`}
-                  />
+                  >
+                    <span
+                      className={`block h-full w-full rounded-[2px] transition-opacity hover:opacity-70 ${sampleClass(
+                        sample.state,
+                      )}`}
+                    />
+                  </Tooltip>
                 );
               })}
             </div>

@@ -78,6 +78,7 @@ export const configSchemas = {
         z.object({
           id: z.string().trim().min(1).max(200),
           name: z.string().trim().max(120).optional(),
+          description: z.string().trim().max(300).optional(),
           icon: z.string().trim().max(400).optional(),
           url: z.string().trim().max(2000).optional(),
         }),

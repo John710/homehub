@@ -9,12 +9,13 @@ import { type AuthType, buildAuth } from "@/lib/connections";
 import { decryptSecret } from "@/lib/crypto";
 import { computeStats, normalizeContainer, type RawContainer } from "@/lib/docker";
 import { HttpError, httpRequest } from "@/lib/http";
+import { checkUpdate } from "@/lib/registry";
 import { SsrfError } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
 
 const bodySchema = z.object({
   connectionId: z.string().min(1),
-  op: z.enum(["list", "inspect", "stats", "action", "version"]),
+  op: z.enum(["list", "inspect", "stats", "action", "version", "update"]),
   id: z.string().trim().max(200).optional(),
   action: z.enum(["start", "stop", "restart"]).optional(),
 });
@@ -54,7 +55,10 @@ export async function POST(request: Request) {
   }
   const connection = conn;
 
-  if ((op === "inspect" || op === "stats" || op === "action") && (!id || !ID_RE.test(id))) {
+  if (
+    (op === "inspect" || op === "stats" || op === "action" || op === "update") &&
+    (!id || !ID_RE.test(id))
+  ) {
     return NextResponse.json({ error: "VALIDATION", message: "Некорректный id" }, { status: 400 });
   }
   if (op === "action" && !action) {
@@ -102,6 +106,25 @@ export async function POST(request: Request) {
       case "stats": {
         const raw = await call(`/containers/${id}/stats?stream=false`);
         return NextResponse.json({ stats: computeStats(raw) });
+      }
+      case "update": {
+        const inspect = (await call(`/containers/${id}/json`)) as {
+          Config?: { Image?: string };
+        };
+        const image = inspect?.Config?.Image ?? "";
+        if (!image) {
+          return NextResponse.json({
+            update: { supported: false, updateAvailable: false, current: null, latest: null },
+          });
+        }
+        let repoDigests: string[] = [];
+        try {
+          const info = (await call(`/images/${image}/json`)) as { RepoDigests?: string[] };
+          repoDigests = info?.RepoDigests ?? [];
+        } catch {
+          repoDigests = [];
+        }
+        return NextResponse.json({ update: await checkUpdate(image, repoDigests) });
       }
       case "action": {
         await call(`/containers/${id}/${action}`, "POST");

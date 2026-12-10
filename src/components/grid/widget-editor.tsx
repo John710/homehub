@@ -187,12 +187,14 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
             const item = (it ?? {}) as {
               id?: unknown;
               name?: unknown;
+              description?: unknown;
               icon?: unknown;
               url?: unknown;
             };
             return {
               id: item.id ? String(item.id) : "",
               name: item.name ? String(item.name) : "",
+              description: item.description ? String(item.description) : "",
               icon: item.icon ? String(item.icon) : "",
               url: item.url ? String(item.url) : "",
             };
@@ -270,6 +272,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         .map((row) => ({
           id: row.id,
           name: row.name?.trim() ? row.name : undefined,
+          description: row.description?.trim() ? row.description : undefined,
           icon: row.icon?.trim() ? row.icon : undefined,
           url: normalizeUrl(row.url ?? "") || undefined,
         }));
@@ -601,6 +604,7 @@ function Fields({
 interface ContainerRow {
   id: string;
   name: string;
+  description: string;
   icon: string;
   url: string;
   image?: string;
@@ -620,6 +624,7 @@ function parseRows(value: string): ContainerRow[] {
       return (parsed as ContainerRow[]).map((row) => ({
         id: String(row.id ?? ""),
         name: row.name ? String(row.name) : "",
+        description: row.description ? String(row.description) : "",
         icon: row.icon ? String(row.icon) : "",
         url: row.url ? String(row.url) : "",
         image: row.image ? String(row.image) : undefined,
@@ -799,6 +804,7 @@ function ContainerFields({
     const row: ContainerRow = {
       id,
       name: container.name,
+      description: "",
       icon: "",
       url: "",
       image: container.image,
@@ -862,7 +868,7 @@ function ContainerFields({
                 </button>
               </div>
               <label className={labelClass}>
-                <span className="text-base-content/60">Название</span>
+                <span className="text-base-content/60">{t("container.name")}</span>
                 <input
                   className={inputClass}
                   value={row.name}
@@ -876,7 +882,21 @@ function ContainerFields({
                 />
               </label>
               <label className={labelClass}>
-                <span className="text-base-content/60">Ссылка на веб-интерфейс</span>
+                <span className="text-base-content/60">{t("container.description")}</span>
+                <input
+                  className={inputClass}
+                  value={row.description}
+                  onChange={(e) =>
+                    commit(
+                      rowsRef.current.map((r) =>
+                        r.id === row.id ? { ...r, description: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("container.webUi")}</span>
                 <input
                   className={inputClass}
                   placeholder="https://…"
