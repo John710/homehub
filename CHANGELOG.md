@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.27] — 2026-12-10
+
+### Changed
+
+- **The reading of a Home Assistant sensor now fills its card**: in the "charts" view the current
+  value is drawn across the whole card, over the chart, instead of a small number in the corner
+  (`Sparkline` gained an `overlay` mode).
+- **"Sign out" is red in the profile menu**, as in the other apps of the household.
+
 ## [0.4.26] — 2026-12-10
 
 ### Changed

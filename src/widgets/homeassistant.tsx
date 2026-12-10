@@ -235,21 +235,24 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
     }
 
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-2">
+      <div className="flex h-full min-h-0 flex-col gap-1 p-2">
         <Tooltip label={single.entityId}>
-          <span className="max-w-full truncate text-base-content/60 text-sm">{single.name}</span>
+          <span className="max-w-full shrink-0 truncate text-center text-base-content/60 text-sm">
+            {single.name}
+          </span>
         </Tooltip>
         {resources === "charts" ? (
-          <div className="w-full px-1">
+          <div className="min-h-0 w-full flex-1">
             <Sparkline
               points={history}
               label=""
               value={reading(single)}
-              svgClassName="block h-20 w-full"
+              overlay
+              svgClassName="block h-full w-full"
             />
           </div>
         ) : (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-1 items-center justify-center gap-2">
             <SensorIcon deviceClass={single.deviceClass} className="size-8 text-base-content/45" />
             <span className="font-semibold text-3xl tabular-nums">{reading(single)}</span>
           </span>
