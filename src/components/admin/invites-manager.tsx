@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import type { InviteSummary } from "@/lib/invites";
 
@@ -32,6 +32,14 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
   const [days, setDays] = useState("0");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The invite link is absolute, so it needs the origin, which is known only in the browser.
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => setOrigin(window.location.origin), []);
+
+  function inviteLink(code: string): string {
+    return `${origin}/invite/${code}`;
+  }
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,7 +107,7 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
               className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2"
             >
               <div className="flex min-w-0 flex-col gap-1">
-                <code className="truncate text-sm">{inv.code}</code>
+                <code className="truncate text-sm">{inviteLink(inv.code)}</code>
                 <span className="flex items-center gap-2 text-base-content/60 text-xs">
                   {inv.role}
                   <span className={STATUS_BADGE[inv.status]}>{t(STATUS_LABELS[inv.status])}</span>
@@ -109,9 +117,9 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
                 <button
                   type="button"
                   className={ghostButtonClass}
-                  onClick={() => void navigator.clipboard.writeText(inv.code)}
+                  onClick={() => void navigator.clipboard.writeText(inviteLink(inv.code))}
                 >
-                  {t("invites.copy")}
+                  {t("invites.copyLink")}
                 </button>
                 <button
                   type="button"

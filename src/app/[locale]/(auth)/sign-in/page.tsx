@@ -19,10 +19,10 @@ export default async function LoginPage({
   const { locale } = await params;
   const { next } = await searchParams;
 
-  // Like Familee, there is no public registration: on a fresh install the first administrator is
-  // sent straight to the setup form, and everybody else joins through an invite code.
+  // Like familee, there is no public registration: on a fresh install the first administrator is
+  // sent straight to the setup form, and everybody else joins through an invite link.
   const [{ value: userCount }] = await db.select({ value: count() }).from(user);
-  if (userCount === 0) redirect({ href: "/register", locale });
+  if (userCount === 0) redirect({ href: "/setup", locale });
 
   return <LoginForm next={safeNextPath(next)} />;
 }
