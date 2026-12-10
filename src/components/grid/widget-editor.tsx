@@ -6,6 +6,7 @@ import { HostIcon } from "@/components/host-icon";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { isHaPickableDomain } from "@/lib/homeassistant";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS, isHostType } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
@@ -1000,12 +1001,14 @@ function HomeAssistantFields({
   }
 
   const term = query.trim().toLowerCase();
+  // Only switches and sensors are offered: an installation has hundreds of automations and updates.
+  const pickable = available.filter((entity) => isHaPickableDomain(entity.domain));
   const shown = term
-    ? available.filter(
+    ? pickable.filter(
         (entity) =>
           entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
       )
-    : available;
+    : pickable;
 
   return (
     <div className="flex flex-col gap-3">

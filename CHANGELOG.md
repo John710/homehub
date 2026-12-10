@@ -5,6 +5,19 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.18] — 2026-12-10
+
+### Added
+
+- “Home Assistant” widget: a switch-like device (light, switch, input_boolean, fan) shows a button
+  that toggles it, and a sensor shows its reading with an icon for its kind (temperature, humidity,
+  battery, power, …).
+
+### Changed
+
+- “Home Assistant” widget: the picker offers only switches and sensors, so the hundreds of
+  automations, updates and scripts no longer drown the useful devices.
+
 ## [0.4.17] — 2026-12-10
 
 ### Added
