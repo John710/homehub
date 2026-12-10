@@ -16,7 +16,7 @@ function tickClass(angle: number): string {
 }
 
 /** Радиус, на котором рисуется число текущего часа (центр 50,50). */
-const NUMBER_RADIUS = 30;
+const NUMBER_RADIUS = 38;
 
 /** Координаты числа на циферблате (12 — вверху, по часовой стрелке). */
 function hourPosition(hour: number): { x: number; y: number } {
@@ -85,18 +85,21 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
               className="fill-base-200 stroke-base-300"
               strokeWidth="1"
             />
-            {TICKS.map((angle) => (
-              <line
-                key={angle}
-                x1="50"
-                y1="8"
-                x2="50"
-                y2="14"
-                className={tickClass(angle)}
-                strokeWidth="2"
-                transform={`rotate(${angle} 50 50)`}
-              />
-            ))}
+            {TICKS.map((angle) =>
+              // Метку текущего часа заменяет цифра.
+              angle === (hourNumber % 12) * 30 ? null : (
+                <line
+                  key={angle}
+                  x1="50"
+                  y1="8"
+                  x2="50"
+                  y2="14"
+                  className={tickClass(angle)}
+                  strokeWidth="2"
+                  transform={`rotate(${angle} 50 50)`}
+                />
+              ),
+            )}
             <text
               x={marker.x}
               y={marker.y}
