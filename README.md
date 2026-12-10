@@ -64,6 +64,24 @@ restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
 > `BASE_URL` must match the address the dashboard is opened at: better-auth
 > checks the request origin.
 
+## Images
+
+Releases are published to the GitHub Container Registry for **linux/amd64 and
+linux/arm64** — the same tag installs on a server and on a Raspberry Pi:
+
+```bash
+docker pull ghcr.io/john710/homehub:latest
+```
+
+A version tag (`vX.Y.Z`, matching `package.json`) builds and publishes `X.Y.Z`,
+`X.Y` and `latest` (see `.github/workflows/docker.yml`). Each architecture is
+built on a runner of that architecture; the digests are joined into one manifest
+list. To build both architectures locally:
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 -t homehub:test .
+```
+
 ## Remote hosts (agent)
 
 The “System” widget can show another machine (a Raspberry Pi, a NAS, a second
