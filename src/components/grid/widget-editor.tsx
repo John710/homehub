@@ -217,7 +217,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "birthdays":
       return { url: get("url"), title: get("title") };
     case "system":
-      return {};
+      return { resources: get("resources") || "numbers" };
     case "familee":
       return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
   }
@@ -305,7 +305,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "birthdays":
       return { url: form.url, title: optional(form.title) };
     case "system":
-      return {};
+      return { resources: form.resources || "numbers" };
     case "familee":
       return {
         connectionId: optional(form.connectionId),
@@ -657,7 +657,19 @@ function Fields({
         </>
       );
     case "system":
-      return <p className="text-base-content/60 text-xs">{t("system.hint")}</p>;
+      return (
+        <label className={labelClass}>
+          <span className="text-base-content/60">{t("system.resources")}</span>
+          <select
+            className={inputClass}
+            value={form.resources}
+            onChange={(e) => set("resources", e.target.value)}
+          >
+            <option value="numbers">{t("system.numbers")}</option>
+            <option value="charts">{t("system.charts")}</option>
+          </select>
+        </label>
+      );
     case "familee":
       return (
         <>

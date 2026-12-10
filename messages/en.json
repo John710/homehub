@@ -205,7 +205,10 @@
     "uptime": "Uptime",
     "cores": "cores",
     "loading": "Loading…",
-    "hint": "Host metrics: CPU, memory, disk, load and uptime."
+    "hint": "Host metrics: CPU, memory, disk, load and uptime.",
+    "resources": "Metrics",
+    "numbers": "Numbers",
+    "charts": "Charts"
   },
   "familee": {
     "noConnection": "Select a familee connection",

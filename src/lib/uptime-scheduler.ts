@@ -1,5 +1,6 @@
 import { runContainerStatsChecks } from "@/lib/container-stats";
 import { runImageChecks } from "@/lib/image-updates";
+import { sampleSystemStat } from "@/lib/system-stats";
 import { runAllChecks } from "@/lib/uptime-service";
 
 /**
@@ -50,6 +51,7 @@ export function startUptimeScheduler(): void {
     runningStats = true;
     try {
       await runContainerStatsChecks();
+      sampleSystemStat();
     } catch {
       // молча: следующий тик повторит
     } finally {

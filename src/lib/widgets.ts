@@ -94,7 +94,9 @@ export const configSchemas = {
     url: httpUrl,
     title: z.string().trim().max(120).optional(),
   }),
-  system: z.object({}),
+  system: z.object({
+    resources: z.enum(["numbers", "charts"]).default("numbers"),
+  }),
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),
     days: z.number().int().min(1).max(365).optional(),
@@ -159,7 +161,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "birthdays":
       return { url: "" };
     case "system":
-      return {};
+      return { resources: "numbers" };
     case "familee":
       return { connectionId: "", days: 14 };
   }

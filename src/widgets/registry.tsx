@@ -52,7 +52,7 @@ export function WidgetView({
     case "birthdays":
       return <BirthdaysWidget config={config} />;
     case "system":
-      return <SystemWidget />;
+      return <SystemWidget config={config} />;
     case "familee":
       return <FamileeWidget config={config} />;
   }
