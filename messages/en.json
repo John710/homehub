@@ -217,6 +217,7 @@
     "cores": "cores",
     "loading": "Loading…",
     "hint": "Host metrics: CPU, memory, disk, load and uptime.",
+    "loadHint": "Load average: the average number of processes waiting/running on the CPU over 1, 5 and 15 minutes.",
     "resources": "Metrics",
     "numbers": "Numbers",
     "charts": "Charts"
