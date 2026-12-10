@@ -36,13 +36,6 @@ interface StatsInfo {
   memPercent: number;
 }
 
-interface UpdateInfo {
-  supported: boolean;
-  updateAvailable: boolean;
-  current: string | null;
-  latest: string | null;
-}
-
 const STATE_KEYS: Record<string, string> = {
   running: "container.state.running",
   exited: "container.state.exited",
@@ -51,9 +44,6 @@ const STATE_KEYS: Record<string, string> = {
   created: "container.state.created",
   dead: "container.state.dead",
 };
-
-/** Обновление образа проверяем не чаще раза в 6 часов. */
-const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 function readItems(config: Record<string, unknown>): ContainerItem[] {
   return Array.isArray(config.items) ? (config.items as ContainerItem[]) : [];
@@ -129,11 +119,12 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
 
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [stats, setStats] = useState<StatsInfo | null>(null);
-  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updates, setUpdates] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
-  const lastUpdateRef = useRef(0);
+  // Контейнеры, для которых проверка уже запускалась в этой сессии (чтобы не долбить реестр).
+  const checkedRef = useRef<Set<string>>(new Set());
 
   const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
 
@@ -153,33 +144,52 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       const list = (data.containers as ContainerInfo[]) ?? [];
       setContainers(list);
       setError(null);
-      if (mode !== "single" || !target) return;
-      const found =
-        list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
-        null;
-      if (!found) {
-        setStats(null);
-        return;
+
+      // Статистика (режим одного контейнера).
+      if (mode === "single" && target) {
+        const found =
+          list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
+          null;
+        if (found && found.state === "running") {
+          const s = await dockerOp({ connectionId, op: "stats", id: found.id });
+          setStats((s.stats as StatsInfo) ?? null);
+        } else {
+          setStats(null);
+        }
       }
-      if (found.state === "running") {
-        const s = await dockerOp({ connectionId, op: "stats", id: found.id });
-        setStats((s.stats as StatsInfo) ?? null);
-      } else {
-        setStats(null);
+
+      // Сохранённые проверки обновлений.
+      const ids = items.map((item) => item.id);
+      const updateData = await dockerOp({ connectionId, op: "updates", ids });
+      const rows =
+        (updateData.updates as Array<{ containerId: string; updateAvailable: boolean }>) ?? [];
+      const map: Record<string, boolean> = {};
+      const present = new Set<string>();
+      for (const row of rows) {
+        map[row.containerId] = row.updateAvailable;
+        present.add(row.containerId);
       }
-      if (Date.now() - lastUpdateRef.current > UPDATE_INTERVAL_MS) {
-        lastUpdateRef.current = Date.now();
+      setUpdates((prev) => ({ ...prev, ...map }));
+
+      // Нет результата — запускаем проверку (например, только что добавили виджет).
+      for (const id of ids) {
+        if (present.has(id) || checkedRef.current.has(id)) continue;
+        checkedRef.current.add(id);
         try {
-          const u = await dockerOp({ connectionId, op: "update", id: found.id });
-          setUpdate((u.update as UpdateInfo) ?? null);
+          const r = await dockerOp({ connectionId, op: "update", id });
+          const available = (r.update as { updateAvailable?: boolean } | undefined)
+            ?.updateAvailable;
+          if (typeof available === "boolean") {
+            setUpdates((prev) => ({ ...prev, [id]: available }));
+          }
         } catch {
-          setUpdate(null);
+          // реестр недоступен — оставим без значка
         }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
     }
-  }, [connectionId, mode, target]);
+  }, [connectionId, mode, target, items]);
 
   useEffect(() => {
     void refresh();
@@ -242,6 +252,12 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
                     )}`}
                   />
                 </Tooltip>
+                {updates[item.id] && (
+                  <span
+                    className="absolute -top-0.5 -left-0.5 inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100"
+                    title={t("container.updateAvailable")}
+                  />
+                )}
               </span>
               <span className="line-clamp-2 text-xs">
                 {item.name || container?.name || item.id}
@@ -348,7 +364,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         />
       </div>
 
-      {update?.supported && update.updateAvailable && (
+      {updates[target.id] && (
         <div className="flex items-center gap-1 rounded-field bg-warning/15 px-2 py-1 text-warning text-xs">
           <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
           {t("container.updateAvailable")}

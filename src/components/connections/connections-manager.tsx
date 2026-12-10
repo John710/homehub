@@ -24,6 +24,17 @@ const AUTH_TYPE_LABELS: Record<AuthType, string> = {
 
 const CUSTOM = "__custom__";
 
+/** Варианты интервала автопроверки обновлений образов (минуты; 0 — вручную). */
+const INTERVAL_OPTIONS = [
+  { value: "0", key: "off" },
+  { value: "30", key: "30" },
+  { value: "60", key: "60" },
+  { value: "180", key: "180" },
+  { value: "360", key: "360" },
+  { value: "720", key: "720" },
+  { value: "1440", key: "1440" },
+] as const;
+
 type Kind = "infra" | "pack";
 type Preset = (typeof INFRA_PROVIDERS)[number] | (typeof INTEGRATION_PACKS)[number];
 
@@ -31,24 +42,28 @@ interface FormState {
   kind: Kind;
   providerId: string;
   custom: boolean;
+  name: string;
   baseUrl: string;
   authType: AuthType;
   secret: string;
   headerName: string;
   paramName: string;
   username: string;
+  updateInterval: string;
 }
 
 const EMPTY_FORM: FormState = {
   kind: "infra",
   providerId: "",
   custom: false,
+  name: "",
   baseUrl: "",
   authType: "none",
   secret: "",
   headerName: "",
   paramName: "",
   username: "",
+  updateInterval: "360",
 };
 
 function formFromConnection(c: ConnectionSummary): FormState {
@@ -62,12 +77,14 @@ function formFromConnection(c: ConnectionSummary): FormState {
     kind,
     providerId: c.providerId,
     custom: kind === "pack" && !isPreset,
+    name: typeof extra.name === "string" ? extra.name : "",
     baseUrl: c.baseUrl,
     authType: c.authType,
     secret: "",
     headerName: typeof extra.headerName === "string" ? extra.headerName : "",
     paramName: typeof extra.paramName === "string" ? extra.paramName : "",
     username: typeof extra.username === "string" ? extra.username : "",
+    updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
   };
 }
 
@@ -111,6 +128,7 @@ export function ConnectionsManager({
       baseUrl: provider?.defaultBaseUrl ?? "",
       authType: provider?.authType ?? "none",
       headerName: provider?.defaultExtra.headerName ?? "",
+      updateInterval: providerId === "docker" ? prev.updateInterval || "360" : "",
     }));
   }
 
@@ -136,17 +154,22 @@ export function ConnectionsManager({
     setError(null);
   }
 
-  function buildExtra(): Record<string, string> {
+  function buildExtra(): Record<string, unknown> {
+    const extra: Record<string, unknown> = {};
+    if (form.name.trim()) extra.name = form.name.trim();
+    if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
     switch (form.authType) {
       case "apikey_header":
-        return form.headerName ? { headerName: form.headerName } : {};
+        if (form.headerName) extra.headerName = form.headerName;
+        break;
       case "token_query":
-        return form.paramName ? { paramName: form.paramName } : {};
+        if (form.paramName) extra.paramName = form.paramName;
+        break;
       case "basic":
-        return form.username ? { username: form.username } : {};
-      default:
-        return {};
+        if (form.username) extra.username = form.username;
+        break;
     }
+    return extra;
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -285,6 +308,15 @@ export function ConnectionsManager({
         )}
 
         <label className={labelClass}>
+          <span className={labelTextClass}>{t("connections.name")}</span>
+          <input
+            className={inputClass}
+            value={form.name}
+            onChange={(e) => set("name", e.target.value)}
+          />
+        </label>
+
+        <label className={labelClass}>
           <span className={labelTextClass}>{t("connections.baseUrl")}</span>
           <input
             className={inputClass}
@@ -293,6 +325,23 @@ export function ConnectionsManager({
             required
           />
         </label>
+
+        {form.kind === "infra" && form.providerId === "docker" && (
+          <label className={labelClass}>
+            <span className={labelTextClass}>{t("connections.updateInterval")}</span>
+            <select
+              className={selectClass}
+              value={form.updateInterval}
+              onChange={(e) => set("updateInterval", e.target.value)}
+            >
+              {INTERVAL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(`connections.interval.${opt.key}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {selectedPreset ? (
           <p className="text-base-content/60 text-sm">
@@ -393,14 +442,14 @@ export function ConnectionsManager({
             >
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-medium">
-                  {c.providerId}
+                  {typeof c.extra.name === "string" && c.extra.name ? c.extra.name : c.providerId}
                   {c.hasSecret ? ` · ${t("connections.hasSecret")}` : ""}
                 </span>
                 <span className="truncate text-base-content/60 text-xs">
                   {c.providerKind === "infra"
                     ? t("connections.kind.infra")
                     : t("connections.kind.app")}{" "}
-                  · {c.authType} · {c.baseUrl}
+                  · {c.providerId} · {c.authType} · {c.baseUrl}
                 </span>
               </div>
               <div className="flex gap-1">

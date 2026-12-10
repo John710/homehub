@@ -211,7 +211,18 @@
     "edit": "Edit",
     "delete": "Delete",
     "confirmDelete": "Delete the connection?",
-    "hasSecret": "secret set"
+    "hasSecret": "secret set",
+    "name": "Name",
+    "updateInterval": "Image update check",
+    "interval": {
+      "off": "Manual only",
+      "30": "Every 30 minutes",
+      "60": "Every hour",
+      "180": "Every 3 hours",
+      "360": "Every 6 hours",
+      "720": "Every 12 hours",
+      "1440": "Once a day"
+    }
   },
   "invites": {
     "title": "Invites",

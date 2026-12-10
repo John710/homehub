@@ -17,6 +17,7 @@ export interface ConnectionOption {
   id: string;
   providerId: string;
   baseUrl: string;
+  name?: string;
 }
 
 /** Каноническая раскладка (desktop). Узкие экраны — автоматический рефлоу. */
