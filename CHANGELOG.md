@@ -5,6 +5,20 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-12-10
+
+### Changed
+
+- Registration is gone for good, as in familee: the `/register` page, the registration-mode
+  setting and the `REGISTRATION_MODE` environment variable are removed. A fresh install opens
+  `/setup`, which creates the first administrator and then answers 404; the sign-in page sends
+  there while no user exists, and accounts are created only through an invite.
+
+### Added
+
+- `/invite/<code>` page: an invitee opens the link, enters a name, e-mail and password, and is
+  signed in. The Settings invite list now shows a copyable invite link.
+
 ## [0.4.2] — 2026-12-10
 
 ### Changed

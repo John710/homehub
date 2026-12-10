@@ -3,13 +3,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { InvitesManager } from "@/components/admin/invites-manager";
-import { SettingsForm } from "@/components/admin/settings-form";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { PagesManager } from "@/components/pages/pages-manager";
 import { db } from "@/db";
 import { integrationConnection, invite, page } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { getRegistrationMode } from "@/lib/config";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { toInviteSummary } from "@/lib/invites";
 import { ensureStartPage } from "@/lib/page-service";
@@ -49,7 +47,6 @@ export default async function SettingsPage() {
   }));
 
   const invites = admin ? await db.select().from(invite).orderBy(desc(invite.createdAt)) : [];
-  const mode = admin ? await getRegistrationMode() : null;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10">
@@ -69,17 +66,10 @@ export default async function SettingsPage() {
       </section>
 
       {admin && (
-        <>
-          <section className="flex flex-col gap-3">
-            <h2 className="font-semibold font-serif text-lg">{t("settings.registration")}</h2>
-            <SettingsForm initialMode={mode ?? "invite"} />
-          </section>
-
-          <section className="flex flex-col gap-3">
-            <h2 className="font-semibold font-serif text-lg">{t("invites.title")}</h2>
-            <InvitesManager initialInvites={invites.map(toInviteSummary)} />
-          </section>
-        </>
+        <section className="flex flex-col gap-3">
+          <h2 className="font-semibold font-serif text-lg">{t("invites.title")}</h2>
+          <InvitesManager initialInvites={invites.map(toInviteSummary)} />
+        </section>
       )}
     </div>
   );

@@ -15,7 +15,6 @@ const envSchema = z.object({
   AUTH_SECRET: z
     .string({ error: "AUTH_SECRET обязателен: openssl rand -base64 32" })
     .min(32, "AUTH_SECRET должен быть не короче 32 символов: openssl rand -base64 32"),
-  REGISTRATION_MODE: z.enum(["invite", "closed"]).default("invite"),
   ALLOW_PRIVATE_NETWORKS: z
     .enum(["true", "false"])
     .default("false")

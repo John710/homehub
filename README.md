@@ -13,9 +13,9 @@ connections, invites).
 
 - The dashboard starts empty — the user builds it.
 - Each user has their own pages, widgets, connections and secrets.
-- Sign-in/registration, OIDC (Authentik/Keycloak/Authelia), invites; the
-  registration mode is configured from the admin area.
-- The first registered user becomes the administrator.
+- Sign-in, OIDC (Authentik/Keycloak/Authelia) and invitations; a fresh install is
+  set up at `/setup`, everybody else joins through an invite link.
+- The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
   (1/6/12 columns) and page templates.
 - Widgets: link, note, clock, status (uptime), api, infra, container (Docker).
@@ -45,14 +45,15 @@ git clone <repo> && cd homehub
 docker compose up -d --build
 ```
 
-Open `http://localhost:3000` (or the host address) and **register** — **the first
-user becomes the administrator**. After that they create invites for others
-(Settings) and connect services (`/connections`).
+Open `http://localhost:3000` (or the host address) and create the first
+administrator at `/setup` — **the first user becomes the administrator**. After
+that they create invite links for others (Settings) and connect services
+(`/connections`).
 
 Secrets (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) are optional: if unset, the
 container generates them on first start and keeps them in `./data` (they survive
 restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
-`BASE_URL`, `REGISTRATION_MODE`, `HOST_PORT`, OIDC and the SSRF allowlist.
+`BASE_URL`, `HOST_PORT`, OIDC and the SSRF allowlist.
 
 > `BASE_URL` must match the address the dashboard is opened at: better-auth
 > checks the request origin.
@@ -73,7 +74,7 @@ Locally: code editor and git only.
 ```
 messages/        ru.json, en.json — translations
 src/
-  app/           (auth) sign-in/registration, (app) dashboard, api/*
+  app/           (auth) sign-in, setup, invite, (app) dashboard, api/*
   components/    layout/, providers/, profile/, auth/, pages/, connections/, grid/
   db/            index.ts, schema/ (auth, pages, connections, invites, settings)
   i18n/          localization

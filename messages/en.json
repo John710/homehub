@@ -21,17 +21,28 @@
     "noAccount": "No account?",
     "toRegister": "Register"
   },
-  "register": {
-    "title": "Sign up",
-    "subtitle": "Create a HomeHub account",
+  "setup": {
+    "title": "First-run setup",
+    "subtitle": "Create the administrator account. It will invite the others later.",
     "name": "Name",
-    "inviteCode": "Invite code",
+    "email": "Email",
+    "password": "Password",
+    "passwordConfirm": "Repeat password",
     "submit": "Create account",
-    "pending": "Creating…",
-    "haveAccount": "Already have an account?",
-    "toLogin": "Sign in",
-    "closed": "Registration is closed. Contact an administrator.",
-    "bootstrapNote": "You are the first user: this account will become the administrator."
+    "pending": "Creating…"
+  },
+  "invite": {
+    "title": "Invitation",
+    "subtitle": "Fill in your details to join HomeHub.",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordConfirm": "Repeat password",
+    "submit": "Accept invitation",
+    "pending": "Submitting…",
+    "invalid": "Invitation not found.",
+    "used": "This invitation has already been used.",
+    "expired": "This invitation has expired."
   },
   "signOut": "Sign out",
   "nav": {
@@ -264,6 +275,7 @@
     "roleAdmin": "Administrator",
     "expiresDays": "Expires (days, 0 — never)",
     "copy": "Copy",
+    "copyLink": "Copy link",
     "delete": "Delete",
     "confirmDelete": "Delete the invite?",
     "statusActive": "Active",
@@ -273,11 +285,6 @@
   "settings": {
     "title": "Settings",
     "subtitle": "Pages, connections and dashboard access.",
-    "registration": "Registration mode",
-    "mode": {
-      "invite": "By invitation",
-      "closed": "Closed"
-    },
     "save": "Save",
     "saved": "Saved",
     "adminOnly": "This section is for administrators."

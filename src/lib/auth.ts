@@ -6,12 +6,14 @@ import { genericOAuth } from "better-auth/plugins";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { invite, user as userTable, verification } from "@/db/schema";
-import { getRegistrationMode } from "@/lib/config";
 import { env } from "@/lib/env";
 
 /**
  * The first registered user becomes an administrator
  * (databaseHooks user.create.before).
+ *
+ * Accounts are created only by the first-run setup or from an invite: there is no public
+ * sign-up. This mirrors familee.
  *
  * The invite role is passed from the registration before-hook (where the code is known)
  * into databaseHooks through the `verification` table
@@ -68,7 +70,7 @@ async function findUsableInvite(code: string) {
   return inv;
 }
 
-/** Registration gate: invite | closed + the used-invite mark. */
+/** Registration gate: the first-run setup or a valid invite. */
 const registrationGate: BetterAuthPlugin = {
   id: "registration-gate",
   hooks: {
@@ -76,18 +78,11 @@ const registrationGate: BetterAuthPlugin = {
       {
         matcher: (ctx) => ctx.path === "/sign-up/email",
         handler: createAuthMiddleware(async (ctx) => {
-          const mode = await getRegistrationMode();
           const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
           const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
-          // The first user is created without an invite: this is the first-run setup, allowed
-          // whatever the mode says (there is no admin to issue an invite yet).
+          // The first user is created without an invite: this is the first-run setup
+          // (there is no admin to issue an invite yet).
           if (userCount === 0) return;
-          if (mode === "closed") {
-            throw APIError.from("FORBIDDEN", {
-              code: "REGISTRATION_CLOSED",
-              message: "Регистрация закрыта",
-            });
-          }
           const inv = await findUsableInvite(body.inviteCode ?? "");
           if (!inv) {
             throw APIError.from("BAD_REQUEST", {
