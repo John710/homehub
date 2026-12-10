@@ -5,6 +5,18 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.7] — 2026-12-10
+
+### Fixed
+
+- The “Birthdays”/“familee” widgets show an upstream error (for example HTTP 401 from an auth
+  proxy in front of the service) instead of a misleading “no birthdays”.
+
+### Changed
+
+- The analog clock in the 24-hour format shows the afternoon hours as 13..23 (colour by dial
+  position: 12 red, 3/6/9 green).
+
 ## [0.4.6] — 2026-12-10
 
 ### Changed
