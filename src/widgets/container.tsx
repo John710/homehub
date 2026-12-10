@@ -133,14 +133,14 @@ function Sparkline({
           .join(" ")
       : "";
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
         <span className="font-medium text-xs tabular-nums">{value}</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="h-8 w-full"
+        className="h-6 w-full"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
