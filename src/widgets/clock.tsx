@@ -59,8 +59,8 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const marker = hourPosition(hourNumber);
 
     return (
-      <Tooltip label={tooltip} className="flex h-full w-full">
-        <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+      <Tooltip label={tooltip} className="block h-full w-full">
+        <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
           {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
           <svg
             viewBox="0 0 100 100"
@@ -138,8 +138,8 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   }).format(now);
 
   return (
-    <Tooltip label={tooltip} className="flex h-full w-full">
-      <div className="hh-clock flex h-full flex-col items-center justify-center gap-1 p-1">
+    <Tooltip label={tooltip} className="block h-full w-full">
+      <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
         {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
         <span className="hh-clock-time font-semibold tabular-nums">{time}</span>
         <span className="hh-clock-extra text-base-content/60 text-xs">{date}</span>

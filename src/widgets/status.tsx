@@ -85,9 +85,9 @@ export function StatusWidget({ id }: { config: Record<string, unknown>; id?: str
                 className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${dot}`}
                 aria-hidden
               />
-              <span className="min-w-0 flex-1 truncate text-sm" title={item.url}>
-                {item.label || item.url}
-              </span>
+              <Tooltip label={item.url} className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{item.label || item.url}</span>
+              </Tooltip>
               <span className={`shrink-0 text-xs ${percentClass(item.percent)}`}>
                 {item.percent}%
               </span>
