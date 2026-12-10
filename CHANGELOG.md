@@ -9,8 +9,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **A HomeHub agent** (`agent/server.mjs`, image `ghcr.io/john710/homehub-agent`): a tiny service for
-  another host that reports its metrics and, optionally, its Docker API, behind a token.
+- **Remote hosts through the HomeHub agent** (a separate project, `homehub-agent`; image
+  `ghcr.io/john710/homehub-agent`): a tiny service for another host that reports its metrics and,
+  optionally, its Docker API, behind a token.
 - **Remote hosts in the “System” widget:** choose “This host” or an agent connection in the widget
   settings; every host keeps its own history (`0008_system_host_history`).
 - **Agent connections** in the settings: the machine type (server, Raspberry Pi, NAS, router,

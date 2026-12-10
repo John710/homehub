@@ -3,6 +3,7 @@ import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { imageUpdate, integrationConnection, widget } from "@/db/schema";
 import { imageRepoDigests, inspectContainer } from "@/lib/docker-api";
+import { AGENT_PROVIDER_ID } from "@/lib/infra";
 import { checkUpdate, type UpdateCheck } from "@/lib/registry";
 import { safeJson } from "@/lib/tenant";
 
