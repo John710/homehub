@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.13] — 2026-12-10
+
+### Added
+
+- The icon gallery shows a delete button on hover (the same red cross the dashboard widgets use);
+  a used icon keeps its mark and cannot be removed.
+
 ## [0.4.12] — 2026-12-10
 
 ### Added

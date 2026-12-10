@@ -11,6 +11,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gallery, type GalleryItem } from "@/components/gallery";
+import { useConfirm } from "@/components/providers/confirm-provider";
 import { formatBytes } from "@/lib/format";
 
 interface UploadedFile {
@@ -30,6 +31,7 @@ export function ImageField({
   label?: string;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +67,23 @@ export function ImageField({
     } finally {
       setPending(false);
       if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function remove(item: GalleryItem) {
+    if (!(await confirm({ description: t("gallery.confirmDelete"), danger: true }))) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/uploads/${item.id}`, { method: "DELETE" });
+      if (res.status === 409) {
+        setError(t("gallery.inUseError"));
+        return;
+      }
+      if (!res.ok) throw new Error("request failed");
+      if (selectedName === item.id) onChange("");
+      await loadLibrary();
+    } catch {
+      setError(t("common.genericError"));
     }
   }
 
@@ -120,6 +139,7 @@ export function ImageField({
             items={items}
             selectedId={selectedName}
             onSelect={(item) => onChange(item.url)}
+            onDelete={(item) => void remove(item)}
             emptyLabel={t("field.noUploads")}
           />
         </div>

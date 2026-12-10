@@ -28,12 +28,12 @@ export function IconsManager({ initialFiles }: { initialFiles: IconFile[] }) {
   const [error, setError] = useState<string | null>(null);
 
   async function remove(item: GalleryItem) {
-    if (!(await confirm({ description: t("settings.icons.confirmDelete"), danger: true }))) return;
+    if (!(await confirm({ description: t("gallery.confirmDelete"), danger: true }))) return;
     setError(null);
     try {
       const res = await fetch(`/api/uploads/${item.id}`, { method: "DELETE" });
       if (res.status === 409) {
-        setError(t("settings.icons.inUseError"));
+        setError(t("gallery.inUseError"));
         return;
       }
       if (!res.ok) throw new Error("request failed");
