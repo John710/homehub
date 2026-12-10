@@ -92,8 +92,8 @@ export function GridBoard({
         gridEl.current,
       );
       if (!instance) return;
-      // В просмотре сетка статична: двигать и менять размер нельзя.
-      instance.setStatic(true);
+      // В просмотре сетка статична; если правку включили до инициализации — учитываем это.
+      instance.setStatic(!editingRef.current);
       grid.current = instance;
       // Существующие элементы приняты при инициализации; если нет — сделаем их сами.
       madeIds.current = new Set(widgetsRef.current.map((w) => w.id));

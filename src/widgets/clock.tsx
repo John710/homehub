@@ -5,8 +5,18 @@ import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
 
+/** Углы часовых меток (12 штук по 30°). Ключ — сам угол, чтобы не использовать индекс. */
+const TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+
+/** Цвет метки: 12 — красная, 3/6/9 — зелёные (как секундная стрелка), прочие — приглушённые. */
+function tickClass(angle: number): string {
+  if (angle === 0) return "stroke-error";
+  if (angle % 90 === 0) return "stroke-primary";
+  return "stroke-base-content/40";
+}
+
 /** Радиус, на котором рисуется число текущего часа (центр 50,50). */
-const NUMBER_RADIUS = 37;
+const NUMBER_RADIUS = 30;
 
 /** Координаты числа на циферблате (12 — вверху, по часовой стрелке). */
 function hourPosition(hour: number): { x: number; y: number } {
@@ -75,6 +85,18 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
               className="fill-base-200 stroke-base-300"
               strokeWidth="1"
             />
+            {TICKS.map((angle) => (
+              <line
+                key={angle}
+                x1="50"
+                y1="8"
+                x2="50"
+                y2="14"
+                className={tickClass(angle)}
+                strokeWidth="2"
+                transform={`rotate(${angle} 50 50)`}
+              />
+            ))}
             <text
               x={marker.x}
               y={marker.y}
