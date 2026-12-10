@@ -109,6 +109,18 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           </span>
         </div>
       );
+    case "finapp":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Line className="w-8" />
+          <Line className="w-6" />
+          <span className="flex gap-1">
+            {[0, 1, 2].map((row) => (
+              <span key={row} className="h-3 flex-1 rounded bg-base-content/15" />
+            ))}
+          </span>
+        </div>
+      );
     case "system":
       return (
         <div className="flex items-end gap-1.5">

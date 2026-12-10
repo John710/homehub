@@ -10,6 +10,7 @@ export const WIDGET_TYPES = [
   "familee",
   "homeassistant",
   "weather",
+  "finapp",
   "system",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
@@ -21,6 +22,17 @@ export function isWidgetType(value: unknown): value is WidgetType {
 /** The host metrics the "System" widget can show, in the order they are laid out. */
 export const SYSTEM_METRICS = ["cpu", "memory", "disk", "load", "uptime"] as const;
 export type SystemMetric = (typeof SYSTEM_METRICS)[number];
+
+/** The blocks the "finapp" widget can show, in the order they are laid out. */
+export const FINAPP_METRICS = [
+  "balance",
+  "month",
+  "categories",
+  "budgets",
+  "debts",
+  "upcoming",
+] as const;
+export type FinappMetric = (typeof FINAPP_METRICS)[number];
 
 const httpUrl = z
   .string()
@@ -122,6 +134,15 @@ export const configSchemas = {
     entityId: z.string().trim().max(255).optional(),
     title: z.string().trim().max(120).optional(),
   }),
+  finapp: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    /** summary: the chosen blocks · add: a small form that creates a transaction. */
+    mode: z.enum(["summary", "add"]).default("summary"),
+    metrics: z
+      .array(z.enum(FINAPP_METRICS))
+      .default(["balance", "month", "categories", "budgets", "debts", "upcoming"]),
+    title: z.string().trim().max(120).optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -182,6 +203,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { connectionId: "", entities: [], mode: "single", resources: "numbers" };
     case "weather":
       return { source: "openmeteo", view: "large" };
+    case "finapp":
+      return { connectionId: "", mode: "summary", metrics: [...FINAPP_METRICS] };
   }
 }
 

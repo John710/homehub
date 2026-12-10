@@ -5,6 +5,7 @@ import type { WidgetType } from "@/lib/widgets";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { FamileeWidget } from "@/widgets/familee";
+import { FinappWidget } from "@/widgets/finapp";
 import { HomeAssistantWidget } from "@/widgets/homeassistant";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
@@ -22,6 +23,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   familee: "Familee",
   homeassistant: "Home Assistant",
   weather: "Погода",
+  finapp: "FinApp",
 };
 
 export function WidgetView({
@@ -55,5 +57,7 @@ export function WidgetView({
       return <HomeAssistantWidget config={config} />;
     case "weather":
       return <WeatherWidget config={config} />;
+    case "finapp":
+      return <FinappWidget config={config} />;
   }
 }
