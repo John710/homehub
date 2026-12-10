@@ -194,6 +194,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         connectionId: get("connectionId"),
         mode: get("mode") || "single",
+        resources: get("resources") || "numbers",
         items: JSON.stringify(
           (Array.isArray(config.items) ? config.items : []).map((it) => {
             const item = (it ?? {}) as {
@@ -217,6 +218,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return { url: get("url"), title: get("title") };
     case "system":
       return {};
+    case "familee":
+      return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
   }
 }
 
@@ -292,12 +295,23 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           icon: row.icon?.trim() ? row.icon : undefined,
           url: normalizeUrl(row.url ?? "") || undefined,
         }));
-      return { connectionId: optional(form.connectionId), mode: form.mode || "single", items };
+      return {
+        connectionId: optional(form.connectionId),
+        mode: form.mode || "single",
+        resources: form.resources || "numbers",
+        items,
+      };
     }
     case "birthdays":
       return { url: form.url, title: optional(form.title) };
     case "system":
       return {};
+    case "familee":
+      return {
+        connectionId: optional(form.connectionId),
+        days: Number(form.days) || 14,
+        title: optional(form.title),
+      };
   }
 }
 
@@ -391,6 +405,7 @@ function Fields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const famileeConnections = connections.filter((c) => c.providerId === "familee");
   const [zones, setZones] = useState<string[]>([]);
   useEffect(() => {
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
@@ -643,6 +658,50 @@ function Fields({
       );
     case "system":
       return <p className="text-base-content/60 text-xs">{t("system.hint")}</p>;
+    case "familee":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {famileeConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {famileeConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">
+              Добавьте подключение familee в «Настройки → Подключения».
+            </p>
+          )}
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("familee.days")}</span>
+            <input
+              className={inputClass}
+              type="number"
+              min={1}
+              max={90}
+              value={form.days}
+              onChange={(e) => set("days", e.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+        </>
+      );
   }
 }
 
@@ -892,6 +951,18 @@ function ContainerFields({
         >
           <option value="single">Один контейнер</option>
           <option value="grid">Иконки</option>
+        </select>
+      </label>
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("container.resources")}</span>
+        <select
+          className={inputClass}
+          value={form.resources}
+          onChange={(e) => set("resources", e.target.value)}
+        >
+          <option value="numbers">{t("container.numbers")}</option>
+          <option value="charts">{t("container.charts")}</option>
         </select>
       </label>
 

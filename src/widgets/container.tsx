@@ -108,17 +108,82 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
   );
 }
 
+/** Спарклайн 0..100% для режима графиков. */
+function Sparkline({
+  points,
+  label,
+  value,
+  sub,
+}: {
+  points: number[];
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  const width = 100;
+  const height = 30;
+  const path =
+    points.length > 1
+      ? points
+          .map((point, index) => {
+            const x = (index / (points.length - 1)) * width;
+            const y = height - (Math.min(100, Math.max(0, point)) / 100) * height;
+            return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ")
+      : "";
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
+        <span className="font-medium text-xs tabular-nums">{value}</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-8 w-full"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {path ? (
+          <path
+            d={path}
+            className="stroke-primary"
+            fill="none"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : (
+          <line
+            x1="0"
+            y1={height - 2}
+            x2={width}
+            y2={height - 2}
+            className="stroke-base-content/20"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+      {sub && <span className="text-base-content/50 text-[10px]">{sub}</span>}
+    </div>
+  );
+}
+
 /** Виджет «Контейнеры»: один контейнер карточкой либо несколько иконками. */
 export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const connectionId =
     typeof config.connectionId === "string" && config.connectionId ? config.connectionId : "";
   const mode = config.mode === "grid" ? "grid" : "single";
+  const resources = config.resources === "charts" ? "charts" : "numbers";
   const items = readItems(config);
   const target = items[0];
 
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [stats, setStats] = useState<StatsInfo | null>(null);
+  const [history, setHistory] = useState<
+    Array<{ cpuPercent: number; memPercent: number; at: number }>
+  >([]);
   const [updates, setUpdates] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -151,8 +216,11 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
           null;
         if (found && found.state === "running") {
-          const s = await dockerOp({ connectionId, op: "stats", id: found.id });
+          const s = await dockerOp({ connectionId, op: "stats", id: target.id });
           setStats((s.stats as StatsInfo) ?? null);
+          setHistory(
+            (s.history as Array<{ cpuPercent: number; memPercent: number; at: number }>) ?? [],
+          );
         } else {
           setStats(null);
         }
@@ -365,17 +433,33 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         </div>
       </div>
 
-      <div className="mt-auto grid grid-cols-2 gap-2">
-        <StatCard
-          label={t("container.cpu")}
-          value={running && stats ? `${stats.cpuPercent.toFixed(1)}%` : "—"}
-        />
-        <StatCard
-          label={t("container.memory")}
-          value={running && stats ? formatBytes(stats.memUsed) : "—"}
-          sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
-        />
-      </div>
+      {resources === "charts" ? (
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <Sparkline
+            points={history.map((point) => point.cpuPercent)}
+            label={t("container.cpu")}
+            value={running && stats ? `${stats.cpuPercent.toFixed(1)}%` : "—"}
+          />
+          <Sparkline
+            points={history.map((point) => point.memPercent)}
+            label={t("container.memory")}
+            value={running && stats ? formatBytes(stats.memUsed) : "—"}
+            sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
+          />
+        </div>
+      ) : (
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          <StatCard
+            label={t("container.cpu")}
+            value={running && stats ? `${stats.cpuPercent.toFixed(1)}%` : "—"}
+          />
+          <StatCard
+            label={t("container.memory")}
+            value={running && stats ? formatBytes(stats.memUsed) : "—"}
+            sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
+          />
+        </div>
+      )}
 
       {updates[target.id] && (
         <div className="flex items-center gap-1 rounded-field bg-warning/15 px-2 py-1 text-warning text-xs">

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { loadHistory, recordStat } from "@/lib/container-stats";
 import {
   containerAction,
   containerStats,
@@ -77,8 +78,12 @@ export async function POST(request: Request) {
       }
       case "inspect":
         return NextResponse.json({ container: await inspectContainer(conn, id as string) });
-      case "stats":
-        return NextResponse.json({ stats: await containerStats(conn, id as string) });
+      case "stats": {
+        const containerId = id as string;
+        const stats = await containerStats(conn, containerId);
+        recordStat(conn.id, containerId, stats);
+        return NextResponse.json({ stats, history: loadHistory(conn.id, containerId) });
+      }
       case "action": {
         await containerAction(conn, id as string, action as "start" | "stop" | "restart");
         return NextResponse.json({ ok: true });

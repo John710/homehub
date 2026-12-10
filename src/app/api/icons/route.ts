@@ -14,6 +14,7 @@ import {
   searchIcons,
   selfhstIconUrl,
 } from "@/lib/selfhst";
+import { SERVICE_ICONS } from "@/lib/service-icons";
 import { SsrfError } from "@/lib/ssrf";
 import { uploadsDir } from "@/lib/uploads";
 
@@ -93,6 +94,10 @@ export async function POST(request: Request) {
 
   const ref = (parsed.data.ref ?? guessIconRef(parsed.data.image ?? "") ?? "").toLowerCase();
   if (!REF_RE.test(ref)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+
+  // Иконки наших сервисов уже есть локально — отдаём их без обращения к сети.
+  const builtin = SERVICE_ICONS[ref];
+  if (builtin) return NextResponse.json({ url: builtin, ref });
 
   const variant: IconVariant = parsed.data.variant ?? "default";
   const url = selfhstIconUrl(ref, "png", variant);

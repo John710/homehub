@@ -183,7 +183,10 @@
     "checking": "Checking…",
     "name": "Name",
     "description": "Description",
-    "webUi": "Web UI link"
+    "webUi": "Web UI link",
+    "resources": "Metrics",
+    "numbers": "Numbers",
+    "charts": "Charts"
   },
   "birthdays": {
     "today": "Today",
@@ -203,6 +206,10 @@
     "cores": "cores",
     "loading": "Loading…",
     "hint": "Host metrics: CPU, memory, disk, load and uptime."
+  },
+  "familee": {
+    "noConnection": "Select a familee connection",
+    "days": "Days ahead"
   },
   "connections": {
     "title": "Connections",

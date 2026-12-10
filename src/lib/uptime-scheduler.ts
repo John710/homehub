@@ -1,9 +1,10 @@
+import { runContainerStatsChecks } from "@/lib/container-stats";
 import { runImageChecks } from "@/lib/image-updates";
 import { runAllChecks } from "@/lib/uptime-service";
 
 /**
- * Фоновые планировщики: аптайм-проверки (раз в минуту) и проверки обновлений
- * образов контейнеров (раз в 5 минут; фактический интервал задаёт подключение).
+ * Фоновые планировщики: аптайм-проверки и снятие потребления контейнеров (раз в минуту),
+ * проверки обновлений образов (раз в 5 минут; фактический интервал задаёт подключение).
  * Запускается один раз при старте сервера (см. src/instrumentation.ts).
  */
 
@@ -14,6 +15,7 @@ const FIRST_RUN_DELAY_MS = 15_000;
 let started = false;
 let running = false;
 let runningImages = false;
+let runningStats = false;
 
 export function startUptimeScheduler(): void {
   if (started) return;
@@ -43,8 +45,22 @@ export function startUptimeScheduler(): void {
     }
   }
 
+  async function statTick() {
+    if (runningStats) return;
+    runningStats = true;
+    try {
+      await runContainerStatsChecks();
+    } catch {
+      // молча: следующий тик повторит
+    } finally {
+      runningStats = false;
+    }
+  }
+
   setTimeout(() => void tick(), FIRST_RUN_DELAY_MS).unref();
   setInterval(() => void tick(), INTERVAL_MS).unref();
   setTimeout(() => void imageTick(), FIRST_RUN_DELAY_MS + 5_000).unref();
   setInterval(() => void imageTick(), IMAGE_INTERVAL_MS).unref();
+  setTimeout(() => void statTick(), FIRST_RUN_DELAY_MS + 10_000).unref();
+  setInterval(() => void statTick(), INTERVAL_MS).unref();
 }
