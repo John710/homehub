@@ -1026,7 +1026,7 @@ function WeatherFields({
       })();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [query, chosen]);
 
   useEffect(() => {
     if (form.source !== "homeassistant" || !form.connectionId) {

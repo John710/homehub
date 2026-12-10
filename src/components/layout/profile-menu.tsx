@@ -8,7 +8,15 @@
  * so a list of many languages does not unfold at once.
  */
 
-import { Check, ChevronDown, Languages, Settings, UserRound } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleAlert,
+  Languages,
+  Settings,
+  Star,
+  UserRound,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
@@ -17,6 +25,7 @@ import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/remember-locale";
 import { routing } from "@/i18n/routing";
+import { ISSUES_URL, REPOSITORY_URL } from "@/lib/app-version";
 import { useDismissable } from "@/lib/use-dismissable";
 import { cn } from "@/lib/utils";
 
@@ -93,6 +102,28 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
                 <Settings className="size-4 text-base-content/60" aria-hidden="true" />
                 {t("nav.settings")}
               </Link>
+            </li>
+            <li>
+              <a
+                href={REPOSITORY_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 rounded-field px-3 py-2 text-sm transition-colors hover:bg-base-200"
+              >
+                <Star className="size-4 text-base-content/60" aria-hidden="true" />
+                {t("github.star")}
+              </a>
+            </li>
+            <li>
+              <a
+                href={ISSUES_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-3 rounded-field px-3 py-2 text-sm transition-colors hover:bg-base-200"
+              >
+                <CircleAlert className="size-4 text-base-content/60" aria-hidden="true" />
+                {t("github.issue")}
+              </a>
             </li>
             <li className="mt-1 border-base-300 border-t pt-1">
               <button
