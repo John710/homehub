@@ -167,6 +167,7 @@
     "view": {
       "list": "Список",
       "cards": "Карточки",
+      "icons": "Иконки",
       "digital": "Цифровые",
       "analog": "Аналоговые"
     },
@@ -319,6 +320,7 @@
     "mode": "Вид",
     "modeSingle": "Один",
     "modeList": "Несколько",
+    "modeIcons": "Иконки",
     "resources": "Показывать",
     "numbers": "Цифры",
     "charts": "График",

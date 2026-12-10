@@ -167,6 +167,7 @@
     "view": {
       "list": "List",
       "cards": "Cards",
+      "icons": "Icons",
       "digital": "Digital",
       "analog": "Analog"
     },
@@ -319,6 +320,7 @@
     "mode": "View",
     "modeSingle": "One",
     "modeList": "Several",
+    "modeIcons": "Icons",
     "resources": "Show",
     "numbers": "Numbers",
     "charts": "Chart",

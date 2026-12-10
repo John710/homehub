@@ -3,10 +3,11 @@
 /**
  * HomeHub — the "Home Assistant" widget.
  *
- * Two modes, as in the container widget:
+ * Three arrangements of the same entities, as in the container widget:
  *   · single — one entity, shown large: a switch becomes a big button, a sensor a big reading or a
  *     chart of its history;
- *   · list   — the chosen entities as rows, switches with a small button.
+ *   · list   — the chosen entities as rows, switches with a small button;
+ *   · icons  — square tiles in a grid, the name above the state ("on"/"off" for a switch).
  * The states come from /api/homeassistant and are refreshed every ten seconds; the long-lived token
  * stays on the server.
  */
@@ -16,6 +17,7 @@ import {
   BatteryMedium,
   Droplets,
   Gauge,
+  House,
   Power,
   Sun,
   Thermometer,
@@ -80,7 +82,10 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
   const t = useTranslations();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
-  const mode = config.mode === "list" ? "list" : "single";
+  const mode =
+    config.mode === "list" || config.mode === "icons"
+      ? (config.mode as "list" | "icons")
+      : "single";
   const resources = config.resources === "charts" ? "charts" : "numbers";
   const entityIds = useMemo(
     () =>
@@ -197,6 +202,14 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
     );
   }
 
+  /** The caption above the entities, with the mark of Home Assistant (as the familee widget). */
+  const caption = title ? (
+    <p className="flex shrink-0 items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
+      <House className="size-4 shrink-0" aria-hidden="true" />
+      <span className="truncate">{title}</span>
+    </p>
+  ) : null;
+
   // ── One entity, shown large ────────────────────────────────────────────────────────────────
   if (mode === "single") {
     if (!single) {
@@ -211,31 +224,35 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
 
     if (isHaSwitchDomain(single.domain)) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-3 p-2">
-          <Tooltip label={single.entityId}>
-            <span className="max-w-full truncate text-base-content/60 text-sm">{single.name}</span>
-          </Tooltip>
-          <button
-            type="button"
-            className={`btn btn-circle btn-lg ${on ? "btn-success" : "btn-ghost border-base-300"}`}
-            disabled={unavailable || pending === single.entityId}
-            onClick={() => void toggle(single)}
-          >
-            <Power className="size-8" />
-          </button>
-          <span className="font-medium text-sm">
-            {unavailable
-              ? t("homeassistant.unavailable")
-              : on
-                ? t("homeassistant.on")
-                : t("homeassistant.off")}
-          </span>
+        <div className="flex h-full flex-col gap-1 p-2">
+          {caption}
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
+            <Tooltip label={single.entityId}>
+              <span className="max-w-full truncate text-base-content/60 text-sm">{single.name}</span>
+            </Tooltip>
+            <button
+              type="button"
+              className={`btn btn-circle btn-lg ${on ? "btn-success" : "btn-ghost border-base-300"}`}
+              disabled={unavailable || pending === single.entityId}
+              onClick={() => void toggle(single)}
+            >
+              <Power className="size-8" />
+            </button>
+            <span className="font-medium text-sm">
+              {unavailable
+                ? t("homeassistant.unavailable")
+                : on
+                  ? t("homeassistant.on")
+                  : t("homeassistant.off")}
+            </span>
+          </div>
         </div>
       );
     }
 
     return (
       <div className="flex h-full min-h-0 flex-col gap-1 p-2">
+        {caption}
         <Tooltip label={single.entityId}>
           <span className="max-w-full shrink-0 truncate text-center text-base-content/60 text-sm">
             {single.name}
@@ -261,14 +278,77 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
     );
   }
 
+  // ── Several entities as tiles (as the container widget draws its services) ──────────────────
+  if (mode === "icons") {
+    return (
+      <div className="flex h-full flex-col gap-1">
+        {caption}
+        <div className="hh-links grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(76px,1fr))] content-start gap-1 overflow-auto p-1">
+          {entities.map((entity) => {
+            const on = isOn(entity.state);
+            const unavailable = entity.state === "unavailable" || entity.state === "unknown";
+            const isSwitch = isHaSwitchDomain(entity.domain);
+            const tileClass =
+              "widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center";
+            const inner = (
+              <>
+                <Tooltip label={entity.entityId} className="w-full">
+                  <span className="block truncate text-xs">{entity.name}</span>
+                </Tooltip>
+                {isSwitch ? (
+                  <Power
+                    className={`size-7 shrink-0 ${on ? "text-success" : "text-base-content/40"}`}
+                  />
+                ) : (
+                  <SensorIcon deviceClass={entity.deviceClass} className="size-7 shrink-0" />
+                )}
+                <span
+                  className={`w-full truncate text-xs ${
+                    unavailable
+                      ? "text-base-content/50"
+                      : isSwitch
+                        ? on
+                          ? "text-success"
+                          : "text-base-content/50"
+                        : "font-medium"
+                  }`}
+                >
+                  {isSwitch
+                    ? unavailable
+                      ? t("homeassistant.unavailable")
+                      : on
+                        ? t("homeassistant.on")
+                        : t("homeassistant.off")
+                    : reading(entity)}
+                </span>
+              </>
+            );
+
+            return isSwitch ? (
+              <button
+                key={entity.entityId}
+                type="button"
+                className={`${tileClass} hover:bg-base-200`}
+                disabled={unavailable || pending === entity.entityId}
+                onClick={() => void toggle(entity)}
+              >
+                {inner}
+              </button>
+            ) : (
+              <div key={entity.entityId} className={tileClass}>
+                {inner}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   // ── Several entities as rows ───────────────────────────────────────────────────────────────
   return (
     <div className="flex h-full flex-col gap-1">
-      {title && (
-        <span className="truncate px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
-          {title}
-        </span>
-      )}
+      {caption}
       <ul className="hh-links flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto">
         {entities.map((entity) => {
           const on = isOn(entity.state);

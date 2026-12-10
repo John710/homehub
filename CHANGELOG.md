@@ -5,6 +5,17 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.28] — 2026-12-10
+
+### Added
+
+- The **"Link" widget got a caption and a third arrangement**: the caption (with the link mark) sits
+  above the buttons, as the familee widget draws its own, and the new "icons" view lays the buttons
+  out as square tiles in a grid — the shape the "Containers" widget uses for its services.
+- The **Home Assistant widget got the "icons" mode**: the chosen entities as square tiles, the name
+  above and the state below ("on"/"off" for a switch — a tap toggles it, the reading for a sensor).
+  Its caption is drawn with the Home Assistant mark on top of the card, in every mode.
+
 ## [0.4.27] — 2026-12-10
 
 ### Changed

@@ -41,6 +41,8 @@ const httpUrl = z
 
 export const configSchemas = {
   link: z.object({
+    /** A caption above the buttons, with the mark of the project, as in the familee widget. */
+    title: z.string().trim().max(120).optional(),
     links: z
       .array(
         z.object({
@@ -51,7 +53,8 @@ export const configSchemas = {
       )
       .min(1)
       .max(30),
-    view: z.enum(["cards", "list"]).default("cards"),
+    /** cards: a wide tile per link · list: rows · icons: square tiles in a grid, as "Containers". */
+    view: z.enum(["cards", "list", "icons"]).default("cards"),
   }),
   note: z.object({
     text: z.string().max(4000),
@@ -116,8 +119,8 @@ export const configSchemas = {
     connectionId: z.string().trim().max(64).optional(),
     /** The entity ids to show (light.kitchen, sensor.temperature, ...). */
     entities: z.array(z.string().trim().max(255)).max(200).default([]),
-    /** single: one entity, shown large · list: several rows. */
-    mode: z.enum(["single", "list"]).default("single"),
+    /** single: one entity, shown large · list: several rows · icons: tiles, as "Containers". */
+    mode: z.enum(["single", "list", "icons"]).default("single"),
     /** single + a sensor: a large number, or a chart of its history. */
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     title: z.string().trim().max(120).optional(),
