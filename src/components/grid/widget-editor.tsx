@@ -215,6 +215,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "birthdays":
       return { url: get("url"), title: get("title") };
+    case "system":
+      return {};
   }
 }
 
@@ -294,6 +296,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     }
     case "birthdays":
       return { url: form.url, title: optional(form.title) };
+    case "system":
+      return {};
   }
 }
 
@@ -637,6 +641,8 @@ function Fields({
           </label>
         </>
       );
+    case "system":
+      return <p className="text-base-content/60 text-xs">{t("system.hint")}</p>;
   }
 }
 

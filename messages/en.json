@@ -194,6 +194,16 @@
     "error": "Could not load the birthdays",
     "noUrl": "Set the endpoint address"
   },
+  "system": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "disk": "Disk",
+    "load": "Load",
+    "uptime": "Uptime",
+    "cores": "cores",
+    "loading": "Loading…",
+    "hint": "Host metrics: CPU, memory, disk, load and uptime."
+  },
   "connections": {
     "title": "Connections",
     "subtitle": "Services the dashboard talks to. Secrets are encrypted (AES-256-GCM).",

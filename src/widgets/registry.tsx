@@ -9,6 +9,7 @@ import { InfraWidget } from "@/widgets/infra";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
 import { StatusWidget } from "@/widgets/status";
+import { SystemWidget } from "@/widgets/system";
 
 export const WIDGET_LABELS: Record<WidgetType, string> = {
   link: "Ссылка",
@@ -19,6 +20,7 @@ export const WIDGET_LABELS: Record<WidgetType, string> = {
   infra: "Инфра",
   container: "Контейнер",
   birthdays: "Дни рождения",
+  system: "Система",
 };
 
 export function WidgetView({
@@ -47,5 +49,7 @@ export function WidgetView({
       return <ContainerWidget config={config} />;
     case "birthdays":
       return <BirthdaysWidget config={config} />;
+    case "system":
+      return <SystemWidget />;
   }
 }
