@@ -156,6 +156,33 @@
     "addLink": "Add link",
     "removeImage": "Remove image"
   },
+  "container": {
+    "state": {
+      "running": "Running",
+      "exited": "Stopped",
+      "paused": "Paused",
+      "restarting": "Restarting",
+      "created": "Created",
+      "dead": "Dead",
+      "unknown": "Unknown"
+    },
+    "cpu": "CPU",
+    "memory": "RAM",
+    "actions": "Actions",
+    "start": "Start",
+    "stop": "Stop",
+    "restart": "Restart",
+    "open": "Open",
+    "updateAvailable": "Update available",
+    "upToDate": "Image is up to date",
+    "noConnection": "Select a Docker connection",
+    "noItems": "No containers selected",
+    "notFound": "Container not found",
+    "checking": "Checking…",
+    "name": "Name",
+    "description": "Description",
+    "webUi": "Web UI link"
+  },
   "connections": {
     "title": "Connections",
     "subtitle": "Services the dashboard talks to. Secrets are encrypted (AES-256-GCM).",

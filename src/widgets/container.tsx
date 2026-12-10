@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 
 interface ContainerItem {
   id: string;
   name?: string;
+  description?: string;
   icon?: string;
   url?: string;
 }
@@ -32,11 +35,29 @@ interface StatsInfo {
   memPercent: number;
 }
 
+interface UpdateInfo {
+  supported: boolean;
+  updateAvailable: boolean;
+  current: string | null;
+  latest: string | null;
+}
+
+const STATE_KEYS: Record<string, string> = {
+  running: "container.state.running",
+  exited: "container.state.exited",
+  paused: "container.state.paused",
+  restarting: "container.state.restarting",
+  created: "container.state.created",
+  dead: "container.state.dead",
+};
+
+/** Обновление образа проверяем не чаще раза в 6 часов. */
+const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 function readItems(config: Record<string, unknown>): ContainerItem[] {
   return Array.isArray(config.items) ? (config.items as ContainerItem[]) : [];
 }
 
-/** Цвет индикатора состояния. */
 function stateColor(state: string): string {
   switch (state) {
     case "running":
@@ -53,19 +74,11 @@ function stateColor(state: string): string {
   }
 }
 
-/** Человекочитаемый объём. */
 function formatBytes(bytes: number): string {
   if (!bytes || bytes < 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
   return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-function portText(ports: ContainerPort[]): string {
-  return ports
-    .slice(0, 4)
-    .map((p) => (p.publicPort ? `${p.publicPort}→${p.privatePort}` : `${p.privatePort}`))
-    .join(", ");
 }
 
 async function dockerOp(body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -94,20 +107,35 @@ function ContainerIcon({ item, className }: { item: ContainerItem; className: st
   );
 }
 
+function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+      <span className="text-base-content/60 text-[10px] uppercase tracking-wide">{label}</span>
+      <span className="truncate font-medium text-sm tabular-nums">{value}</span>
+      {sub && <span className="truncate text-base-content/50 text-[10px]">{sub}</span>}
+    </div>
+  );
+}
+
 /** Виджет «Контейнеры»: один контейнер карточкой либо несколько иконками. */
 export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
   const connectionId =
     typeof config.connectionId === "string" && config.connectionId ? config.connectionId : "";
   const mode = config.mode === "grid" ? "grid" : "single";
   const items = readItems(config);
+  const target = items[0];
 
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [stats, setStats] = useState<StatsInfo | null>(null);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const lastUpdateRef = useRef(0);
 
-  const target = items[0];
+  const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
+
   const findContainer = useCallback(
     (item: ContainerItem) =>
       containers.find((c) => c.id === item.id || c.name === item.id || c.name === item.name),
@@ -124,15 +152,27 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       const list = (data.containers as ContainerInfo[]) ?? [];
       setContainers(list);
       setError(null);
-      if (mode === "single" && target) {
-        const found =
-          list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
-          null;
-        if (found && found.state === "running") {
-          const s = await dockerOp({ connectionId, op: "stats", id: found.id });
-          setStats((s.stats as StatsInfo) ?? null);
-        } else {
-          setStats(null);
+      if (mode !== "single" || !target) return;
+      const found =
+        list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
+        null;
+      if (!found) {
+        setStats(null);
+        return;
+      }
+      if (found.state === "running") {
+        const s = await dockerOp({ connectionId, op: "stats", id: found.id });
+        setStats((s.stats as StatsInfo) ?? null);
+      } else {
+        setStats(null);
+      }
+      if (Date.now() - lastUpdateRef.current > UPDATE_INTERVAL_MS) {
+        lastUpdateRef.current = Date.now();
+        try {
+          const u = await dockerOp({ connectionId, op: "update", id: found.id });
+          setUpdate((u.update as UpdateInfo) ?? null);
+        } catch {
+          setUpdate(null);
         }
       }
     } catch (err) {
@@ -162,7 +202,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   if (!connectionId) {
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        Выберите подключение Docker
+        {t("container.noConnection")}
       </div>
     );
   }
@@ -170,7 +210,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   if (items.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        Контейнеры не выбраны
+        {t("container.noItems")}
       </div>
     );
   }
@@ -191,10 +231,16 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             >
               <span className="relative">
                 <ContainerIcon item={item} className="size-8" />
-                <span
-                  className={`absolute -right-0.5 -bottom-0.5 inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
-                  aria-hidden
-                />
+                <Tooltip
+                  label={stateText(state)}
+                  className="absolute -right-0.5 -bottom-0.5 inline-flex"
+                >
+                  <span
+                    className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(
+                      state,
+                    )}`}
+                  />
+                </Tooltip>
               </span>
               <span className="line-clamp-2 text-xs">
                 {item.name || container?.name || item.id}
@@ -206,11 +252,10 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     );
   }
 
-  // Один контейнер: карточка с состоянием, ресурсами и действиями.
   if (!target) {
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        Контейнер не выбран
+        {t("container.noItems")}
       </div>
     );
   }
@@ -220,7 +265,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       <div className="flex h-full flex-col items-center justify-center gap-1 p-2 text-center">
         <span className="inline-block h-3 w-3 rounded-full bg-error" aria-hidden />
         <span className="text-sm">{target.name || target.id}</span>
-        <span className="text-base-content/60 text-xs">{error ?? "не найден"}</span>
+        <span className="text-base-content/60 text-xs">{error ?? t("container.notFound")}</span>
       </div>
     );
   }
@@ -228,67 +273,75 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const running = container.state === "running";
 
   return (
-    <div className="flex h-full min-h-0 items-start gap-3 p-2">
-      <div className="widget-no-drag relative shrink-0">
-        <button
-          type="button"
-          className="flex size-10 items-center justify-center"
-          title="Действия"
-          disabled={pending}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <span className={`inline-block h-3 w-3 rounded-full ${stateColor(container.state)}`} />
-        </button>
-        {menuOpen && (
-          <div className="absolute top-full left-0 z-10 mt-1 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
-            {(["start", "stop", "restart"] as const).map((action) => (
-              <button
-                key={action}
-                type="button"
-                className="px-3 py-1.5 text-left text-sm hover:bg-base-200"
-                onClick={() => void runAction(action, container)}
-              >
-                {action === "start"
-                  ? "Запустить"
-                  : action === "stop"
-                    ? "Остановить"
-                    : "Перезапустить"}
-              </button>
-            ))}
-          </div>
+    <div className="flex h-full flex-col gap-2 p-2">
+      <div className="flex items-start justify-between gap-2">
+        <ContainerIcon item={target} className="size-9" />
+        <div className="widget-no-drag relative">
+          <Tooltip label={stateText(container.state)}>
+            <button
+              type="button"
+              className="flex size-5 items-center justify-center"
+              disabled={pending}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full ${stateColor(container.state)}`}
+              />
+            </button>
+          </Tooltip>
+          {menuOpen && (
+            <div className="absolute top-full right-0 z-10 mt-1 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
+              {(["start", "stop", "restart"] as const).map((action) => (
+                <button
+                  key={action}
+                  type="button"
+                  className="px-3 py-1.5 text-left text-sm hover:bg-base-200"
+                  onClick={() => void runAction(action, container)}
+                >
+                  {t(`container.${action}`)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate font-medium text-sm">{target.name || container.name}</span>
+        {target.description && (
+          <span className="line-clamp-2 text-base-content/60 text-xs">{target.description}</span>
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <ContainerIcon item={target} className="size-6" />
-          <span className="truncate font-medium text-sm">{target.name || container.name}</span>
-        </div>
-        <span className="truncate text-base-content/60 text-xs">
-          {container.state} · {container.image}
-        </span>
-        {container.ports.length > 0 && (
-          <span className="truncate text-base-content/60 text-xs">{portText(container.ports)}</span>
-        )}
-        {running && stats && (
-          <div className="flex gap-3 text-xs">
-            <span title="CPU">ЦП {stats.cpuPercent.toFixed(1)}%</span>
-            <span title="RAM">
-              ОЗУ {formatBytes(stats.memUsed)} / {formatBytes(stats.memLimit)}
-            </span>
-          </div>
-        )}
-        {target.url && (
-          <a
-            href={target.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="widget-no-drag mt-0.5 text-primary text-xs hover:underline"
-          >
-            Открыть →
-          </a>
-        )}
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        <StatCard
+          label={t("container.cpu")}
+          value={running && stats ? `${stats.cpuPercent.toFixed(1)}%` : "—"}
+        />
+        <StatCard
+          label={t("container.memory")}
+          value={running && stats ? formatBytes(stats.memUsed) : "—"}
+          sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
+        />
       </div>
+
+      {update?.supported && update.updateAvailable && (
+        <div className="flex items-center gap-1 rounded-field bg-warning/15 px-2 py-1 text-warning text-xs">
+          <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
+          {t("container.updateAvailable")}
+        </div>
+      )}
+
+      {target.url && (
+        <a
+          href={target.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="widget-no-drag truncate text-primary text-xs hover:underline"
+        >
+          {t("container.open")} →
+        </a>
+      )}
     </div>
   );
 }
