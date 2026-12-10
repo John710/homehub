@@ -2,4 +2,5 @@
 -- (a HomeHub agent). An empty connection_id is the local host; a widget of the same page
 -- keeps one row stream per connection, so several hosts can be charted side by side.
 ALTER TABLE `system_stat` ADD `connection_id` text NOT NULL DEFAULT '';
+--> statement-breakpoint
 CREATE INDEX `system_stat_host_idx` ON `system_stat` (`connection_id`, `sampled_at`);
