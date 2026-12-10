@@ -148,6 +148,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "link":
       return {
         view: get("view") || "cards",
+        title: get("title"),
         links: JSON.stringify(
           (Array.isArray(config.links) ? config.links : []).map((l) => {
             const item = (l ?? {}) as { url?: unknown; title?: unknown; icon?: unknown };
@@ -268,7 +269,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           icon: row.icon?.trim() ? row.icon : undefined,
         }))
         .filter((row) => row.url.length > 0);
-      return { links, view: form.view };
+      return { links, view: form.view, title: optional(form.title) };
     }
     case "note":
       return { text: form.text };
@@ -505,7 +506,16 @@ function Fields({
             >
               <option value="cards">{t("field.view.cards")}</option>
               <option value="list">{t("field.view.list")}</option>
+              <option value="icons">{t("field.view.icons")}</option>
             </select>
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
           </label>
           <LinkRows form={form} set={set} />
         </>
@@ -1403,9 +1413,10 @@ function HomeAssistantFields({
         >
           <option value="single">{t("homeassistant.modeSingle")}</option>
           <option value="list">{t("homeassistant.modeList")}</option>
+          <option value="icons">{t("homeassistant.modeIcons")}</option>
         </select>
       </label>
-      {form.mode !== "list" && (
+      {form.mode === "single" && (
         <label className={labelClass}>
           <span className="text-base-content/60">{t("homeassistant.resources")}</span>
           <select
