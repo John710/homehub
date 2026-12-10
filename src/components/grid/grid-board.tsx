@@ -263,6 +263,7 @@ export function GridBoard({
 
   const hasFamilee = connections.some((c) => c.providerId === "familee");
   const hasHomeAssistant = connections.some((c) => c.providerId === "homeassistant");
+  const hasFinapp = connections.some((c) => c.providerId === "finapp");
 
   return (
     <div className="flex flex-col gap-4">
@@ -373,9 +374,10 @@ export function GridBoard({
             <h2 className="font-semibold text-base">{t("builder.add")}</h2>
             <div className="grid grid-cols-3 gap-2">
               {WIDGET_TYPES.filter((type) => {
-                // The familee and Home Assistant widgets are offered only with a connection.
+                // The familee, Home Assistant and finapp widgets are offered only with a connection.
                 if (type === "familee") return hasFamilee;
                 if (type === "homeassistant") return hasHomeAssistant;
+                if (type === "finapp") return hasFinapp;
                 return true;
               }).map((type) => (
                 <button

@@ -5,6 +5,20 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.24] — 2026-12-10
+
+### Added
+
+- A **“FinApp” widget**: the blocks the owner chooses — the balance, the month's income and expense,
+  the top categories, the budgets, the debts and the upcoming payments — or a small form that adds a
+  transaction. It is offered only when a finapp connection exists; the API token stays on the server.
+
+## [0.4.23] — 2026-12-10
+
+### Added
+
+- The profile menu links to the project: “Star on GitHub” and “Have an issue?”.
+
 ## [0.4.22] — 2026-12-10
 
 ### Added

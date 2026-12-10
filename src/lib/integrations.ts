@@ -22,11 +22,12 @@ export const INTEGRATION_PACKS: IntegrationPack[] = [
     id: "finapp",
     name: "finapp",
     description: "Финансы",
-    defaultBaseUrl: "http://finapp.local:3000",
+    defaultBaseUrl: "http://finapp.local:6253",
     authType: "bearer",
     defaultExtra: {},
     secretLabel: "API-токен",
-    secretHelp: "Токен доступа к API finapp.",
+    secretHelp:
+      "Профиль → API-токены → создать токен. Он даёт доступ только к вашим данным finapp.",
   },
   {
     id: "familee",

@@ -13,6 +13,7 @@ import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
 import {
   defaultWidgetConfig,
+  FINAPP_METRICS,
   SYSTEM_METRICS,
   type WidgetData,
   type WidgetType,
@@ -239,6 +240,13 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         entityId: get("entityId"),
         title: get("title"),
       };
+    case "finapp":
+      return {
+        connectionId: get("connectionId"),
+        mode: get("mode") || "summary",
+        metrics: (Array.isArray(config.metrics) ? config.metrics : FINAPP_METRICS).join(","),
+        title: get("title"),
+      };
   }
 }
 
@@ -375,6 +383,15 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
       };
     }
+    case "finapp":
+      return {
+        connectionId: optional(form.connectionId),
+        mode: form.mode === "add" ? "add" : "summary",
+        metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
+          (FINAPP_METRICS as readonly string[]).includes(metric),
+        ),
+        title: optional(form.title),
+      };
   }
 }
 
@@ -857,6 +874,8 @@ function Fields({
       return <HomeAssistantFields form={form} set={set} connections={connections} />;
     case "weather":
       return <WeatherFields form={form} set={set} connections={connections} />;
+    case "finapp":
+      return <FinappFields form={form} set={set} connections={connections} />;
   }
 }
 
@@ -1170,6 +1189,100 @@ function WeatherFields({
             </span>
           )}
         </>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** "finapp" widget fields: the connection, the mode and (for the summary) the blocks to show. */
+function FinappFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const finappConnections = connections.filter((c) => c.providerId === "finapp");
+  const selected = form.metrics ? form.metrics.split(",").filter(Boolean) : [];
+
+  const toggle = (metric: string) => {
+    const next = selected.includes(metric)
+      ? selected.filter((name) => name !== metric)
+      : [...selected, metric];
+    if (next.length > 0) set("metrics", next.join(","));
+  };
+
+  const LABELS: Array<[string, string]> = [
+    ["balance", t("finapp.balance")],
+    ["month", t("finapp.month")],
+    ["categories", t("finapp.categories")],
+    ["budgets", t("finapp.budgets")],
+    ["debts", t("finapp.debts")],
+    ["upcoming", t("finapp.upcoming")],
+  ];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => set("connectionId", e.target.value)}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {finappConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {finappConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("finapp.noConnection")}</p>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("finapp.mode")}</span>
+        <select
+          className={inputClass}
+          value={form.mode}
+          onChange={(e) => set("mode", e.target.value)}
+        >
+          <option value="summary">{t("finapp.modeSummary")}</option>
+          <option value="add">{t("finapp.modeAdd")}</option>
+        </select>
+      </label>
+
+      {form.mode !== "add" && (
+        <div className="flex flex-col gap-1 text-sm">
+          <span className="text-base-content/60">{t("finapp.metrics")}</span>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {LABELS.map(([metric, label]) => (
+              <label key={metric} className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={selected.includes(metric)}
+                  onChange={() => toggle(metric)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
       )}
 
       <label className={labelClass}>
