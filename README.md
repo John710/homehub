@@ -65,17 +65,17 @@ restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
 ## Remote hosts (agent)
 
 The “System” widget can show another machine (a Raspberry Pi, a NAS, a second
-server) through a small agent. Build its image from this repository and run it
-on that host:
+server) through a small agent. The agent is a **separate project** (its own
+repository, `homehub-agent`); build its image and run it on that host:
 
 ```bash
-docker build -f Dockerfile.agent -t ghcr.io/john710/homehub-agent:latest .
+docker build -t ghcr.io/john710/homehub-agent:latest .
 ```
 
-Then on the host (see `docker-compose.agent.yml`):
+Then on the host (see the agent project's `docker-compose.yml`):
 
 ```bash
-AGENT_TOKEN="<long random string>" docker compose -f docker-compose.agent.yml up -d
+AGENT_TOKEN="<long random string>" docker compose up -d
 ```
 
 The agent answers `GET /metrics` (host metrics, the same shape the local reader
@@ -108,7 +108,6 @@ src/
   i18n/          localization
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
   widgets/       link, note, clock, status, api, infra, container
-agent/           server.mjs — the remote-host agent (image Dockerfile.agent)
 drizzle/         SQL migrations
 scripts/         entrypoint.mjs, migrate.mjs
 ```

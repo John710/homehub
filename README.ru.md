@@ -62,17 +62,17 @@ OIDC и SSRF-allowlist.
 ## Другие хосты (агент)
 
 Виджет «Система» умеет показывать другую машину (Raspberry Pi, NAS, второй
-сервер) через небольшой агент. Соберите его образ из этого репозитория и
-запустите на том хосте:
+сервер) через небольшой агент. Агент — **отдельный проект** (свой репозиторий,
+`homehub-agent`); соберите его образ и запустите на том хосте:
 
 ```bash
-docker build -f Dockerfile.agent -t ghcr.io/john710/homehub-agent:latest .
+docker build -t ghcr.io/john710/homehub-agent:latest .
 ```
 
-Затем на хосте (см. `docker-compose.agent.yml`):
+Затем на хосте (см. `docker-compose.yml` проекта агента):
 
 ```bash
-AGENT_TOKEN="<длинная случайная строка>" docker compose -f docker-compose.agent.yml up -d
+AGENT_TOKEN="<длинная случайная строка>" docker compose up -d
 ```
 
 Агент отдаёт `GET /metrics` (метрики хоста в том же формате, что локальный
@@ -106,7 +106,6 @@ src/
   i18n/          локализация
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
   widgets/       link, note, clock, status, api, infra, container
-agent/           server.mjs — агент для других хостов (образ Dockerfile.agent)
 drizzle/         SQL-миграции
 scripts/         entrypoint.mjs, migrate.mjs
 ```
