@@ -353,6 +353,10 @@
     "noPlace": "Pick a city in the widget settings",
     "noEntity": "Pick a weather entity in the widget settings"
   },
+  "github": {
+    "star": "Star on GitHub",
+    "issue": "Have an issue?"
+  },
   "status": {
     "mode": "Mode",
     "modeChecks": "Checks",
