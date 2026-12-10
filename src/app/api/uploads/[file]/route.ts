@@ -11,7 +11,7 @@ const TYPES: Record<string, string> = {
   gif: "image/gif",
 };
 
-/** GET /api/uploads/:file — отдаёт загруженное изображение. */
+/** GET /api/uploads/:file — serves an uploaded image. */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
   if (!NAME.test(file)) return new NextResponse("Not found", { status: 404 });

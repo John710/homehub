@@ -1,6 +1,6 @@
 import { localeCookieName } from "@/i18n/routing";
 
-/** Часть Cookie Store API, используемая здесь. */
+/** The part of the Cookie Store API used here. */
 type CookieStoreLike = {
   set: (init: {
     name: string;
@@ -12,9 +12,9 @@ type CookieStoreLike = {
 };
 
 /**
- * Запоминает выбранный язык. Должно случиться до перехода: адрес базового языка без
- * префикса сам cookie не обновляет. Где есть Cookie Store API — используется он;
- * иначе запасной путь через document.cookie.
+ * Remembers the chosen language. It must happen before navigation: the base-language URL
+ * without a prefix does not update the cookie by itself. Where the Cookie Store API exists, it is used;
+ * otherwise a fallback through document.cookie.
  */
 export async function rememberLocale(locale: string): Promise<void> {
   const store = (globalThis as { cookieStore?: CookieStoreLike }).cookieStore;
@@ -29,6 +29,6 @@ export async function rememberLocale(locale: string): Promise<void> {
     return;
   }
 
-  // biome-ignore lint/suspicious/noDocumentCookie: запасной путь для браузера без Cookie Store API
+  // biome-ignore lint/suspicious/noDocumentCookie: fallback for browsers without the Cookie Store API
   document.cookie = `${localeCookieName}=${locale}; path=/; max-age=31536000; samesite=lax`;
 }

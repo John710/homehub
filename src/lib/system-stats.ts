@@ -4,9 +4,9 @@ import { db } from "@/db";
 import { systemStat } from "@/db/schema";
 import { readSystemMetrics } from "@/lib/system-metrics";
 
-/** Не чаще одной записи в этот интервал (дедуп между виджетом и планировщиком). */
+/** At most one write per this interval (dedup between the widget and the scheduler). */
 const MIN_INTERVAL_MS = 60_000;
-/** Сколько последних точек отдаём для графика. */
+/** How many latest points we return for the chart. */
 const HISTORY_LIMIT = 60;
 
 export interface SystemPoint {
@@ -16,7 +16,7 @@ export interface SystemPoint {
   at: number;
 }
 
-/** Записывает точку системных показателей, если прошлая не слишком свежая. */
+/** Writes a system metrics point if the previous one is not too fresh. */
 export function recordSystemStat(sample: {
   cpuPercent: number;
   memPercent: number;
@@ -41,7 +41,7 @@ export function recordSystemStat(sample: {
     .run();
 }
 
-/** Последние точки для графика (старые → новые). */
+/** Latest points for the chart (old → new). */
 export function loadSystemHistory(): SystemPoint[] {
   return db
     .select()
@@ -58,7 +58,7 @@ export function loadSystemHistory(): SystemPoint[] {
     }));
 }
 
-/** Фоново снимает системные показатели для истории. */
+/** Background-captures system metrics for history. */
 export function sampleSystemStat(): void {
   const metrics = readSystemMetrics();
   recordSystemStat({

@@ -1,6 +1,6 @@
 /**
- * Преобразование заголовка страницы в URL-slug.
- * Простая транслитерация кириллицы; всё прочее — разделители.
+ * Converting a page title into a URL slug.
+ * Simple Cyrillic transliteration; everything else becomes separators.
  */
 const TRANSLIT: Record<string, string> = {
   а: "a",
@@ -59,7 +59,7 @@ export function slugify(input: string): string {
   return slug || "page";
 }
 
-/** Подбирает свободный slug, добавляя суффикс -2, -3, ... при конфликте. */
+/** Picks a free slug, adding a -2, -3, ... suffix on conflict. */
 export function uniqueSlug(base: string, taken: ReadonlySet<string>): string {
   if (!taken.has(base)) return base;
   let n = 2;

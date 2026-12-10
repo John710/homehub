@@ -1,6 +1,6 @@
 FROM node:26-alpine AS deps
 WORKDIR /app
-# better-sqlite3 — нативный модуль: на случай отсутствия prebuild для node:26-alpine
+# better-sqlite3 is a native module: in case there is no prebuild for node:26-alpine
 RUN apk add --no-cache python3 make g++
 COPY package*.json ./
 RUN npm ci
@@ -9,9 +9,9 @@ FROM node:26-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Next.js читает env при сборке route handlers. Значение нужно только для
-# сборки и в runtime-образ не попадает: стадия run переменные не наследует,
-# там AUTH_SECRET приходит из .env.
+# Next.js reads env when building route handlers. The value is only needed for the
+# build and does not reach the runtime image: the run stage does not inherit variables,
+# there AUTH_SECRET comes from .env.
 ENV AUTH_SECRET=build-only-placeholder-not-a-real-secret
 RUN npm run build
 

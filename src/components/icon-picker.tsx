@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * HomeHub — выбор иконки: поиск в коллекции selfh.st/icons с вариантами
- * (обычная/светлая/тёмная) плюс загрузка собственного изображения.
+ * HomeHub — icon picker: search the selfh.st/icons collection with variants
+ * (regular/light/dark) plus uploading a custom image.
  *
- * Выбранная иконка selfh.st скачивается на сервере в /api/uploads и хранится
- * локально (работает оффлайн), поэтому в конфиг попадает относительный URL.
+ * The chosen selfh.st icon is downloaded on the server into /api/uploads and stored
+ * locally (works offline), so the config gets a relative URL.
  */
 
 import { useEffect, useState } from "react";
@@ -22,7 +22,7 @@ export function IconPicker({
 }: {
   value: string;
   onChange: (url: string) => void;
-  /** Предзаполнить поиск (например, угаданным именем образа). */
+  /** Prefill the search (for example with a guessed image name). */
   query?: string;
 }) {
   const [q, setQ] = useState(query ?? "");
@@ -75,7 +75,7 @@ export function IconPicker({
         <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-box border border-base-300 p-1">
           {results.map((icon) => (
             <li key={icon.ref} className="flex items-center gap-2 rounded-field px-1 py-1">
-              {/* biome-ignore lint/performance/noImgElement: превью из CDN selfh.st */}
+              {/* biome-ignore lint/performance/noImgElement: preview from the selfh.st CDN */}
               <img src={selfhstIconUrl(icon.ref, "svg")} alt="" className="size-6 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-xs">{icon.name}</span>
               <span className="flex shrink-0 gap-1">

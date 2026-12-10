@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Способы авторизации во внешних сервисах. */
+/** Authorization methods for external services. */
 export const AUTH_TYPES = ["none", "bearer", "apikey_header", "basic", "token_query"] as const;
 export type AuthType = (typeof AUTH_TYPES)[number];
 
@@ -28,7 +28,7 @@ export const connectionUpdateSchema = z.object({
 export type ConnectionCreateInput = z.infer<typeof connectionCreateSchema>;
 export type ConnectionUpdateInput = z.infer<typeof connectionUpdateSchema>;
 
-/** Подключение в форме для клиента (без секрета). */
+/** A connection in the client-side shape (without the secret). */
 export interface ConnectionSummary {
   id: string;
   providerKind: string;
@@ -39,7 +39,7 @@ export interface ConnectionSummary {
   hasSecret: boolean;
 }
 
-/** Совпадают ли origin цели и базового URL подключения (protocol+host+port). */
+/** Whether the target origin and the connection's base URL match (protocol+host+port). */
 export function sameOrigin(targetUrl: string, baseUrl: string): boolean {
   try {
     const a = new URL(targetUrl);
@@ -51,9 +51,9 @@ export function sameOrigin(targetUrl: string, baseUrl: string): boolean {
 }
 
 /**
- * Строит заголовки/URL с авторизацией подключения.
- * Секрет применяется только если цель совпадает по origin с baseUrl —
- * это не даёт увести учётные данные на произвольный хост.
+ * Builds headers/URL with the connection's authorization.
+ * The secret is applied only if the target matches baseUrl by origin —
+ * this prevents leaking credentials to an arbitrary host.
  */
 export function buildAuth(
   authType: AuthType,

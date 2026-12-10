@@ -1,8 +1,8 @@
 import { createAuthClient } from "better-auth/react";
 
 /**
- * Клиент better-auth для браузера. baseURL не задаём: панель и API живут
- * на одном origin, поэтому better-fetch использует относительный /api/auth.
+ * better-auth client for the browser. We do not set baseURL: the panel and the API live
+ * on the same origin, so better-fetch uses the relative /api/auth.
  */
 export const authClient = createAuthClient();
 

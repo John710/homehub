@@ -25,12 +25,12 @@ const bodySchema = z.object({
   action: z.enum(["start", "stop", "restart"]).optional(),
 });
 
-/** Docker-идентификаторы: hex-ид или имя (буквы, цифры, `_.:-`). */
+/** Docker identifiers: a hex id or a name (letters, digits, `_.:-`). */
 const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/;
 
 /**
- * POST /api/docker — запрос к Docker Engine API через подключение.
- * Разрешены только фиксированные операции, произвольные пути недоступны.
+ * POST /api/docker — a request to the Docker Engine API through a connection.
+ * Only fixed operations are allowed; arbitrary paths are unavailable.
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });

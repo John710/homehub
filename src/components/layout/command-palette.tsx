@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * HomeHub — окно, открывающееся на Ctrl+K: переход по страницам панели.
+ * HomeHub — the dialog opened with Ctrl+K: navigate across panel pages.
  *
- * Смонтировано один раз, рядом с шапкой, чтобы сочетание работало на каждой странице.
- * Клавиатура — суть: Ctrl/Cmd+K открывает, стрелки двигают, Enter открывает, Escape
- * закрывает. Tab остаётся внутри (useFocusTrap). Поиск данных будет позже; сейчас окно
- * предлагает страницы панели.
+ * Mounted once, next to the header, so the shortcut works on every page.
+ * The keyboard is the point: Ctrl/Cmd+K opens, arrows move, Enter opens, Escape
+ * closes. Tab stays inside (useFocusTrap). Data search comes later; for now the dialog
+ * offers panel pages.
  */
 
 import { Search } from "lucide-react";
@@ -24,7 +24,7 @@ import {
   selectedItem,
 } from "@/lib/palette";
 
-/** Событие окна от кнопки в шапке; окно его слушает. */
+/** Window event from the header button; the dialog listens for it. */
 export const OPEN_PALETTE_EVENT = "homehub:open-palette";
 
 type Item = { key: string; label: string; href: string };
@@ -43,7 +43,7 @@ export function CommandPalette() {
 
   useFocusTrap(boxRef, open);
 
-  // Ctrl+K и Cmd+K открывают и закрывают окно отовсюду; кнопка в шапке шлёт событие.
+  // Ctrl+K and Cmd+K open and close the dialog from anywhere; the header button dispatches the event.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!isPaletteShortcut(event)) return;
@@ -59,13 +59,13 @@ export function CommandPalette() {
     };
   }, []);
 
-  // Переход на другую страницу закрывает окно.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: смена страницы и закрывает окно
+  // Navigating to another page closes the dialog.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page change is what closes the dialog
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
-  // Открытие начинается с пустого запроса и курсором в поле.
+  // Opening starts with an empty query and the cursor in the field.
   useEffect(() => {
     if (!open) return;
     setQuery("");
@@ -112,11 +112,11 @@ export function CommandPalette() {
 
   if (!open) return null;
 
-  // Окно рисуется в <body>: шапка несёт backdrop-blur, а фильтр на предке делает его
-  // containing block для position: fixed — внутри шапки окно было бы полосой высотой с шапку.
+  // The dialog renders into <body>: the header has backdrop-blur, and a filter on an ancestor makes it
+  // the containing block for position: fixed — inside the header the dialog would be a strip as tall as the header.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]">
-      {/* Тёмный фон — кнопка, чтобы клик по нему закрывал окно и с клавиатуры. */}
+      {/* The dark backdrop is a button, so clicking it closes the dialog, including from the keyboard. */}
       <button
         type="button"
         tabIndex={-1}
@@ -178,12 +178,12 @@ export function CommandPalette() {
   );
 }
 
-/** Кнопка в шапке: только просит окно открыться. */
+/** Header button: it only asks the dialog to open. */
 export function CommandPaletteButton() {
   const t = useTranslations("palette");
   const [hint, setHint] = useState("Ctrl K");
 
-  // Клавиша называется так, как её называет клавиатура читателя; ставится после первого кадра.
+  // The key is named as the reader's keyboard names it; set after the first frame.
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setHint("⌘K");
   }, []);

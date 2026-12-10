@@ -12,7 +12,7 @@ const createSchema = z.object({
   expiresInDays: z.number().int().min(0).max(3650).optional(),
 });
 
-/** GET /api/invites — список приглашений (админ). */
+/** GET /api/invites — list of invites (admin). */
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -22,7 +22,7 @@ export async function GET() {
   return NextResponse.json({ invites: rows.map(toInviteSummary) });
 }
 
-/** POST /api/invites — создать приглашение (админ). */
+/** POST /api/invites — create an invite (admin). */
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   return NextResponse.json({ invite: toInviteSummary(created) }, { status: 201 });
 }
 
-/** DELETE /api/invites?id=... — удалить приглашение (админ). */
+/** DELETE /api/invites?id=... — delete an invite (admin). */
 export async function DELETE(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

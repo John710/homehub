@@ -1,5 +1,5 @@
 /**
- * HomeHub — чистые хелперы виджета «Аптайм» (без серверных импортов).
+ * HomeHub — pure helpers for the "Uptime" widget (no server imports).
  */
 
 export interface UptimeItem {
@@ -7,7 +7,7 @@ export interface UptimeItem {
   label?: string;
 }
 
-/** HTTP-методы, доступные для проверок аптайма. */
+/** HTTP methods available for uptime checks. */
 export const UPTIME_METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
 export type UptimeMethod = (typeof UPTIME_METHODS)[number];
 
@@ -20,16 +20,16 @@ export type UptimeState = "up" | "warn" | "down";
 export interface UptimeSample {
   ok: boolean;
   state: UptimeState;
-  /** Код ответа; null — запрос не удался. */
+  /** Response code; null — the request failed. */
   status: number | null;
-  /** Момент проверки, epoch ms. */
+  /** Check moment, epoch ms. */
   at: number;
 }
 
 export interface UptimeHistoryItem {
   url: string;
   label?: string;
-  /** Доступность, % (по всей сохранённой истории). */
+  /** Availability, % (over all stored history). */
   percent: number;
   total: number;
   up: number;
@@ -37,8 +37,8 @@ export interface UptimeHistoryItem {
 }
 
 /**
- * Читает список адресов из конфига. Поддерживает и старый формат одного
- * адреса (`{ url, label }`) — он превращается в один элемент списка.
+ * Reads the list of addresses from the config. Also supports the old single-address
+ * format (`{ url, label }`) — it becomes a single list item.
  */
 export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] {
   const raw = Array.isArray(config.items) ? config.items : [];
@@ -61,17 +61,17 @@ export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] 
   return items;
 }
 
-/** Доступность в процентах (одна цифра после запятой). Без данных — 100%. */
+/** Availability in percent (one decimal place). Without data — 100%. */
 export function uptimePercent(total: number, up: number): number {
   if (total <= 0) return 100;
   return Math.round((up / total) * 1000) / 10;
 }
 
 /**
- * Классификация ответа:
- *  - `up` (зелёный): 2xx/3xx или явно ожидаемый статус;
- *  - `warn` (жёлтый): 401/403 — сервис отвечает, но требует авторизацию;
- *  - `down` (красный): остальное (404, 5xx, ошибка сети).
+ * Response classification:
+ *  - `up` (green): 2xx/3xx or an explicitly expected status;
+ *  - `warn` (yellow): 401/403 — the service responds but requires authorization;
+ *  - `down` (red): everything else (404, 5xx, network error).
  */
 export function classifyStatus(status: number | null, expectStatus?: number): UptimeState {
   if (status === null) return "down";

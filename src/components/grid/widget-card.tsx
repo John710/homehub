@@ -13,8 +13,8 @@ const actionButtonClass =
   "btn btn-circle btn-xs border-base-300 bg-base-100/90 shadow-sm backdrop-blur-sm";
 
 /**
- * Карточка виджета. Постоянной шапки нет: в режиме правки при наведении сверху
- * появляется название виджета (за него можно тянуть) и кнопки правки/удаления.
+ * Widget card. There is no permanent header: in edit mode, on hover, the widget name
+ * appears at the top (you can drag by it) along with edit/delete buttons.
  */
 export function WidgetCard({
   widget,
@@ -40,7 +40,7 @@ export function WidgetCard({
 
   return (
     <div className="group relative h-full">
-      {/* Карточка виджета неизменна в обоих режимах. */}
+      {/* The widget card is unchanged in both modes. */}
       <div className="card h-full overflow-hidden border border-base-300 bg-base-100">
         <div className="min-h-0 flex-1 overflow-auto p-1">
           <WidgetView type={widget.type} config={widget.config} id={widget.id} />

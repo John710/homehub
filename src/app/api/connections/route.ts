@@ -23,7 +23,7 @@ function toSummary(row: ConnectionRow) {
   };
 }
 
-/** GET /api/connections — подключения пользователя (без секретов). */
+/** GET /api/connections — the user's connections (without secrets). */
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -37,7 +37,7 @@ export async function GET() {
   return NextResponse.json({ connections: rows.map(toSummary) });
 }
 
-/** POST /api/connections — создать подключение (секрет шифруется). */
+/** POST /api/connections — create a connection (the secret is encrypted). */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

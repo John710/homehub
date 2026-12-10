@@ -3,16 +3,16 @@ import { describe, it } from "node:test";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
 
 describe("findFreeSlot", () => {
-  it("на пустой сетке ставит в левый верхний угол", () => {
+  it("places at the top-left corner on an empty grid", () => {
     assert.deepEqual(findFreeSlot([], 3, 2), { x: 0, y: 0, w: 3, h: 2 });
   });
 
-  it("ставит справа, если есть место в той же строке", () => {
+  it("places to the right if there is room in the same row", () => {
     const existing = [{ x: 0, y: 0, w: 3, h: 2 }];
     assert.deepEqual(findFreeSlot(existing, 3, 2), { x: 3, y: 0, w: 3, h: 2 });
   });
 
-  it("ставит снизу, если справа места нет", () => {
+  it("places below if there is no room to the right", () => {
     const existing = [
       { x: 0, y: 0, w: 6, h: 2 },
       { x: 6, y: 0, w: 6, h: 2 },
@@ -20,7 +20,7 @@ describe("findFreeSlot", () => {
     assert.deepEqual(findFreeSlot(existing, 3, 2), { x: 0, y: 2, w: 3, h: 2 });
   });
 
-  it("не накладывается на существующий виджет", () => {
+  it("does not overlap an existing widget", () => {
     const existing = [{ x: 2, y: 0, w: 4, h: 2 }];
     const slot = findFreeSlot(existing, 2, 2);
     const overlap =
@@ -31,31 +31,31 @@ describe("findFreeSlot", () => {
     assert.equal(overlap, false);
   });
 
-  it("ограничивает ширину колонками", () => {
+  it("clamps the width to the columns", () => {
     assert.equal(findFreeSlot([], 20, 2).w, 12);
   });
 });
 
 describe("linkListHeight", () => {
-  it("растёт с числом ссылок", () => {
+  it("grows with the number of links", () => {
     assert.ok(linkListHeight(8) > linkListHeight(2));
   });
 
-  it("не меньше одной строки", () => {
+  it("at least one row", () => {
     assert.ok(linkListHeight(0) >= 1);
   });
 });
 
 describe("cardsHeight", () => {
-  it("растёт с числом карточек", () => {
+  it("grows with the number of cards", () => {
     assert.ok(cardsHeight(12, 150) > cardsHeight(2, 150));
   });
 
-  it("широкий виджет умещает карточки в меньшее число рядов", () => {
+  it("a wide widget fits the cards into fewer rows", () => {
     assert.ok(cardsHeight(12, 900) <= cardsHeight(12, 150));
   });
 
-  it("не меньше двух строк", () => {
+  it("at least two rows", () => {
     assert.ok(cardsHeight(1, 300) >= 2);
   });
 });

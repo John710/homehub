@@ -3,27 +3,27 @@ import { describe, it } from "node:test";
 import { guessIconRef, type SelfhstIcon, searchIcons, selfhstIconUrl } from "@/lib/selfhst";
 
 describe("guessIconRef", () => {
-  it("берёт последний сегмент пути", () => {
+  it("takes the last path segment", () => {
     assert.equal(guessIconRef("linuxserver/nextcloud:latest"), "nextcloud");
     assert.equal(guessIconRef("ghcr.io/immich-app/immich"), "immich");
   });
 
-  it("отбрасывает тег и digest", () => {
+  it("drops the tag and digest", () => {
     assert.equal(guessIconRef("redis:7-alpine"), "redis");
     assert.equal(guessIconRef("nginx@sha256:abc"), "nginx");
   });
 
-  it("нормализует подчёркивания и точки", () => {
+  it("normalizes underscores and dots", () => {
     assert.equal(guessIconRef("my_app.local"), "my-app-local");
   });
 
-  it("возвращает undefined для пустой строки", () => {
+  it("returns undefined for an empty string", () => {
     assert.equal(guessIconRef(""), undefined);
   });
 });
 
 describe("selfhstIconUrl", () => {
-  it("строит URL с вариантом и форматом", () => {
+  it("builds a URL with the variant and format", () => {
     assert.equal(
       selfhstIconUrl("nginx", "png", "dark"),
       "https://cdn.jsdelivr.net/gh/selfhst/icons@main/png/nginx-dark.png",
@@ -42,22 +42,22 @@ function icon(ref: string, name = ref): SelfhstIcon {
 describe("searchIcons", () => {
   const icons = [icon("postgres", "PostgreSQL"), icon("nextcloud", "Nextcloud"), icon("nginx")];
 
-  it("точное совпадение идёт первым", () => {
+  it("an exact match comes first", () => {
     assert.equal(searchIcons(icons, "nginx")[0].ref, "nginx");
   });
 
-  it("ищет по началу", () => {
+  it("searches by prefix", () => {
     assert.deepEqual(
       searchIcons(icons, "next").map((i) => i.ref),
       ["nextcloud"],
     );
   });
 
-  it("пустой запрос отдаёт начало списка", () => {
+  it("an empty query returns the start of the list", () => {
     assert.equal(searchIcons(icons, "").length, 3);
   });
 
-  it("неизвестный запрос ничего не находит", () => {
+  it("an unknown query finds nothing", () => {
     assert.deepEqual(searchIcons(icons, "zzz"), []);
   });
 });

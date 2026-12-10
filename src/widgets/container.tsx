@@ -88,7 +88,7 @@ function ContainerIcon({ item, className }: { item: ContainerItem; className: st
   const label = item.name || item.id;
   if (item.icon) {
     return (
-      // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+      // biome-ignore lint/performance/noImgElement: our own route serves the image
       <img src={item.icon} alt="" className={`${className} rounded object-contain`} />
     );
   }
@@ -109,7 +109,7 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
   );
 }
 
-/** Виджет «Контейнеры»: один контейнер карточкой либо несколько иконками. */
+/** "Containers" widget: one container as a card or several as icons. */
 export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const connectionId =
@@ -128,7 +128,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
-  // Контейнеры, для которых проверка уже запускалась в этой сессии (чтобы не долбить реестр).
+  // Containers for which a check already ran in this session (so we do not hammer the registry).
   const checkedRef = useRef<Set<string>>(new Set());
 
   const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
@@ -150,7 +150,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       setContainers(list);
       setError(null);
 
-      // Статистика (режим одного контейнера).
+      // Statistics (single-container mode).
       if (mode === "single" && target) {
         const found =
           list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
@@ -166,7 +166,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         }
       }
 
-      // Сохранённые проверки обновлений.
+      // Stored update checks.
       const ids = items.map((item) => item.id);
       const updateData = await dockerOp({ connectionId, op: "updates", ids });
       const rows =
@@ -179,7 +179,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       }
       setUpdates((prev) => ({ ...prev, ...map }));
 
-      // Нет результата — запускаем проверку (например, только что добавили виджет).
+      // No result — we run a check (for example, a widget was just added).
       for (const id of ids) {
         if (present.has(id) || checkedRef.current.has(id)) continue;
         checkedRef.current.add(id);
@@ -191,7 +191,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             setUpdates((prev) => ({ ...prev, [id]: available }));
           }
         } catch {
-          // реестр недоступен — оставим без значка
+          // the registry is unavailable — leave it without a badge
         }
       }
     } catch (err) {

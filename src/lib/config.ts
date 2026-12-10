@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 
 export type RegistrationMode = "open" | "invite" | "closed";
 
-/** Читает значение настройки из БД (значение хранится как JSON). */
+/** Reads a setting value from the DB (the value is stored as JSON). */
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   const row = await db.select().from(setting).where(eq(setting.key, key)).get();
   if (!row) return undefined;
@@ -16,7 +16,7 @@ export async function getSetting<T>(key: string): Promise<T | undefined> {
   }
 }
 
-/** Записывает настройку (upsert). */
+/** Writes a setting (upsert). */
 export async function setSetting(key: string, value: unknown): Promise<void> {
   const valueJson = JSON.stringify(value);
   await db
@@ -26,8 +26,8 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 }
 
 /**
- * Режим регистрации: значение из БД перекрывает env (REGISTRATION_MODE).
- * Позволяет менять режим из админки без рестарта.
+ * Registration mode: the value from the DB overrides env (REGISTRATION_MODE).
+ * Allows changing the mode from the admin panel without a restart.
  */
 export async function getRegistrationMode(): Promise<RegistrationMode> {
   const value = await getSetting<string>("registration_mode");

@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * HomeHub — спарклайн 0..N% для режима графиков.
+ * HomeHub — 0..N% sparkline for chart mode.
  *
- * Масштаб строго по данным: максимум истории — верх графика, минимум — низ.
+ * The scale is strictly data-driven: the history maximum is the top of the chart, the minimum is the bottom.
  */
 export function Sparkline({
   points,

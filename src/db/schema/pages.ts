@@ -1,7 +1,7 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth";
 
-/* ── Страницы и виджеты панели ── */
+/* ── Panel pages and widgets ── */
 
 export const page = sqliteTable(
   "page",
@@ -24,7 +24,7 @@ export const page = sqliteTable(
 );
 
 /**
- * Тип виджета:
+ * Widget type:
  *  'link' | 'note' | 'clock' | 'status' | 'api' | 'infra' | 'container'.
  */
 export const widget = sqliteTable(

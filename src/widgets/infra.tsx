@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type StatusState = "loading" | "ok" | "fail";
 
-/** Статус инфра-провайдера через подключение (аутентифицированный запрос). */
+/** Infra provider status through a connection (an authenticated request). */
 export function InfraWidget({ config }: { config: Record<string, unknown> }) {
   const connectionId =
     typeof config.connectionId === "string" && config.connectionId

@@ -13,7 +13,7 @@ export interface PageTemplate {
   widgets: TemplateWidget[];
 }
 
-/** Встроенные шаблоны страниц. Расширяемо: новый шаблон — запись в списке. */
+/** Built-in page templates. Extensible: a new template is an entry in the list. */
 export const PAGE_TEMPLATES: PageTemplate[] = [
   { id: "blank", name: "Пустая", description: "Без виджетов", widgets: [] },
   {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { computeStats, normalizeContainer } from "@/lib/docker";
 
 describe("normalizeContainer", () => {
-  it("убирает слэш из имени и раскладывает порты", () => {
+  it("strips the slash from the name and maps ports", () => {
     const c = normalizeContainer({
       Id: "abc",
       Names: ["/nextcloud"],
@@ -20,7 +20,7 @@ describe("normalizeContainer", () => {
     assert.deepEqual(c.ports, [{ privatePort: 80, publicPort: 8080, type: "tcp", ip: "0.0.0.0" }]);
   });
 
-  it("не падает без имён и портов", () => {
+  it("does not fail without names and ports", () => {
     const c = normalizeContainer({ Id: "x" });
     assert.equal(c.name, "");
     assert.equal(c.state, "unknown");
@@ -29,7 +29,7 @@ describe("normalizeContainer", () => {
 });
 
 describe("computeStats", () => {
-  it("считает CPU и память", () => {
+  it("computes CPU and memory", () => {
     const stats = computeStats({
       cpu_stats: { cpu_usage: { total_usage: 200 }, system_cpu_usage: 2000, online_cpus: 2 },
       precpu_stats: { cpu_usage: { total_usage: 100 }, system_cpu_usage: 1000 },
@@ -40,7 +40,7 @@ describe("computeStats", () => {
     assert.equal(stats.memUsed, 50 * 1024 * 1024);
   });
 
-  it("возвращает нули при отсутствии дельт", () => {
+  it("returns zeros when there are no deltas", () => {
     const stats = computeStats({});
     assert.equal(stats.cpuPercent, 0);
     assert.equal(stats.memPercent, 0);

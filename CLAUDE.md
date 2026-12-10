@@ -31,8 +31,9 @@ must be mentioned in the changelog.
 
 HomeHub follows Semantic Versioning; while the major number is `0`, the version stays `0.MINOR.PATCH`.
 
-- **Bump the version for every batch of updates** (a feature or a behaviour change is a MINOR, a fix is a
-  PATCH). The version is read from `package.json` (`src/lib/app-version.ts`), so it is shown in the footer.
+- **Bump the version for every batch of updates.** Bump only the **PATCH** digit (the third number); do
+  **not** bump MINOR on your own — the owner says when a MINOR bump is wanted. The version is read from
+  `package.json` (`src/lib/app-version.ts`), so it is shown in the footer.
 - Change it everywhere it is written, in one commit: `version` in `package.json`, both `version` fields at
   the top of `package-lock.json` (the root and the `""` package entry), and a new `## [X.Y.Z] - YYYY-MM-DD`
   section in `CHANGELOG.md` that takes the entries from `Unreleased` (that heading stays on top, empty).
@@ -49,7 +50,9 @@ HomeHub follows Semantic Versioning; while the major number is `0`, the version 
 ## Code
 
 - 2 spaces, double quotes, semicolons; Biome enforces it (`npm run check` / `npm run format`).
-- Comments in Russian; each non-trivial file opens with a block comment about its purpose.
+- Code and comments in English (as in Familee): each non-trivial file opens with a block comment about
+  its purpose, test names (`describe`/`it`) are in English too. Only `messages/ru.json` and
+  `README.ru.md` stay Russian; user-facing strings are Russian (the base language).
 - Widgets: a type in `src/lib/widgets.ts` (`WIDGET_TYPES`, zod `configSchemas`, `defaultWidgetConfig`), a
   component in `src/widgets/`, a label and a branch in `src/widgets/registry.tsx`, fields in
   `src/components/grid/widget-editor.tsx`. A new type must be added in all of these places.

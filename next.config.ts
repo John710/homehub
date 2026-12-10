@@ -6,10 +6,10 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 /**
- * Языки — это файлы переводов: messages/<код>.json = один язык. Список читается
- * здесь, на сборке, и передаётся приложению как HOMEHUB_LOCALES, так что новый
- * файл — новый язык без правок кода. Русский — базовый: на него откатываются
- * остальные языки для непереведённых ключей, поэтому он обязан быть всегда.
+ * Languages are translation files: messages/<code>.json = one language. The list is read
+ * here at build time and passed to the app as HOMEHUB_LOCALES, so a new
+ * file is a new language with no code changes. Russian is the base: the
+ * other languages fall back to it for untranslated keys, so it must always exist.
  */
 function localesFromMessages(): string[] {
   const codes = readdirSync(path.join(process.cwd(), "messages"))
@@ -24,12 +24,12 @@ function localesFromMessages(): string[] {
 }
 
 const nextConfig: NextConfig = {
-  // better-sqlite3 — нативный модуль, не должен бандлиться в server bundle.
+  // better-sqlite3 is a native module and must not be bundled into the server bundle.
   serverExternalPackages: ["better-sqlite3"],
   env: {
     HOMEHUB_LOCALES: JSON.stringify(localesFromMessages()),
   },
-  // Браузеры по умолчанию просят /favicon.ico; отдаём нашу SVG-иконку.
+  // Browsers request /favicon.ico by default; we serve our SVG icon.
   async redirects() {
     return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: true }];
   },

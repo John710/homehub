@@ -1,7 +1,7 @@
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth";
 
-/* ── Подключения к внешним сервисам (секреты шифруются) ── */
+/* ── Connections to external services (secrets are encrypted) ── */
 
 export const integrationConnection = sqliteTable(
   "integration_connection",
@@ -23,8 +23,8 @@ export const integrationConnection = sqliteTable(
     updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [
-    // Уникальность по URL, а не только по провайдеру: это позволяет завести
-    // несколько подключений одного провайдера (например, несколько Docker-хостов).
+    // Uniqueness by URL, not just by provider: this allows creating
+    // several connections of one provider (for example, several Docker hosts).
     uniqueIndex("integration_connection_user_provider_url_unique").on(
       t.userId,
       t.providerKind,

@@ -1,7 +1,7 @@
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { widget } from "./pages";
 
-/* ── История проверок доступности (виджет «Аптайм») ── */
+/* ── Availability check history (the "Uptime" widget) ── */
 
 export const statusSample = sqliteTable(
   "status_sample",
@@ -12,7 +12,7 @@ export const statusSample = sqliteTable(
       .references(() => widget.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
     ok: integer("ok", { mode: "boolean" }).notNull(),
-    /** Код ответа; NULL — запрос не удался (сеть/таймаут). */
+    /** Response code; NULL — the request failed (network/timeout). */
     statusCode: integer("status_code"),
     latencyMs: integer("latency_ms").notNull().default(0),
     checkedAt: integer("checked_at", { mode: "timestamp" }).notNull(),

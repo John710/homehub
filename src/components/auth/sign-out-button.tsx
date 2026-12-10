@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * HomeHub — кнопка выхода с этого устройства.
+ * HomeHub — sign-out button for this device.
  *
- * Завершает сессию на сервере, затем ведёт на страницу входа. Стоит в меню профиля.
+ * Ends the session on the server, then goes to the sign-in page. It sits in the profile menu.
  */
 
 import { LogOut } from "lucide-react";

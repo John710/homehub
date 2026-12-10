@@ -1,4 +1,4 @@
-/** Прямоугольник раскладки виджета в сетке. */
+/** A widget's layout rectangle in the grid. */
 export interface LayoutRect {
   x: number;
   y: number;
@@ -19,8 +19,8 @@ function fits(
 }
 
 /**
- * Высота виджета-ссылки в режиме списка (в строках сетки) по числу ссылок,
- * чтобы список не прокручивался, а виджет рос вниз.
+ * Height of a link widget in list mode (in grid rows) by the number of links,
+ * so the list does not scroll and the widget grows downward.
  */
 export function linkListHeight(count: number): number {
   const LINK_ROW_PX = 32;
@@ -32,8 +32,8 @@ export function linkListHeight(count: number): number {
 }
 
 /**
- * Высота виджета-ссылки в режиме карточек (в строках сетки): сколько рядов карточек
- * поместится при данной ширине виджета. Чем шире виджет — тем больше колонок и меньше рядов.
+ * Height of a link widget in cards mode (in grid rows): how many rows of cards
+ * fit at the widget's given width. The wider the widget, the more columns and fewer rows.
  */
 export function cardsHeight(count: number, itemWidthPx: number): number {
   const CARD_MIN_PX = 72;
@@ -49,9 +49,9 @@ export function cardsHeight(count: number, itemWidthPx: number): number {
 }
 
 /**
- * Первая свободная ячейка для виджета w×h: идём сверху вниз и слева направо,
- * поэтому новый виджет встаёт справа от существующих, а если места справа нет — снизу,
- * и никогда не накладывается на уже стоящий.
+ * The first free cell for a w×h widget: we go top to bottom and left to right,
+ * so a new widget lands to the right of existing ones, and if there is no room on the right, below,
+ * and never overlaps one already placed.
  */
 export function findFreeSlot(
   existing: readonly LayoutRect[],

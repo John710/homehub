@@ -1,21 +1,21 @@
-/* biome-ignore-all lint/complexity/noImportantStyles: правило reduced-motion должно перекрывать любые анимации, включая inline */
+/* biome-ignore-all lint/complexity/noImportantStyles: the reduced-motion rule must override any animations, including inline */
 
 /**
- * HomeHub — базовые стили.
+ * HomeHub — base styles.
  *
- * Палитра и типографика повторяют familee: тёплая бумага / тёмный уголь,
- * ботанический зелёный (primary) и терракота (secondary). Цвета объявлены
- * один раз как темы daisyUI, а shadcn-имена (bg-background, text-muted-foreground,
- * border-border) ниже ССЫЛАЮТСЯ на них — палитра правится в одном месте.
+ * The palette and typography follow familee: warm paper / dark charcoal,
+ * botanical green (primary) and terracotta (secondary). Colors are declared
+ * once as daisyUI themes, and the shadcn names (bg-background, text-muted-foreground,
+ * border-border) below REFERENCE them — the palette is edited in one place.
  *
- * Имена, которые есть у обеих библиотек (primary, secondary, accent, info,
- * success, warning, error), в @theme inline НЕ переопределяются, иначе выйдет
- * циклическая ссылка и цвета исчезнут.
+ * Names that both libraries have (primary, secondary, accent, info,
+ * success, warning, error) are NOT overridden in @theme inline, otherwise there would be
+ * a circular reference and the colors would disappear.
  */
 
 @import "tailwindcss";
 
-/* Тёмная тема включается классом .dark на <html> (его ставит next-themes). */
+/* The dark theme is turned on by the .dark class on <html> (set by next-themes). */
 @custom-variant dark (&:is(.dark *));
 
 @plugin "daisyui" {
@@ -23,7 +23,7 @@
   logs: false;
 }
 
-/** Светлая тема: тёплая бумага, ботанический зелёный, терракота. */
+/** Light theme: warm paper, botanical green, terracotta. */
 @plugin "daisyui/theme" {
   name: "light";
   default: true;
@@ -40,7 +40,7 @@
   --color-secondary: oklch(53% 0.11 45);
   --color-secondary-content: oklch(98% 0.012 45);
 
-  /* accent — фон подсветки строки в меню (так решил shadcn/ui), не бренд-цвет. */
+  /* accent — the row-highlight background in menus (as decided by shadcn/ui), not a brand color. */
   --color-accent: oklch(95% 0.015 85);
   --color-accent-content: oklch(24% 0.02 60);
 
@@ -69,7 +69,7 @@
   --noise: 0;
 }
 
-/** Тёмная тема: тёплый уголь вместо холодного серого. */
+/** Dark theme: warm charcoal instead of cold grey. */
 @plugin "daisyui/theme" {
   name: "dark";
   prefersdark: true;
@@ -114,7 +114,7 @@
   --noise: 0;
 }
 
-/** Имена, которые ожидают компоненты shadcn/ui (и наши классы). */
+/** Names that shadcn/ui components expect (and our classes). */
 @theme inline {
   --color-background: var(--color-base-100);
   --color-foreground: var(--color-base-content);
@@ -140,7 +140,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Шрифты подключаются в layout.tsx через next/font. */
+  /* Fonts are wired up in layout.tsx via next/font. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-literata), ui-serif, Georgia, serif;
 }
@@ -194,7 +194,7 @@
   }
 }
 
-/* Выпадающие списки: единая стрелка и читаемые пункты в обеих темах. */
+/* Dropdowns: a consistent arrow and readable options in both themes. */
 select:not([multiple]) {
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -209,7 +209,7 @@ select option {
   background-color: var(--color-base-100);
 }
 
-/* Сетка конструктора: пунктирный фон, чтобы масштаб был виден. */
+/* Builder grid: a dotted background so the scale is visible. */
 .grid-stack {
   background-image: radial-gradient(
     circle at 1px 1px,
@@ -224,13 +224,13 @@ select option {
   border-radius: var(--radius-box);
 }
 
-/* Панель правки висит над виджетом, поэтому не обрезаем содержимое ячейки. */
+/* The edit toolbar floats above the widget, so we do not clip the cell content. */
 .grid-stack .grid-stack-item-content {
   overflow: visible;
 }
 
-/* Часы: контейнерные запросы — в маленькой карточке прячем город/дату,
-   а цифровое время масштабируется по размеру виджета. */
+/* Clock: container queries — in a small card we hide the city/date,
+   and the digital time scales with the widget size. */
 .hh-clock {
   container-type: inline-size;
 }

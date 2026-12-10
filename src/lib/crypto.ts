@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 /**
- * Шифрование секретов подключений (AES-256-GCM).
- * Формат: base64( iv(12) || ciphertext || tag(16) ).
+ * Connection secret encryption (AES-256-GCM).
+ * Format: base64( iv(12) || ciphertext || tag(16) ).
  */
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;

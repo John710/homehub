@@ -1,19 +1,19 @@
 /**
- * HomeHub — страницы панели и движение выбора в палитре (Ctrl+K).
+ * HomeHub — panel pages and selection movement in the palette (Ctrl+K).
  *
- * Чистые функции, без React и БД: компонент и юнит-тесты читают один и тот же ответ —
- * какие страницы предлагаются, где стоит выбор и какая клавиша открывает окно.
+ * Pure functions, no React or DB: the component and unit tests read the same answer —
+ * which pages are offered, where the selection is and which key opens the dialog.
  */
 
 export type PaletteCommandKey = "dashboard" | "profile" | "settings";
 
 export type PaletteCommand = {
   key: PaletteCommandKey;
-  /** Адрес без языкового префикса (его добавляет Link). */
+  /** The URL without the language prefix (Link adds it). */
   href: string;
 };
 
-/** Страницы панели в порядке, в котором их перечисляет окно. */
+/** Panel pages in the order the dialog lists them. */
 export const APP_COMMANDS: readonly PaletteCommand[] = [
   { key: "dashboard", href: "/" },
   { key: "profile", href: "/profile" },
@@ -21,26 +21,26 @@ export const APP_COMMANDS: readonly PaletteCommand[] = [
 ];
 
 /**
- * Выбор после стрелок, с заворотом через края. Пустой список не имеет выбора (-1).
+ * Selection after arrows, wrapping around the edges. An empty list has no selection (-1).
  */
 export function moveSelection(index: number, delta: number, count: number): number {
   if (count <= 0) return -1;
   return (((index + delta) % count) + count) % count;
 }
 
-/** Выбор после изменения списка: остаётся на элементе, который ещё есть. */
+/** Selection after the list changes: it stays on an element that still exists. */
 export function clampSelection(index: number, count: number): number {
   if (count <= 0) return -1;
   return Math.min(Math.max(index, 0), count - 1);
 }
 
-/** Элемент, который открывает Enter, или null, если список пуст. */
+/** The element that Enter opens, or null if the list is empty. */
 export function selectedItem<T>(items: readonly T[], index: number): T | null {
   if (index < 0 || index >= items.length) return null;
   return items[index] ?? null;
 }
 
-/** Части события клавиши, из которых читается сочетание, чтобы тесты писали его руками. */
+/** The key event parts the shortcut is read from, so tests can write it by hand. */
 export type PaletteShortcutEvent = {
   ctrlKey: boolean;
   metaKey: boolean;
@@ -50,11 +50,11 @@ export type PaletteShortcutEvent = {
 };
 
 /**
- * Является ли событие открывающим окно: буква K с Ctrl или Cmd.
+ * Whether the event opens the dialog: the letter K with Ctrl or Cmd.
  *
- * `key` несёт букву текущей раскладки (в кириллице Ctrl+K приходит кириллической буквой),
- * тогда как `code` называет саму клавишу и читается как "KeyK" на любой раскладке.
- * Ctrl+Alt — это AltGr на многих раскладках, поэтому не сочетание.
+ * `key` carries the letter of the current layout (in Cyrillic Ctrl+K arrives as a Cyrillic letter),
+ * while `code` names the key itself and reads as "KeyK" in any layout.
+ * Ctrl+Alt is AltGr on many layouts, so it is not the shortcut.
  */
 export function isPaletteShortcut(event: PaletteShortcutEvent): boolean {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;

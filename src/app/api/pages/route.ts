@@ -10,7 +10,7 @@ import { slugify, uniqueSlug } from "@/lib/slug";
 import { findTemplate } from "@/lib/templates";
 import { validateWidgetConfig } from "@/lib/widgets";
 
-/** GET /api/pages — список страниц текущего пользователя. */
+/** GET /api/pages — list of the current user's pages. */
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
@@ -26,7 +26,7 @@ export async function GET() {
   return NextResponse.json({ pages: rows });
 }
 
-/** POST /api/pages — создать страницу. */
+/** POST /api/pages — create a page. */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {

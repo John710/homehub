@@ -1,9 +1,9 @@
 /**
- * HomeHub — проверка, есть ли новая версия образа в реестре.
+ * HomeHub — checking whether a new image version exists in the registry.
  *
- * Сравниваем локальный digest образа (`RepoDigests` из Docker) с текущим
- * digest манифеста в реестре. Поддерживаются Docker Hub и ghcr.io; для прочих
- * реестров проверка недоступна (возвращаем `supported: false`).
+ * We compare the local image digest (`RepoDigests` from Docker) with the current
+ * manifest digest in the registry. Docker Hub and ghcr.io are supported; for other
+ * registries the check is unavailable (we return `supported: false`).
  */
 
 import { httpRequest } from "@/lib/http";
@@ -32,7 +32,7 @@ const ACCEPT = [
   "application/vnd.oci.image.manifest.v1+json",
 ].join(", ");
 
-/** Разбирает ссылку на образ в `registry / repository : tag`. */
+/** Parses an image reference into `registry / repository : tag`. */
 export function parseImageRef(image: string): ImageRef | null {
   let ref = image.trim();
   if (!ref) return null;
@@ -59,7 +59,7 @@ export function parseImageRef(image: string): ImageRef | null {
   return { registry, repository, tag };
 }
 
-/** Локальный digest из `RepoDigests` (совпадает по репозиторию). */
+/** The local digest from `RepoDigests` (matching by repository). */
 export function localDigest(repoDigests: string[], ref: ImageRef): string | null {
   const bare = ref.repository.replace(/^library\//, "");
   const match =
@@ -88,7 +88,7 @@ async function registryToken(ref: ImageRef): Promise<string | null> {
   }
 }
 
-/** Digest текущего манифеста тега в реестре либо null, если недоступно. */
+/** The current tag's manifest digest in the registry, or null if unavailable. */
 export async function remoteDigest(ref: ImageRef): Promise<string | null> {
   if (ref.registry !== DOCKER_HUB && ref.registry !== GHCR) return null;
   let token: string | null = null;
@@ -111,7 +111,7 @@ export async function remoteDigest(ref: ImageRef): Promise<string | null> {
   }
 }
 
-/** Есть ли обновление образа (сравнение digest'ов). */
+/** Whether there is an image update (digest comparison). */
 export async function checkUpdate(image: string, repoDigests: string[]): Promise<UpdateCheck> {
   const ref = parseImageRef(image);
   if (!ref) return { supported: false, updateAvailable: false, current: null, latest: null };

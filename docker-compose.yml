@@ -4,24 +4,24 @@ services:
     build: .
     container_name: homehub
     ports:
-      # Хостовый порт настраивается через HOST_PORT (по умолчанию 3000).
+      # The host port is configured via HOST_PORT (default 3000).
       - "${HOST_PORT:-3000}:3000"
     env_file:
-      # .env необязателен: секреты сгенерируются автоматически (см. scripts/entrypoint.mjs).
+      # .env is optional: secrets are generated automatically (see scripts/entrypoint.mjs).
       - path: .env
         required: false
     volumes:
       - ./data:/app/data
     restart: unless-stopped
 
-  # Прокси к Docker-сокету для виджета «Контейнеры».
-  # В настройках панели добавьте подключение Docker с базовым URL
-  # http://docker-socket-proxy:2375 (опционально — с токеном).
+  # Proxy to the Docker socket for the "Containers" widget.
+  # In the panel settings, add a Docker connection with the base URL
+  # http://docker-socket-proxy:2375 (optionally with a token).
   docker-socket-proxy:
     image: tecnativa/docker-socket-proxy:latest
     container_name: homehub-docker-proxy
     environment:
-      # Разрешаем чтение контейнеров/образов и действия start/stop/restart.
+      # Allow reading containers/images and the start/stop/restart actions.
       CONTAINERS: 1
       IMAGES: 1
       POST: 1

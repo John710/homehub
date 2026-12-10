@@ -1,20 +1,20 @@
 import type { AuthType } from "@/lib/connections";
 
 /**
- * Контракт инфра-провайдера. Расширяемо: новый провайдер — запись в списке.
- * Используется для предзаполнения подключений и эталонных URL статуса.
+ * Infra provider contract. Extensible: a new provider is an entry in the list.
+ * Used to prefill connections and the reference status URLs.
  */
 export interface InfraProvider {
   id: string;
   name: string;
   description: string;
   defaultBaseUrl: string;
-  /** Тип авторизации предопределён для сервиса. */
+  /** The authorization type is predefined for the service. */
   authType: AuthType;
   defaultExtra: Record<string, string>;
-  /** Путь, возвращающий статус/версию сервиса. */
+  /** The path that returns the service status/version. */
   statusPath: string;
-  /** Что вводить в поле секрета (человекочитаемо). */
+  /** What to enter in the secret field (human-readable). */
   secretLabel?: string;
   secretPlaceholder?: string;
   secretHelp?: string;
@@ -64,7 +64,7 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     id: "docker",
     name: "Docker",
     description: "Контейнеры",
-    // Рекомендуется docker-socket-proxy (см. docker-compose.yml), а не прямой сокет.
+    // docker-socket-proxy is recommended (see docker-compose.yml), not the direct socket.
     defaultBaseUrl: "http://docker-socket-proxy:2375",
     authType: "none",
     defaultExtra: {},

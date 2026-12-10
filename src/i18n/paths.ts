@@ -1,9 +1,9 @@
 /**
- * HomeHub — адреса для серверных редиректов.
+ * HomeHub — URLs for server redirects.
  *
- * next/navigation redirect() ничего не знает о языке, поэтому серверный редирект
- * несёт префикс сам. Правило — из routing.ts ("as-needed"): у базового языка
- * префикса нет, у остальных есть.
+ * next/navigation redirect() knows nothing about the language, so a server redirect
+ * carries the prefix itself. The rule comes from routing.ts ("as-needed"): the base language
+ * has no prefix, the others do.
  */
 
 import { defaultLocale, type Locale } from "./routing";

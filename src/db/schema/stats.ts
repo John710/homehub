@@ -1,6 +1,6 @@
 import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-/* ── История потребления контейнеров (для графиков) ── */
+/* ── Container consumption history (for charts) ── */
 
 export const containerStat = sqliteTable(
   "container_stat",
@@ -16,7 +16,7 @@ export const containerStat = sqliteTable(
   (t) => [index("container_stat_lookup_idx").on(t.connectionId, t.containerId, t.sampledAt)],
 );
 
-/* ── История системных показателей хоста (для графиков) ── */
+/* ── Host system metrics history (for charts) ── */
 
 export const systemStat = sqliteTable(
   "system_stat",

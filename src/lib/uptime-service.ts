@@ -14,16 +14,16 @@ import {
 
 type WidgetRow = typeof widget.$inferSelect;
 
-/** Не чаще одной записи в этот интервал на адрес: дедуп между виджетом и планировщиком. */
+/** At most one write per this interval per address: dedup between the widget and the scheduler. */
 export const MIN_SAMPLE_INTERVAL_MS = 45_000;
-/** Сколько последних проверок отдаём для шкалы. */
+/** How many latest checks we return for the bar. */
 const BAR_SAMPLES = 60;
 
 function expectOf(config: Record<string, unknown>): number | undefined {
   return typeof config.expectStatus === "number" ? config.expectStatus : undefined;
 }
 
-/** Проверяет адреса виджета и сохраняет результаты в БД. */
+/** Checks the widget's addresses and stores the results in the DB. */
 export async function checkWidget(row: WidgetRow): Promise<void> {
   const config = safeJson(row.configJson);
   const items = parseUptimeItems(config);
@@ -49,7 +49,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
     } catch {
       status = null;
     }
-    // «Доступно» для процента — всё, кроме явного отказа (down): warn считаем живым.
+    // "Available" for the percent means everything except an explicit failure (down): warn counts as alive.
     const state = classifyStatus(status, expect);
 
     db.insert(statusSample)
@@ -66,7 +66,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
   }
 }
 
-/** История по адресам виджета: шкала последних проверок и доступность за всё время. */
+/** History by the widget's addresses: the bar of latest checks and availability over all time. */
 export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
   const config = safeJson(row.configJson);
   const items = parseUptimeItems(config);
@@ -107,14 +107,14 @@ export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
   });
 }
 
-/** Одна проверка всех виджетов «Аптайм» (для фонового планировщика). */
+/** One check of all "Uptime" widgets (for the background scheduler). */
 export async function runAllChecks(): Promise<void> {
   const rows = db.select().from(widget).where(eq(widget.type, "status")).all();
   for (const row of rows) {
     try {
       await checkWidget(row);
     } catch {
-      // один сбойный виджет не должен ронять остальные
+      // one failing widget must not bring down the rest
     }
   }
 }

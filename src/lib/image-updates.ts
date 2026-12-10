@@ -8,10 +8,10 @@ import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
-/** Интервал автопроверки по умолчанию, минуты (6 часов). */
+/** Default auto-check interval, minutes (6 hours). */
 export const DEFAULT_UPDATE_INTERVAL_MIN = 360;
 
-/** Интервал автопроверки подключения в минутах; 0 — только по требованию. */
+/** Connection auto-check interval in minutes; 0 — on demand only. */
 export function updateIntervalMin(conn: ConnectionRow): number {
   const extra = safeJson(conn.extraJson);
   const value = extra.updateInterval;
@@ -19,7 +19,7 @@ export function updateIntervalMin(conn: ConnectionRow): number {
   return DEFAULT_UPDATE_INTERVAL_MIN;
 }
 
-/** Проверяет образ контейнера и сохраняет результат в БД. */
+/** Checks a container image and stores the result in the DB. */
 export async function checkContainerUpdate(
   conn: ConnectionRow,
   containerId: string,
@@ -68,7 +68,7 @@ export interface StoredUpdate {
   checkedAt: number;
 }
 
-/** Сохранённые результаты по списку контейнеров подключения. */
+/** Stored results for a connection's container list. */
 export function loadUpdates(connectionId: string, containerIds: string[]): StoredUpdate[] {
   if (containerIds.length === 0) return [];
   const wanted = new Set(containerIds);
@@ -94,8 +94,8 @@ function itemIds(config: Record<string, unknown>): string[] {
 }
 
 /**
- * Фоново проверяет образы контейнеров по интервалу каждого Docker-подключения.
- * Проверяются только контейнеры, на которые ссылаются виджеты «Контейнер».
+ * Background-checks container images at each Docker connection's interval.
+ * Only containers referenced by "Container" widgets are checked.
  */
 export async function runImageChecks(): Promise<void> {
   const connections = db
@@ -131,7 +131,7 @@ export async function runImageChecks(): Promise<void> {
       try {
         await checkContainerUpdate(conn, id);
       } catch {
-        // один сбойный контейнер не должен ронять остальные
+        // one failing container must not bring down the rest
       }
     }
   }

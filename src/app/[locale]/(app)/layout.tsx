@@ -6,8 +6,8 @@ import { redirect } from "@/i18n/navigation";
 import { getCurrentUser } from "@/lib/session";
 
 /**
- * Защищённая группа маршрутов. Proxy занимается только языком; проверка сессии —
- * здесь, по БД (источник истины).
+ * Protected route group. The proxy only deals with the language; the session check happens
+ * here, against the DB (the source of truth).
  */
 export default async function AppLayout({
   children,

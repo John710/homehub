@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * HomeHub — всплывающая подсказка (HUD) в стиле панели.
+ * HomeHub — tooltip (HUD) in the panel style.
  *
- * В отличие от нативного `title` появляется мгновенно, не мигает при обновлении
- * содержимого и рендерится в портал (не обрезается контейнерами виджетов).
+ * Unlike the native `title` it appears instantly, does not flicker when the
+ * content updates, and renders into a portal (not clipped by widget containers).
  */
 
 import { type ReactNode, useRef, useState } from "react";
@@ -39,7 +39,7 @@ export function Tooltip({
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: обёртка-триггер для своей подсказки
+    // biome-ignore lint/a11y/noStaticElementInteractions: trigger wrapper for our own tooltip
     <span
       ref={ref}
       className={className}

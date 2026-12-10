@@ -4,9 +4,9 @@ import { sampleSystemStat } from "@/lib/system-stats";
 import { runAllChecks } from "@/lib/uptime-service";
 
 /**
- * Фоновые планировщики: аптайм-проверки и снятие потребления контейнеров (раз в минуту),
- * проверки обновлений образов (раз в 5 минут; фактический интервал задаёт подключение).
- * Запускается один раз при старте сервера (см. src/instrumentation.ts).
+ * Background schedulers: uptime checks and container consumption capture (once a minute),
+ * image update checks (once every 5 minutes; the actual interval is set by the connection).
+ * Started once on server start (see src/instrumentation.ts).
  */
 
 const INTERVAL_MS = 60_000;
@@ -28,7 +28,7 @@ export function startUptimeScheduler(): void {
     try {
       await runAllChecks();
     } catch {
-      // молча: следующий тик повторит
+      // silently: the next tick will retry
     } finally {
       running = false;
     }
@@ -40,7 +40,7 @@ export function startUptimeScheduler(): void {
     try {
       await runImageChecks();
     } catch {
-      // молча: следующий тик повторит
+      // silently: the next tick will retry
     } finally {
       runningImages = false;
     }
@@ -53,7 +53,7 @@ export function startUptimeScheduler(): void {
       await runContainerStatsChecks();
       sampleSystemStat();
     } catch {
-      // молча: следующий тик повторит
+      // silently: the next tick will retry
     } finally {
       runningStats = false;
     }

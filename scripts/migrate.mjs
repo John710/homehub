@@ -1,8 +1,8 @@
 /**
- * Runtime-мигратор: применяет SQL-миграции из каталога `drizzle/`
- * при старте контейнера — без drizzle-kit и без установленных dev-зависимостей.
+ * Runtime migrator: applies SQL migrations from the `drizzle/` directory
+ * on container start — without drizzle-kit and without installed dev dependencies.
  *
- * Запуск: node scripts/migrate.mjs
+ * Run: node scripts/migrate.mjs
  */
 import fs from "node:fs";
 import path from "node:path";

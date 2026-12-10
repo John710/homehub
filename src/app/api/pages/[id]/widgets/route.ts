@@ -10,7 +10,7 @@ import { validateWidgetConfig, widgetCreateSchema } from "@/lib/widgets";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** GET /api/pages/:id/widgets — виджеты страницы. */
+/** GET /api/pages/:id/widgets — the page's widgets. */
 export async function GET(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
   return NextResponse.json({ widgets: rows.map(toWidgetData) });
 }
 
-/** POST /api/pages/:id/widgets — создать виджет. */
+/** POST /api/pages/:id/widgets — create a widget. */
 export async function POST(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });

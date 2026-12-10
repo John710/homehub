@@ -8,7 +8,7 @@ import { pageUpdateSchema, START_SLUG } from "@/lib/pages";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** PATCH /api/pages/:id — обновить страницу (title/icon/position). */
+/** PATCH /api/pages/:id — update a page (title/icon/position). */
 export async function PATCH(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
@@ -34,7 +34,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   return NextResponse.json({ page: updated });
 }
 
-/** DELETE /api/pages/:id — удалить страницу (виджеты уйдут каскадом). */
+/** DELETE /api/pages/:id — delete a page (widgets go away in cascade). */
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {

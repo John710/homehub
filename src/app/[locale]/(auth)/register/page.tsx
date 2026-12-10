@@ -5,8 +5,8 @@ import { user } from "@/db/schema";
 import { getRegistrationMode } from "@/lib/config";
 import { safeNextPath } from "@/lib/redirect";
 
-// REGISTRATION_MODE и число пользователей читаются в рантайме: иначе статический
-// пререндер зафиксирует значения из build-окружения (в Docker они не задаются).
+// REGISTRATION_MODE and the user count are read at runtime: otherwise the static
+// prerender would fix the values from the build environment (in Docker they are not set).
 export const dynamic = "force-dynamic";
 
 export default async function RegisterPage({

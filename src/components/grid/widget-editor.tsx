@@ -18,12 +18,12 @@ const labelClass = "flex flex-col gap-1 text-sm";
 const buttonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
-/** Идентификатор строки ссылки. `crypto.randomUUID` недоступен на HTTP (не secure context). */
+/** Link row identifier. `crypto.randomUUID` is unavailable over HTTP (not a secure context). */
 function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Дополняет URL схемой, если её нет; пустое значение остаётся пустым. */
+/** Appends a scheme to the URL if missing; an empty value stays empty. */
 function normalizeUrl(value: string): string {
   const url = value.trim();
   if (url === "") return "";
@@ -39,8 +39,8 @@ interface WidgetLayout {
 }
 
 /**
- * Форма виджета. Работает и на создание (переданы type/layout/pageId), и на правку
- * (передан widget): при создании сначала вводятся данные, потом виджет сохраняется.
+ * Widget form. It works both for creating (type/layout/pageId are passed) and for editing
+ * (widget is passed): when creating, data is entered first and then the widget is saved.
  */
 export function WidgetEditor({
   connections,
@@ -104,7 +104,7 @@ export function WidgetEditor({
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: клик по фону закрывает окно
+    // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
     <div
       className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(event) => {
@@ -322,7 +322,7 @@ interface LinkRow {
   icon: string;
 }
 
-/** Редактор списка ссылок: строки можно добавлять и удалять. */
+/** Link list editor: rows can be added and removed. */
 function LinkRows({
   form,
   set,
@@ -747,7 +747,7 @@ function parseRows(value: string): ContainerRow[] {
       }));
     }
   } catch {
-    // пустой/битый JSON — считаем, что строк нет
+    // empty/broken JSON — assume there are no rows
   }
   return [];
 }
@@ -765,7 +765,7 @@ interface StatusRow {
   label: string;
 }
 
-/** Редактор списка адресов виджета «Аптайм». */
+/** Editor for the "Uptime" widget's address list. */
 function StatusRows({
   form,
   set,
@@ -831,7 +831,7 @@ function StatusRows({
   );
 }
 
-/** Поля виджета «Контейнеры»: подключение, режим и выбор контейнеров с иконками. */
+/** "Containers" widget fields: connection, mode and container selection with icons. */
 function ContainerFields({
   form,
   set,
@@ -856,7 +856,7 @@ function ContainerFields({
     set("items", JSON.stringify(next));
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: перезагрузка по смене подключения
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload on connection change
   useEffect(() => {
     if (!form.connectionId) {
       setAvailable([]);
@@ -891,7 +891,7 @@ function ContainerFields({
     };
   }, [form.connectionId]);
 
-  /** Скачивает угаданную иконку selfh.st и подставляет её в строку. */
+  /** Downloads the guessed selfh.st icon and inserts it into the row. */
   async function autoIcon(id: string, image: string) {
     const ref = guessIconRef(image);
     if (!ref) return;
@@ -905,7 +905,7 @@ function ContainerFields({
       if (!res.ok || !data.url) return;
       commit(rowsRef.current.map((r) => (r.id === id ? { ...r, icon: data.url as string } : r)));
     } catch {
-      // иконку не нашли — пользователь выберет вручную
+      // icon not found — the user will pick one manually
     }
   }
 

@@ -9,7 +9,7 @@ import { auth } from "@/lib/auth";
 import { ensureStartPage } from "@/lib/page-service";
 import { safeJson, toWidgetData } from "@/lib/tenant";
 
-/** Стартовая страница: есть всегда, открывается по умолчанию на "/". */
+/** Start page: always exists, opens by default at "/". */
 export default async function StartPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");

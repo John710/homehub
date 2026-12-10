@@ -1,9 +1,9 @@
 /**
- * HomeHub — делает `@/...` равным `src/...` для юнит-тестов.
+ * HomeHub — makes `@/...` equal to `src/...` for unit tests.
  *
- * Приложение компилирует Next.js, который читает алиас из tsconfig.json. Юнит-тест
- * запускается обычным Node, который этого не делает, поэтому тот же префикс
- * разрешается здесь: хук регистрируется при запуске раннера
+ * The app is compiled by Next.js, which reads the alias from tsconfig.json. A unit test
+ * runs under plain Node, which does not do that, so the same prefix
+ * is resolved here: the hook is registered when the runner starts
  * (`node --import ./tests/loader.mjs --test tests/`).
  */
 
@@ -12,7 +12,7 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// Переменные окружения для тестов: lib/env.ts читает их при импорте.
+// Environment variables for tests: lib/env.ts reads them on import.
 process.env.BASE_URL ??= "http://localhost:3000";
 process.env.AUTH_SECRET ??= "test-secret-0123456789abcdef0123456789";
 process.env.APP_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString("base64");

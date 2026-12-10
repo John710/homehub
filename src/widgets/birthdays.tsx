@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
 
 /**
- * Виджет «Дни рождения»: читает JSON-эндпоинт внешнего сервиса (например, familee —
- * `/api/calendar/<token>/birthdays`) через `/api/proxy` и показывает ближайшие дни рождения.
+ * "Birthdays" widget: reads the external service's JSON endpoint (for example familee —
+ * `/api/calendar/<token>/birthdays`) through `/api/proxy` and shows upcoming birthdays.
  */
 export function BirthdaysWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
@@ -18,7 +18,7 @@ export function BirthdaysWidget({ config }: { config: Record<string, unknown> })
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Относительные ссылки (фото, профиль) указывают на сервис — берём его origin.
+  // Relative links (photo, profile) point to the service — we take its origin.
   const origin = (() => {
     try {
       return new URL(url).origin;
@@ -60,7 +60,7 @@ export function BirthdaysWidget({ config }: { config: Record<string, unknown> })
 
   useEffect(() => {
     void load();
-    // Дни рождения меняются раз в сутки — обновляем нечасто.
+    // Birthdays change once a day — we refresh infrequently.
     const id = window.setInterval(() => void load(), 6 * 60 * 60 * 1000);
     return () => window.clearInterval(id);
   }, [load]);

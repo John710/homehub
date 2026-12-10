@@ -41,7 +41,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
             >
               {link.icon ? (
                 isImageUrl(link.icon) ? (
-                  // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+                  // biome-ignore lint/performance/noImgElement: our own route serves the image
                   <img src={link.icon} alt="" className="size-5 shrink-0 rounded object-cover" />
                 ) : (
                   <span className="text-lg leading-none">{link.icon}</span>
@@ -55,7 +55,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  // Карточки: колонок столько, сколько помещается по ширине виджета.
+  // Cards: as many columns as fit the widget's width.
   return (
     <div className="hh-links grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1">
       {links.map((link) => (
@@ -67,7 +67,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
           className="widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center hover:bg-base-200"
         >
           {link.icon && isImageUrl(link.icon) ? (
-            // biome-ignore lint/performance/noImgElement: изображение отдаёт наш собственный роут
+            // biome-ignore lint/performance/noImgElement: our own route serves the image
             <img src={link.icon} alt="" className="size-8 rounded object-cover" />
           ) : (
             <span className="text-2xl leading-none">{link.icon || "🔗"}</span>

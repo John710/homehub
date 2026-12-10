@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { buildAuth, sameOrigin } from "@/lib/connections";
 
 describe("sameOrigin", () => {
-  it("совпадает по схеме/хосту/порту", () => {
+  it("matches by scheme/host/port", () => {
     assert.equal(sameOrigin("https://ha.local/api", "https://ha.local"), true);
     assert.equal(sameOrigin("https://ha.local:8443/api", "https://ha.local"), false);
     assert.equal(sameOrigin("http://ha.local/api", "https://ha.local"), false);
@@ -14,7 +14,7 @@ describe("sameOrigin", () => {
 describe("buildAuth", () => {
   const extra = {};
 
-  it("bearer добавляет Authorization только для своего origin", () => {
+  it("bearer adds Authorization only for its own origin", () => {
     assert.deepEqual(
       buildAuth("bearer", "s3cr3t", extra, "https://ha.local/api", "https://ha.local").headers,
       { Authorization: "Bearer s3cr3t" },
@@ -25,7 +25,7 @@ describe("buildAuth", () => {
     );
   });
 
-  it("apikey_header использует свой или дефолтный заголовок", () => {
+  it("apikey_header uses its own or the default header", () => {
     assert.deepEqual(buildAuth("apikey_header", "k", {}, "https://x/api", "https://x").headers, {
       "X-API-Key": "k",
     });
@@ -36,7 +36,7 @@ describe("buildAuth", () => {
     );
   });
 
-  it("token_query добавляет параметр к URL", () => {
+  it("token_query adds a parameter to the URL", () => {
     const { url, headers } = buildAuth(
       "token_query",
       "t",
@@ -49,7 +49,7 @@ describe("buildAuth", () => {
     assert.ok(url.includes("q=1"));
   });
 
-  it("без секрета или при none ничего не добавляет", () => {
+  it("without a secret or with none it adds nothing", () => {
     assert.deepEqual(buildAuth("bearer", null, {}, "https://x/api", "https://x").headers, {});
     assert.deepEqual(buildAuth("none", "s", {}, "https://x/api", "https://x").headers, {});
   });
