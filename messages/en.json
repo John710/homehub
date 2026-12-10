@@ -10,7 +10,8 @@
     "save": "Save",
     "saved": "Saved",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "loading": "Loading…"
   },
   "login": {
     "title": "Sign in",
@@ -183,6 +184,15 @@
     "name": "Name",
     "description": "Description",
     "webUi": "Web UI link"
+  },
+  "birthdays": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "inDays": "{count, plural, one {In # day} other {In # days}}",
+    "turns": "{count, plural, one {# year} other {# years}}",
+    "empty": "No upcoming birthdays",
+    "error": "Could not load the birthdays",
+    "noUrl": "Set the endpoint address"
   },
   "connections": {
     "title": "Connections",
