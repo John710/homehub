@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { page } from "@/db/schema";
-import { START_SLUG } from "@/lib/pages";
+import { type PageSummary, START_SLUG } from "@/lib/pages";
 
 /**
  * The user's start page: always exists and opens at "/".
@@ -31,4 +31,15 @@ export async function ensureStartPage(userId: string, title: string) {
     })
     .returning();
   return created;
+}
+
+/** The user's pages in the order they are shown (the header and the settings list). */
+export async function listPages(userId: string): Promise<PageSummary[]> {
+  const rows = await db
+    .select({ id: page.id, title: page.title, slug: page.slug, icon: page.icon })
+    .from(page)
+    .where(eq(page.userId, userId))
+    .orderBy(asc(page.position), asc(page.createdAt));
+
+  return rows.map((row) => ({ ...row, isStart: row.slug === START_SLUG }));
 }

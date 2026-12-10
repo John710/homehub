@@ -6,10 +6,8 @@ import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
 import { Link } from "@/i18n/navigation";
 import type { PageSummary } from "@/lib/pages";
-import { PAGE_TEMPLATES } from "@/lib/templates";
 
 const inputClass = "input w-full";
-const selectClass = "select w-full";
 const primaryButtonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
@@ -63,7 +61,6 @@ export function PagesManager({ initialPages }: { initialPages: PageSummary[] }) 
 function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void }) {
   const t = useTranslations();
   const [title, setTitle] = useState("");
-  const [template, setTemplate] = useState("blank");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,7 +72,7 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
       const res = await fetch("/api/pages", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, template }),
+        body: JSON.stringify({ title }),
       });
       if (!res.ok) throw new Error("request failed");
       const { page } = (await res.json()) as { page: PageSummary };
@@ -98,19 +95,6 @@ function CreatePageForm({ onCreated }: { onCreated: (page: PageSummary) => void 
         required
         maxLength={80}
       />
-      <select
-        className={`${selectClass} max-w-48`}
-        value={template}
-        onChange={(e) => setTemplate(e.target.value)}
-        aria-label={t("pages.template")}
-        title={t("pages.template")}
-      >
-        {PAGE_TEMPLATES.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
       <button className={primaryButtonClass} type="submit" disabled={pending}>
         {pending ? t("pages.creating") : t("pages.create")}
       </button>

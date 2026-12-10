@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/layout/site-header";
 import { VersionLine } from "@/components/layout/version-line";
 import { redirect } from "@/i18n/navigation";
+import { listPages } from "@/lib/page-service";
 import { getCurrentUser } from "@/lib/session";
 
 /**
@@ -26,10 +27,11 @@ export default async function AppLayout({
   }
 
   const t = await getTranslations();
+  const pages = await listPages(user.id);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader name={user.name} image={user.image} />
+      <SiteHeader name={user.name} image={user.image} pages={pages} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
 

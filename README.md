@@ -17,7 +17,7 @@ connections, invites).
   set up at `/setup`, everybody else joins through an invite link.
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
-  (1/6/12 columns) and page templates.
+  (1/6/12 columns); the pages sit in the top bar and switch in one click.
 - Widgets: link, note, clock, status (uptime), api, infra, container (Docker),
   system (host CPU/RAM/disks/load/uptime), birthdays, familee (integration).
 - The “System” widget reads host metrics; the compose file mounts the host root
