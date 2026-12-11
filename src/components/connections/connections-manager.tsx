@@ -51,6 +51,8 @@ interface FormState {
   username: string;
   /** Skip TLS certificate verification (the service's own self-signed certificate). */
   allowInsecureTls: boolean;
+  /** The stored extras as loaded, preserved across edits (keys the form does not manage). */
+  extraRaw: string;
   updateInterval: string;
   /** Agent connections: the machine type and an optional custom icon (a data URL). */
   hostType: HostType;
@@ -69,6 +71,7 @@ const EMPTY_FORM: FormState = {
   paramName: "",
   username: "",
   allowInsecureTls: false,
+  extraRaw: "{}",
   updateInterval: "360",
   hostType: "server",
   icon: "",
@@ -93,6 +96,7 @@ function formFromConnection(c: ConnectionSummary): FormState {
     paramName: typeof extra.paramName === "string" ? extra.paramName : "",
     username: typeof extra.username === "string" ? extra.username : "",
     allowInsecureTls: extra.allowInsecureTls === true,
+    extraRaw: JSON.stringify(extra),
     updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
     hostType: isHostType(extra.hostType) ? extra.hostType : "server",
     icon: typeof extra.icon === "string" ? extra.icon : "",
@@ -136,6 +140,7 @@ export function ConnectionsManager({
       username: "",
       hostType: "server",
       icon: "",
+      extraRaw: "{}",
     }));
   }
 
@@ -177,23 +182,39 @@ export function ConnectionsManager({
   }
 
   function buildExtra(): Record<string, unknown> {
-    const extra: Record<string, unknown> = {};
+    // Start from the extras as loaded, so keys this form does not manage survive a save.
+    let extra: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(form.extraRaw || "{}") as unknown;
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+        extra = parsed as Record<string, unknown>;
+      }
+    } catch {
+      extra = {};
+    }
     if (form.name.trim()) extra.name = form.name.trim();
+    else delete extra.name;
     if (form.allowInsecureTls) extra.allowInsecureTls = true;
+    else delete extra.allowInsecureTls;
     if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
+    else delete extra.updateInterval;
     if (form.providerId === AGENT_PROVIDER_ID) {
       extra.hostType = form.hostType;
       if (form.icon.trim()) extra.icon = form.icon.trim();
+      else delete extra.icon;
     }
     switch (form.authType) {
       case "apikey_header":
         if (form.headerName) extra.headerName = form.headerName;
+        else delete extra.headerName;
         break;
       case "token_query":
         if (form.paramName) extra.paramName = form.paramName;
+        else delete extra.paramName;
         break;
       case "basic":
         if (form.username) extra.username = form.username;
+        else delete extra.username;
         break;
     }
     return extra;
