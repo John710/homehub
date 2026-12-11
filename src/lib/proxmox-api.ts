@@ -16,6 +16,7 @@ import {
   normalizeHaGroups,
   normalizeHaResources,
   normalizeNetwork,
+  normalizeNodeName,
   normalizeNodeStatus,
   normalizeProxmoxResources,
   normalizeReplicationJobs,
@@ -84,6 +85,8 @@ async function proxmoxRequest(
 }
 
 const enc = encodeURIComponent;
+/** A node path segment: older widget configs store "node/pve" — the API wants "pve". */
+const nodeSeg = (node: string): string => enc(normalizeNodeName(node));
 
 /** Node and guest list of the cluster behind a Proxmox connection. */
 export async function fetchProxmoxResources(conn: ConnectionRow): Promise<ProxmoxResource[]> {
@@ -96,7 +99,7 @@ export async function fetchNodeStatus(
   conn: ConnectionRow,
   node: string,
 ): Promise<ProxmoxNodeStatus> {
-  const data = await proxmoxRequest(conn, `/nodes/${enc(node)}/status`);
+  const data = await proxmoxRequest(conn, `/nodes/${nodeSeg(node)}/status`);
   return normalizeNodeStatus(data);
 }
 
@@ -142,8 +145,8 @@ export async function fetchRrd(
   const timeframe = target.timeframe ?? "day";
   const path =
     target.kind === "node"
-      ? `/nodes/${enc(target.node)}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`
-      : `/nodes/${enc(target.node)}/${target.kind}/${enc(target.vmid ?? "")}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`;
+      ? `/nodes/${nodeSeg(target.node)}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`
+      : `/nodes/${nodeSeg(target.node)}/${target.kind === "vm" ? "qemu" : "lxc"}/${enc(target.vmid ?? "")}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`;
   const data = await proxmoxRequest(conn, path);
   return normalizeRrd(data);
 }
@@ -171,7 +174,7 @@ export async function fetchNodeNetwork(
   conn: ConnectionRow,
   node: string,
 ): Promise<ProxmoxInterface[]> {
-  const data = await proxmoxRequest(conn, `/nodes/${enc(node)}/network`);
+  const data = await proxmoxRequest(conn, `/nodes/${nodeSeg(node)}/network`);
   return normalizeNetwork(data);
 }
 
@@ -187,7 +190,7 @@ export async function fetchGuestStatus(
 ): Promise<ProxmoxGuestStatus> {
   const data = await proxmoxRequest(
     conn,
-    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/current`,
+    `/nodes/${nodeSeg(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/current`,
   );
   return normalizeGuestStatus(data);
 }
@@ -201,7 +204,7 @@ export async function fetchGuestSnapshots(
 ): Promise<ProxmoxSnapshot[]> {
   const data = await proxmoxRequest(
     conn,
-    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/snapshot`,
+    `/nodes/${nodeSeg(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/snapshot`,
   );
   return normalizeSnapshots(data);
 }
@@ -218,7 +221,7 @@ export async function guestAction(
 ): Promise<void> {
   await proxmoxRequest(
     conn,
-    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/${action}`,
+    `/nodes/${nodeSeg(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/${action}`,
     "POST",
   );
 }

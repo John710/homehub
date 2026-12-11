@@ -5,6 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Proxmox node-name and RRD path fixes**: widget configs saved with the old
+  `node/<name>` node value are normalized in the client, and guest RRD now uses the
+  `qemu` path segment.
 - **Proxmox widget fixes from the first live run**: QEMU guests (type `qemu`) are no
   longer dropped from the cluster view, node names no longer carry the `node/` prefix
   into API paths, cluster tasks are fetched without the unsupported limit/type

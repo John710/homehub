@@ -62,6 +62,14 @@ export function proxmoxAuthorization(secret: string, tokenOwner?: string): strin
   return value;
 }
 
+/**
+ * A node name as stored by older widget configs ("node/pve" from the resource id)
+ * stripped to the bare hostname ("pve") the API paths expect.
+ */
+export function normalizeNodeName(node: string): string {
+  return node.startsWith("node/") ? node.slice("node/".length) : node;
+}
+
 function num(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }

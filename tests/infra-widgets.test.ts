@@ -7,6 +7,7 @@ import {
 } from "@/lib/immich";
 import { normalizeOpenwrtBoard } from "@/lib/openwrt";
 import {
+  normalizeNodeName,
   normalizeNodeStatus,
   normalizeProxmoxResources,
   normalizeRrd,
@@ -74,6 +75,11 @@ describe("normalizeProxmoxResources", () => {
       proxmoxAuthorization("bare-secret-uuid", "homehub"),
       "PVEAPIToken=root@pam!homehub=bare-secret-uuid",
     );
+  });
+
+  it("strips the node/ prefix older configs stored", () => {
+    assert.equal(normalizeNodeName("node/pve"), "pve");
+    assert.equal(normalizeNodeName("pve"), "pve");
   });
 
   it("keeps storage rows with their content and usage", () => {
