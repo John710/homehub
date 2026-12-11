@@ -20,9 +20,11 @@ export async function fetchProxmoxResources(conn: ConnectionRow): Promise<Proxmo
   const headerName =
     typeof extra.headerName === "string" && extra.headerName ? extra.headerName : "Authorization";
   const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
+  const tokenUser = typeof extra.tokenUser === "string" ? extra.tokenUser : undefined;
+  const tokenId = typeof extra.tokenId === "string" ? extra.tokenId : undefined;
   const target = new URL("/api2/json/cluster/resources", conn.baseUrl).toString();
   const res = await httpRequest(target, {
-    headers: { [headerName]: proxmoxAuthorization(secret) },
+    headers: { [headerName]: proxmoxAuthorization(secret, tokenUser, tokenId) },
     timeoutMs: 12_000,
     maxBytes: 1024 * 1024,
     insecureTls: extra.allowInsecureTls === true,

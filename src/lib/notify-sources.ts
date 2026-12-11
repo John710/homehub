@@ -43,6 +43,7 @@ import {
 import { getNotifyState, setNotifyState } from "@/lib/notify-state";
 import { HA_UNAVAILABLE_ALL_KEY, parseNotificationPrefs } from "@/lib/notify-types";
 import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
+import { fetchProxmoxResources } from "@/lib/proxmox-api";
 import { fetchLatestReleaseVersion } from "@/lib/release-check";
 import type { DiskUsage } from "@/lib/system-metrics";
 import { safeJson } from "@/lib/tenant";
@@ -698,22 +699,8 @@ async function watchFamilee(): Promise<void> {
 
 // ── Proxmox nodes and guests ──────────────────────────────────────────────────────────────────
 
-interface ProxmoxResource {
-  type?: string;
-  id?: string;
-  status?: string;
-  name?: string;
-  node?: string;
-}
-
 async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
-  const answer = await connectionJson<{ data?: ProxmoxResource[] }>(
-    conn,
-    "/api2/json/cluster/resources",
-    "GET",
-    1024 * 1024,
-  );
-  const resources = Array.isArray(answer?.data) ? answer.data : [];
+  const resources = await fetchProxmoxResources(conn);
   const key = `proxmox:${conn.id}`;
   const prev = await getNotifyState<{
     nodes?: Record<string, string>;
@@ -724,9 +711,9 @@ async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
   const guests: Record<string, string> = {};
   const guestNames = new Map<string, { name: string; node: string }>();
   for (const resource of resources) {
-    if (resource.type === "node" && resource.name) {
+    if (resource.kind === "node" && resource.name) {
       nodes[resource.name] = resource.status ?? "";
-    } else if ((resource.type === "vm" || resource.type === "lxc") && resource.id) {
+    } else if ((resource.kind === "vm" || resource.kind === "lxc") && resource.id) {
       guests[resource.id] = resource.status ?? "";
       guestNames.set(resource.id, {
         name: resource.name ?? resource.id,

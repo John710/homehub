@@ -522,6 +522,8 @@
     "headerName": "Header name",
     "paramName": "Parameter name",
     "username": "Username",
+    "proxmoxTokenUser": "Proxmox token user",
+    "proxmoxTokenId": "Proxmox token ID",
     "allowInsecureTls": "Skip certificate verification (self-signed HTTPS)",
     "allowInsecureTlsHint": "Only for your own services with a self-signed certificate — a router, Proxmox, etc.",
     "create": "Create",
@@ -563,7 +565,7 @@
       "proxmox": {
         "description": "Virtualization",
         "secretLabel": "API token",
-        "secretHelp": "Proxmox → Datacenter → Permissions → API Tokens → Add: User — e.g. root@pam, Token ID — any name without spaces (homehub), uncheck “privilege separation” (the token then inherits the user's rights), expiry — never. After creating it, copy the shown secret and paste the whole string here: PVEAPIToken=root@pam!homehub=secret. If privilege separation is on, grant the token rights under Permissions → Add → API Token, path / and role PVEAuditor."
+        "secretHelp": "Proxmox → Datacenter → Permissions → API Tokens → Add: User — e.g. root@pam, Token ID — any name without spaces (homehub), uncheck “privilege separation” (the token then inherits the user's rights), expiry — never. After creating it, copy the shown secret and paste the whole string here: PVEAPIToken=root@pam!homehub=secret. If privilege separation is on, grant the token rights under Permissions → Add → API Token, path / and role PVEAuditor. The bare secret value from the creation dialog also works — then fill in the token user and ID fields below and the header is assembled for you."
       },
       "openwrt": {
         "description": "Router",

@@ -53,6 +53,9 @@ interface FormState {
   allowInsecureTls: boolean;
   /** The stored extras as loaded, preserved across edits (keys the form does not manage). */
   extraRaw: string;
+  /** Proxmox API token: the user (root@pam) and token id the bare secret belongs to. */
+  tokenUser: string;
+  tokenId: string;
   updateInterval: string;
   /** Agent connections: the machine type and an optional custom icon (a data URL). */
   hostType: HostType;
@@ -72,6 +75,8 @@ const EMPTY_FORM: FormState = {
   username: "",
   allowInsecureTls: false,
   extraRaw: "{}",
+  tokenUser: "",
+  tokenId: "",
   updateInterval: "360",
   hostType: "server",
   icon: "",
@@ -97,6 +102,8 @@ function formFromConnection(c: ConnectionSummary): FormState {
     username: typeof extra.username === "string" ? extra.username : "",
     allowInsecureTls: extra.allowInsecureTls === true,
     extraRaw: JSON.stringify(extra),
+    tokenUser: typeof extra.tokenUser === "string" ? extra.tokenUser : "",
+    tokenId: typeof extra.tokenId === "string" ? extra.tokenId : "",
     updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
     hostType: isHostType(extra.hostType) ? extra.hostType : "server",
     icon: typeof extra.icon === "string" ? extra.icon : "",
@@ -141,6 +148,8 @@ export function ConnectionsManager({
       hostType: "server",
       icon: "",
       extraRaw: "{}",
+      tokenUser: "",
+      tokenId: "",
     }));
   }
 
@@ -156,6 +165,8 @@ export function ConnectionsManager({
       updateInterval: providerId === "docker" ? prev.updateInterval || "360" : "",
       hostType: "server",
       icon: "",
+      tokenUser: providerId === "proxmox" ? prev.tokenUser || "root@pam" : prev.tokenUser,
+      tokenId: prev.tokenId,
     }));
   }
 
@@ -202,6 +213,12 @@ export function ConnectionsManager({
       extra.hostType = form.hostType;
       if (form.icon.trim()) extra.icon = form.icon.trim();
       else delete extra.icon;
+    }
+    if (form.providerId === "proxmox") {
+      if (form.tokenUser.trim()) extra.tokenUser = form.tokenUser.trim();
+      else delete extra.tokenUser;
+      if (form.tokenId.trim()) extra.tokenId = form.tokenId.trim();
+      else delete extra.tokenId;
     }
     switch (form.authType) {
       case "apikey_header":
@@ -466,6 +483,30 @@ export function ConnectionsManager({
               ))}
             </select>
           </label>
+        )}
+
+        {/* Proxmox token owner + id: with the bare secret they assemble the full header. */}
+        {form.providerId === "proxmox" && (
+          <>
+            <label className={labelClass}>
+              <span className={labelTextClass}>{t("connections.proxmoxTokenUser")}</span>
+              <input
+                className={inputClass}
+                value={form.tokenUser}
+                onChange={(e) => set("tokenUser", e.target.value)}
+                placeholder="root@pam"
+              />
+            </label>
+            <label className={labelClass}>
+              <span className={labelTextClass}>{t("connections.proxmoxTokenId")}</span>
+              <input
+                className={inputClass}
+                value={form.tokenId}
+                onChange={(e) => set("tokenId", e.target.value)}
+                placeholder="homehub"
+              />
+            </label>
+          </>
         )}
 
         {/* The username is only needed for basic (for example OpenWrt). */}
