@@ -56,5 +56,8 @@ if (migrate.status !== 0) {
   process.exit(migrate.status ?? 1);
 }
 
-const server = spawn("npm", ["start"], { stdio: "inherit", env: process.env });
+const server = spawn(process.execPath, [path.join(process.cwd(), "server.js")], {
+  stdio: "inherit",
+  env: process.env,
+});
 server.on("exit", (code) => process.exit(code ?? 0));

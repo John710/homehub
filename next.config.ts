@@ -24,6 +24,9 @@ function localesFromMessages(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  // Standalone output: the runtime image ships only the traced server bundle
+  // (like Familee), not the whole source tree and dev dependencies.
+  output: "standalone",
   // better-sqlite3 is a native module and must not be bundled into the server bundle.
   serverExternalPackages: ["better-sqlite3"],
   env: {
