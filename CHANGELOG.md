@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.14] — 2026-12-12
+
 - **Profile notifications and active sessions, as in FinApp**: the push card now follows
   FinApp's state machine (unsupported / subscribed with test+disable / no keys hint /
   enable), the shoutrrr card swaps Save for Test+Disable once stored, and an "Active
