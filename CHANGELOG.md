@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.11] — 2026-12-11
+
 - **System charts fit the card**: the full-width graphs stay one per row, but tighter spacing
   between them (and a slightly shorter chart line) lets a host's graphs fit a standard card
   instead of scrolling, with load/uptime pinned to the bottom.
