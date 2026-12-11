@@ -5,6 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Push hint in the profile**: when the VAPID keys exist but this browser has no push
+  subscription yet, the profile now says so under the buttons instead of letting a test
+  push silently reach nobody.
 - **Shoutrrr provider picker and test, as in FinApp**: the profile's shoutrrr field gained
   the provider dropdown (the placeholder shows the picked service's address shape, a docs
   link rides along, and an address that does not match the provider — above all a bare

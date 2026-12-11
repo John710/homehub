@@ -237,6 +237,7 @@
     "twoFactor": "Two-factor authentication",
     "twoFactorEnabled": "Two-factor authentication is enabled.",
     "pushTitle": "Notifications & push",
+    "pushNotEnabledHere": "Push is not enabled in this browser yet: the keys exist, but there is no subscription — press “Enable push”. Each browser and device subscribes separately.",
     "pushEnable": "Enable push",
     "pushDisable": "Disable push",
     "pushTest": "Test push",

@@ -393,6 +393,9 @@ export function PushSection() {
       {!supported && (
         <p className="text-base-content/60 text-xs">{t("notifications.pushRequireHttps")}</p>
       )}
+      {supported && vapidKey && !subscription && (
+        <p className="text-base-content/60 text-xs">{t("profile.pushNotEnabledHere")}</p>
+      )}
 
       <div className="flex flex-col gap-2">
         <p className="text-base-content/60 text-sm">
