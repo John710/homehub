@@ -88,14 +88,15 @@ newer release exists. `GET /api/version` asks GitHub at most once every six hour
 (a failed check is retried after ten minutes), so a page never waits on the
 network; a panel with no way out simply shows its version.
 
-## Remote hosts (agent)
+## Remote hosts (HomeBro)
 
 The “System” widget can show another machine (a Raspberry Pi, a NAS, a second
-server) through a small agent. The agent is a **separate project** (its own
-repository, `homehub-agent`); build its image and run it on that host:
+server) through HomeBro, a small agent. HomeBro is a **separate project** (its own
+repository, [John710/homebro](https://github.com/John710/homebro)); build its image and
+run it on that host:
 
 ```bash
-docker build -t ghcr.io/john710/homehub-agent:latest .
+docker build -t ghcr.io/john710/homebro:latest .
 ```
 
 Then on the host (see the agent project's `docker-compose.yml`):
@@ -107,7 +108,7 @@ AGENT_TOKEN="<long random string>" docker compose up -d
 The agent answers `GET /metrics` (host metrics, the same shape the local reader
 produces) and `GET /health`, and forwards every other path to the Docker API
 (read-only; container start/stop/restart only with `AGENT_ALLOW_ACTIONS=1`).
-In HomeHub → Connections add the “HomeHub agent” provider with the agent URL and
+In HomeHub → Connections add the “HomeBro” provider with the agent URL and
 the token, pick the machine type (and, if you like, upload your own icon), then
 choose that host in the “System” widget. The “Containers” widget accepts the same
 connection.

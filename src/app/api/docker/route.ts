@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     )
     .get();
   if (!conn) return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
-  // A plain Docker connection or a HomeHub agent (it forwards the Docker API too).
+  // A plain Docker connection or a HomeBro agent (it forwards the Docker API too).
   if (conn.providerId !== "docker" && conn.providerId !== AGENT_PROVIDER_ID) {
     return NextResponse.json({ error: "NOT_DOCKER" }, { status: 400 });
   }

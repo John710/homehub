@@ -245,7 +245,7 @@
     "metrics": "Какие показатели показывать",
     "host": "Хост",
     "hostLocal": "Этот хост",
-    "noHosts": "Другие хосты появятся здесь после добавления подключения «HomeHub агент».",
+    "noHosts": "Другие хосты появятся здесь после добавления подключения «HomeBro».",
     "unreachable": "Хост недоступен",
     "resources": "Показатели",
     "numbers": "Цифры",
@@ -334,7 +334,7 @@
         "secretHelp": "Оставьте пустым для socket-proxy без авторизации."
       },
       "agent": {
-        "name": "HomeHub агент",
+        "name": "HomeBro",
         "description": "Другой хост: метрики и контейнеры",
         "secretLabel": "Токен агента",
         "secretPlaceholder": "AGENT_TOKEN хоста",

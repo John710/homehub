@@ -1,7 +1,7 @@
 /**
- * HomeHub — metrics of a remote host, read from a HomeHub agent.
+ * HomeHub — metrics of a remote host, read from a HomeBro agent.
  *
- * The agent (agent/server.mjs, image ghcr.io/john710/homehub-agent) answers `/metrics` with the
+ * HomeBro (server.mjs, image ghcr.io/john710/homebro) answers `/metrics` with the
  * same shape the local reader produces (lib/system-metrics.ts). The answer is coerced here, so a
  * broken or foreign service cannot poison the widget or the history table.
  */

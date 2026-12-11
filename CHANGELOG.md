@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.33] — 2026-12-11
+
+### Changed
+
+- **The agent is HomeBro now**: the provider label in Connections and the System widget hint
+  follow the agent project's rename, and both READMEs point at the new repository
+  (`John710/homebro`, image `ghcr.io/john710/homebro`). The provider id (`agent`), the token
+  and the URLs already configured do not change.
+
 ## [0.4.32] — 2026-12-11
 
 ### Changed

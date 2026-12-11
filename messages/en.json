@@ -245,7 +245,7 @@
     "metrics": "Which metrics to show",
     "host": "Host",
     "hostLocal": "This host",
-    "noHosts": "Other hosts appear here once you add a “HomeHub agent” connection.",
+    "noHosts": "Other hosts appear here once you add a “HomeBro” connection.",
     "unreachable": "Host is unreachable",
     "resources": "Metrics",
     "numbers": "Numbers",
@@ -334,7 +334,7 @@
         "secretHelp": "Leave empty for socket-proxy without authorization."
       },
       "agent": {
-        "name": "HomeHub agent",
+        "name": "HomeBro",
         "description": "Another host: metrics and containers",
         "secretLabel": "Agent token",
         "secretPlaceholder": "Host AGENT_TOKEN",

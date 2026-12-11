@@ -1,6 +1,6 @@
 import type { AuthType } from "@/lib/connections";
 
-/** The provider id of the HomeHub agent (a remote host: metrics and, optionally, its containers). */
+/** The provider id of the HomeBro agent (a remote host: metrics and, optionally, its containers). */
 export const AGENT_PROVIDER_ID = "agent";
 
 /** The kind of machine behind an agent connection; picks the built-in icon. */
