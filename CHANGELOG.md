@@ -5,6 +5,24 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-11
+
+### Fixed
+
+- **OIDC sign-in can actually be started and stays invite-only**: the sign-in
+  and first-run screens now show a provider button (`OIDC_PROVIDER_NAME` sets
+  its label) when `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET` are set,
+  `OIDC_ISSUER` accepts the provider's base issuer URL (the discovery document
+  URL is derived from it; a full discovery URL works too), a partial OIDC
+  configuration fails fast instead of silently hiding the button, and a
+  provider name falls back to `preferred_username`/given name/email when the
+  `name` claim is missing. Most importantly, account creation is now gated in
+  the create-user hook — the first user (setup form or first OIDC sign-in)
+  becomes the administrator, everyone else still needs an invitation, and an
+  OIDC sign-in only ever enters an existing (invited) account, linked
+  automatically when the provider marks the email verified. Register
+  `<BASE_URL>/api/auth/callback/oidc` as the redirect URI at the provider.
+
 ## [0.6.0] — 2026-12-11
 
 ### Changed

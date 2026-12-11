@@ -80,6 +80,26 @@ default; point `DATABASE_URL` at PostgreSQL or MySQL/MariaDB to run on either in
 > `BASE_URL` must match the address the dashboard is opened at: better-auth
 > checks the request origin.
 
+### Sign-in with OIDC
+
+Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` together (all
+three, or none) and a provider button appears on the sign-in and first-run
+screens; `OIDC_PROVIDER_NAME` sets its label. `OIDC_ISSUER` is the provider's
+base issuer URL — `https://auth.example.com`, or for Keycloak
+`https://auth.example.com/realms/<realm>`; a full discovery URL
+(`…/.well-known/openid-configuration`) works too. Register this redirect URI
+at the provider: `<BASE_URL>/api/auth/callback/oidc`. Use a confidential
+client with the authorization-code grant; HomeHub requests the scopes
+`openid profile email`.
+
+HomeHub has no public registration, and OIDC does not change that: the first
+user — through the setup form or the first OIDC sign-in — becomes the
+administrator, and everybody else joins by invitation. An invited user
+accepts the invite as usual (creating the account), then signs in with the
+provider using the same email address; when the provider marks that email
+verified (`email_verified`), HomeHub links the sign-ins automatically. An
+identity-provider account without an invited HomeHub account is turned away.
+
 ## Images
 
 Releases are published to the GitHub Container Registry for **linux/amd64 and

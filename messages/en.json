@@ -25,6 +25,8 @@
     "subtitle": "Sign in to open your dashboard",
     "submit": "Sign in",
     "pending": "Signing in…",
+    "oidcWithProvider": "Continue with {provider}",
+    "oidcFailed": "Could not sign in through the provider. Try again or sign in with a password.",
     "noAccount": "No account?",
     "toRegister": "Register"
   },
@@ -83,6 +85,7 @@
   "validation": {
     "passwordsDiffer": "Passwords do not match",
     "invalidInviteCode": "Invalid invitation code",
+    "registrationClosed": "Registration is closed: an invitation is required.",
     "emailRequired": "Email is required",
     "invalidCredentials": "Invalid email or password",
     "userExists": "A user with this email already exists"

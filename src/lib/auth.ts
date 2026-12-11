@@ -7,6 +7,7 @@ import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db, dialect } from "@/db";
 import { invite, user as userTable, verification } from "@/db/schema";
 import { env } from "@/lib/env";
+import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
 
 /**
  * The first registered user becomes an administrator
@@ -130,10 +131,19 @@ const oidcPlugin =
           {
             providerId: "oidc",
             name: "OIDC",
-            discoveryUrl: OIDC_ISSUER,
+            // OIDC_ISSUER is the provider's base issuer URL; better-auth wants
+            // the discovery document URL, derived in lib/oidc.ts. The callback
+            // to register at the provider is `<BASE_URL>/api/auth/callback/oidc`.
+            discoveryUrl: oidcDiscoveryUrl(OIDC_ISSUER),
             clientId: OIDC_CLIENT_ID,
             clientSecret: OIDC_CLIENT_SECRET,
             scopes: ["openid", "profile", "email"],
+            // The user name is mandatory locally, but providers vary in which
+            // profile claims they send; fall back like Anchor does.
+            mapProfileToUser: (profile) => {
+              const name = oidcProfileName(profile);
+              return name ? { name } : {};
+            },
           },
         ],
       })
@@ -154,6 +164,19 @@ export const auth = betterAuth({
   session: {
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
+  account: {
+    accountLinking: {
+      enabled: true,
+      // Local accounts are created by invite, without local email
+      // verification, so requiring it would block every invited user's
+      // first OIDC sign-in. Implicit linking instead trusts the provider's
+      // `email_verified` claim alone (better-auth does not accept an
+      // unverified provider email for an untrusted provider). Weaker
+      // "trusted provider" linking for "oidc" is deliberately not enabled:
+      // it would also link accounts whose email the provider never verified.
+      requireLocalEmailVerified: false,
+    },
+  },
   user: {
     additionalFields: {
       role: {
@@ -169,13 +192,24 @@ export const auth = betterAuth({
       create: {
         before: async (userRecord) => {
           const email = "email" in userRecord ? String(userRecord.email) : "";
-          let role = "user";
           const pendingCode = await getPendingInvite(email);
-          if (pendingCode) {
-            const inv = await findUsableInvite(pendingCode);
-            if (inv) role = inv.role;
-          }
+          const inv = pendingCode ? await findUsableInvite(pendingCode) : null;
           const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+          // The single choke point for account creation. The registration
+          // gate above only sees /sign-up/email; an OIDC callback creates the
+          // user without passing that endpoint, so without this check anyone
+          // the identity provider lets in would get an account invite-free.
+          // The first user (setup form or first OIDC sign-in) becomes the
+          // administrator; afterwards a valid invite is required. Signing in
+          // to an existing account never reaches this hook, so OIDC sign-in
+          // and verified-email linking keep working for invited users.
+          if (!canCreateAccount(userCount, inv?.role ?? null)) {
+            throw APIError.from("FORBIDDEN", {
+              code: "REGISTRATION_CLOSED",
+              message: "Registration is closed: an invitation is required",
+            });
+          }
+          let role = inv?.role ?? "user";
           if (userCount === 0) role = "admin";
           return { data: { ...userRecord, role } };
         },

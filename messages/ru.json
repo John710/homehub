@@ -25,6 +25,8 @@
     "subtitle": "Войдите, чтобы открыть свою панель",
     "submit": "Войти",
     "pending": "Вход…",
+    "oidcWithProvider": "Войти через {provider}",
+    "oidcFailed": "Не удалось войти через провайдера. Попробуйте ещё раз или войдите по паролю.",
     "noAccount": "Нет аккаунта?",
     "toRegister": "Зарегистрироваться"
   },
@@ -83,6 +85,7 @@
   "validation": {
     "passwordsDiffer": "Пароли не совпадают",
     "invalidInviteCode": "Недействительный код приглашения",
+    "registrationClosed": "Регистрация закрыта: требуется приглашение.",
     "emailRequired": "Email обязателен",
     "invalidCredentials": "Неверный email или пароль",
     "userExists": "Пользователь с таким email уже существует"

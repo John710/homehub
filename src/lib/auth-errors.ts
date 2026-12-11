@@ -15,6 +15,8 @@ export function authErrorMessage(
   switch (error.code) {
     case "INVALID_INVITE_CODE":
       return t("validation.invalidInviteCode");
+    case "REGISTRATION_CLOSED":
+      return t("validation.registrationClosed");
     case "EMAIL_REQUIRED":
       return t("validation.emailRequired");
     case "INVALID_EMAIL_OR_PASSWORD":

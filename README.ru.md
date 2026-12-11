@@ -80,6 +80,27 @@ OIDC и SSRF-allowlist. База данных по умолчанию — SQLite
 > `BASE_URL` должен совпадать с адресом, по которому открывают панель:
 > better-auth сверяет origin запросов.
 
+### Вход через OIDC
+
+Задайте вместе `OIDC_ISSUER`, `OIDC_CLIENT_ID` и `OIDC_CLIENT_SECRET` (все
+три или ни одной) — на экранах входа и первичной настройки появится кнопка
+провайдера; её подпись задаётся `OIDC_PROVIDER_NAME`. `OIDC_ISSUER` — базовый
+URL issuer провайдера: `https://auth.example.com`, а для Keycloak —
+`https://auth.example.com/realms/<realm>`; полный discovery URL
+(`…/.well-known/openid-configuration`) тоже подойдёт. Зарегистрируйте у
+провайдера этот redirect URI: `<BASE_URL>/api/auth/callback/oidc`.
+Используйте confidential client с authorization-code grant; HomeHub
+запрашивает области `openid profile email`.
+
+Публичной регистрации в HomeHub нет, и OIDC этого не меняет: первый
+пользователь — через форму первичной настройки или первый вход через OIDC —
+становится администратором, остальные присоединяются по приглашению.
+Приглашённый сначала принимает приглашение обычным путём (создаёт аккаунт),
+а затем входит через провайдера с тем же адресом почты; если провайдер
+помечает этот email подтверждённым (`email_verified`), HomeHub сам свяжет
+эти входы. Аккаунт провайдера без приглашённого аккаунта HomeHub получит
+отказ.
+
 ## Образы
 
 Релизы публикуются в GitHub Container Registry для **linux/amd64 и linux/arm64**
