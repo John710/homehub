@@ -19,10 +19,12 @@
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/images/dashboard.png" width="45%" />
-  <img src="docs/images/builder.png" width="45%" />
-</p>
+<table>
+  <tr>
+    <td><img src="docs/images/dashboard.png" alt="Dashboard" width="300"></td>
+    <td><img src="docs/images/builder.png" alt="Page builder" width="300"></td>
+  </tr>
+</table>
 
 ---
 
