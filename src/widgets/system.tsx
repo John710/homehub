@@ -367,12 +367,14 @@ export function SystemWidget({
     return (
       <>
         {resources === "charts" ? (
-          <div className="flex flex-col gap-2">{charts}</div>
+          <div className="grid grid-cols-2 gap-2">{charts}</div>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{numbers}</div>
         )}
         {bottom.length > 0 && (
-          <div className={`grid gap-2 ${bottom.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div
+            className={`mt-auto grid gap-2 ${bottom.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
+          >
             {bottom}
           </div>
         )}
@@ -383,7 +385,7 @@ export function SystemWidget({
   if (hosts.length === 1) {
     const only = hosts[0];
     return (
-      <div className="flex h-full flex-col gap-2 p-2">
+      <div className="flex h-full flex-col gap-2 overflow-auto p-2">
         <WidgetCaption
           icon={hostIcon(only)}
           title={title || hostName(only)}

@@ -292,7 +292,7 @@ export function GridBoard({
     const sizes: Partial<Record<WidgetType, [number, number]>> = {
       clock: [3, 3],
       container: [4, 3],
-      system: [4, 3],
+      system: [4, 4],
       weather: [4, 3],
       status: [4, 3],
       familee: [3, 3],

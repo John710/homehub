@@ -5,6 +5,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **System charts fit the card**: the charts layout is two columns now (with load/uptime
+  pinned to the bottom), so a host's graphs — and two hosts — fit a standard card instead of
+  scrolling; new system widgets also start at 4x4.
+
 ## [0.6.10] — 2026-12-11
 
 - **Logs drawn like Dozzle's**: a level accent bar and wash per row, the level as a coloured
