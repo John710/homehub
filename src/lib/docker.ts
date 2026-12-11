@@ -30,6 +30,79 @@ export interface DockerStats {
   memPercent: number;
 }
 
+/** Reads the big-endian payload size of a Docker log frame header at `offset + 4`. */
+function frameSize(buffer: Uint8Array, offset: number): number {
+  return (
+    ((buffer[offset + 4] ?? 0) << 24) |
+    ((buffer[offset + 5] ?? 0) << 16) |
+    ((buffer[offset + 6] ?? 0) << 8) |
+    (buffer[offset + 7] ?? 0)
+  );
+}
+
+/**
+ * Incremental demultiplexer for a streamed Docker log: frames can arrive split across chunks,
+ * so the tail of an incomplete frame is carried over to the next push. The framing is decided
+ * from the first bytes (stream type 1/2 followed by three zero bytes); a TTY container's plain
+ * output passes through untouched.
+ */
+export class DockerLogDemuxer {
+  private leftover: Uint8Array = new Uint8Array(0);
+  private decided = false;
+  private framed = false;
+
+  push(chunk: Uint8Array): string {
+    const buffer = new Uint8Array(this.leftover.length + chunk.length);
+    buffer.set(this.leftover, 0);
+    buffer.set(chunk, this.leftover.length);
+
+    if (!this.decided) {
+      // Decide as early as the bytes allow: a plain stream reveals itself at the first
+      // non-header byte, so short plain chunks are not held back waiting for a fourth byte.
+      const plainStart =
+        (buffer[0] ?? 0) > 2 ||
+        (buffer.length >= 2 && buffer[1] !== 0) ||
+        (buffer.length >= 3 && buffer[2] !== 0) ||
+        (buffer.length >= 4 && buffer[3] !== 0);
+      if (plainStart) {
+        this.framed = false;
+        this.decided = true;
+      } else if (buffer.length < 4) {
+        this.leftover = buffer;
+        return "";
+      } else {
+        this.framed = true;
+        this.decided = true;
+      }
+    }
+
+    if (!this.framed) {
+      this.leftover = new Uint8Array(0);
+      return new TextDecoder().decode(buffer);
+    }
+
+    const parts: string[] = [];
+    let offset = 0;
+    while (buffer.length - offset >= 8) {
+      const size = frameSize(buffer, offset);
+      if (size < 0 || offset + 8 + size > buffer.length) break;
+      parts.push(new TextDecoder().decode(buffer.subarray(offset + 8, offset + 8 + size)));
+      offset += 8 + size;
+    }
+    this.leftover = buffer.subarray(offset);
+    return parts.join("");
+  }
+
+  /** Whatever is left when the stream ends: a whole incomplete frame's payload, or plain bytes. */
+  flush(): string {
+    const rest = this.leftover;
+    this.leftover = new Uint8Array(0);
+    if (rest.length === 0) return "";
+    if (this.framed && rest.length > 8) return new TextDecoder().decode(rest.subarray(8));
+    return new TextDecoder().decode(rest);
+  }
+}
+
 /**
  * Demultiplexes a Docker log stream (`/containers/{id}/logs` without a TTY): every frame is an
  * 8-byte header (stream type, three zero bytes, payload size big-endian) followed by the payload.

@@ -215,7 +215,7 @@ function structuredBody(rest: string, keyPrefix: string): ReactNode | null {
 }
 
 /** One log line as Dozzle draws it: muted time, level badge, coloured text. */
-function parseLine(line: string, keyPrefix: string): ParsedLine {
+function parseLine(line: string, keyPrefix: string, levelHint?: LogLevel | null): ParsedLine {
   const trimmed = line.trimStart();
   if (trimmed.startsWith("{")) {
     try {
@@ -281,20 +281,61 @@ function parseLine(line: string, keyPrefix: string): ParsedLine {
   const structured = line.includes("\x1b") ? null : structuredBody(rest, keyPrefix);
   return {
     time,
-    level: detectLevel(plain),
+    level: levelHint ?? detectLevel(plain),
     body: structured ?? ansiNodes(rest, keyPrefix),
   };
+}
+
+/**
+ * The level of every line, with traceback blocks carried as errors: an exception's stack —
+ * the "Traceback (most recent call last):" header, its indented frames and the exception
+ * line itself — is one error, even though only its last line names the failure.
+ */
+function lineLevels(lines: string[]): Array<LogLevel | null> {
+  const out: Array<LogLevel | null> = [];
+  let inTraceback = false;
+  for (const line of lines) {
+    const plain = stripAnsi(line);
+    const trimmed = plain.trimStart();
+    if (/^Traceback \(most recent call last\):/.test(trimmed)) {
+      inTraceback = true;
+      out.push("error");
+      continue;
+    }
+    if (inTraceback) {
+      const continuation =
+        trimmed === "" ||
+        /^\s/.test(plain) ||
+        /^(The above exception|During handling of the above exception)/.test(trimmed) ||
+        /^[A-Za-z_][\w.]*(Error|Exception|Warning|Interrupt|Timeout|NotReady|Failure):/.test(
+          trimmed,
+        );
+      if (continuation) {
+        out.push("error");
+        continue;
+      }
+      inTraceback = false;
+    }
+    out.push(detectLevel(plain));
+  }
+  return out;
 }
 
 export function ContainerLogs({
   logs,
   name,
   onRefresh,
+  streamUrl,
+  onAppend,
 }: {
   logs: string;
   name: string;
   /** Re-reads the logs (the follow-tail refresh); omitted for a static view. */
   onRefresh?: () => Promise<void> | void;
+  /** The live-tail endpoint: when set, follow streams instead of polling. */
+  streamUrl?: string;
+  /** Appends a streamed chunk to the log text the parent holds. */
+  onAppend?: (text: string) => void;
 }) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
@@ -303,6 +344,7 @@ export function ContainerLogs({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const lines = useMemo(() => logs.split("\n"), [logs]);
+  const levels = useMemo(() => lineLevels(lines), [lines]);
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     return term
@@ -320,10 +362,32 @@ export function ContainerLogs({
   }, [logs, follow]);
 
   useEffect(() => {
-    if (!follow || !onRefresh) return;
+    if (!follow || !onRefresh || streamUrl) return;
     const timer = window.setInterval(() => void onRefresh(), 5000);
     return () => window.clearInterval(timer);
-  }, [follow, onRefresh]);
+  }, [follow, onRefresh, streamUrl]);
+
+  // The live tail: read the stream chunk by chunk and append each as it lands.
+  useEffect(() => {
+    if (!follow || !streamUrl || !onAppend) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await fetch(streamUrl, { signal: controller.signal });
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) onAppend(decoder.decode(value, { stream: true }));
+        }
+      } catch {
+        // Aborted (follow off, dialog closed) or the stream ended — reconnecting is the toggle's job.
+      }
+    })();
+    return () => controller.abort();
+  }, [follow, streamUrl, onAppend]);
 
   const download = () => {
     const blob = new Blob([logs], { type: "text/plain;charset=utf-8" });
@@ -380,7 +444,7 @@ export function ContainerLogs({
           </p>
         ) : (
           visible.map(({ line, index }) => {
-            const parsed = parseLine(line, `line-${index}`);
+            const parsed = parseLine(line, `line-${index}`, levels[index] ?? null);
             return (
               <div
                 key={index}
@@ -400,7 +464,7 @@ export function ContainerLogs({
                   </span>
                 )}
                 <span
-                  className={`min-w-0 flex-1 ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
+                  className={`min-w-0 flex-1 ${parsed.level === "error" ? "text-red-200" : parsed.level === "warn" ? "text-yellow-100" : ""} ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
                 >
                   {parsed.body}
                 </span>

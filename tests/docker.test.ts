@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeStats, demuxDockerLogs, normalizeContainer } from "@/lib/docker";
+import { computeStats, DockerLogDemuxer, demuxDockerLogs, normalizeContainer } from "@/lib/docker";
 
 describe("normalizeContainer", () => {
   it("strips the slash from the name and maps ports", () => {
@@ -66,5 +66,33 @@ describe("demuxDockerLogs", () => {
 
   it("passes a plain (TTY) stream through untouched", () => {
     assert.equal(demuxDockerLogs(new TextEncoder().encode("plain log\n")), "plain log\n");
+  });
+});
+
+describe("DockerLogDemuxer", () => {
+  function frame(type: number, text: string): Uint8Array {
+    const payload = new TextEncoder().encode(text);
+    const header = new Uint8Array(8);
+    header[0] = type;
+    new DataView(header.buffer).setUint32(4, payload.length);
+    const out = new Uint8Array(8 + payload.length);
+    out.set(header, 0);
+    out.set(payload, 8);
+    return out;
+  }
+
+  it("reassembles frames split across chunks", () => {
+    const demuxer = new DockerLogDemuxer();
+    const stream = new Uint8Array([...frame(1, "hello "), ...frame(2, "world\n")]);
+    const first = demuxer.push(stream.subarray(0, 10));
+    const second = demuxer.push(stream.subarray(10));
+    assert.equal(first + second + demuxer.flush(), "hello world\n");
+  });
+
+  it("passes plain text through as it arrives", () => {
+    const demuxer = new DockerLogDemuxer();
+    assert.equal(demuxer.push(new TextEncoder().encode("abc")), "abc");
+    assert.equal(demuxer.push(new TextEncoder().encode("def")), "def");
+    assert.equal(demuxer.flush(), "");
   });
 });

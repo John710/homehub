@@ -20,6 +20,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [0.6.10] — 2026-12-11
 
+- **Live container logs**: with Follow on, the logs viewer now streams a real tail
+  (`follow=1` through a server-sent stream with incremental frame demultiplexing) instead of
+  re-reading the last lines every five seconds, and multi-line tracebacks render as one
+  highlighted error block instead of plain unlabelled text.
 - **Logs drawn like Dozzle's**: a level accent bar and wash per row, the level as a coloured
   dot and word instead of a pill, the message bright with `key=value` pairs muted, and full
   date+time timestamps (including the `MM/DD/YYYY` shape).

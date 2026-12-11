@@ -504,6 +504,14 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     void fetchLogsFor(logTarget);
   }
 
+  // Appends a streamed chunk to the held log text (capped, so an endless log stays bounded).
+  const appendLogs = useCallback((text: string) => {
+    setLogsText((prev) => {
+      const next = (prev ?? "") + text;
+      return next.length > 200_000 ? next.slice(-200_000) : next;
+    });
+  }, []);
+
   const logsModal = logsOpen && logsTarget && (
     <Modal
       title={`${t("container.logs")} · ${logsTarget.name}`}
@@ -517,6 +525,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           logs={logsText}
           name={logsTarget.name}
           onRefresh={() => fetchLogsFor(logsTarget)}
+          streamUrl={`/api/docker/logs?connectionId=${encodeURIComponent(connectionId)}&id=${encodeURIComponent(logsTarget.id)}`}
+          onAppend={appendLogs}
         />
       )}
     </Modal>
