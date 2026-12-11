@@ -24,6 +24,10 @@ export const WIDGET_TYPES = [
   "finapp-upcoming",
   "finapp-add",
   "system",
+  "proxmox",
+  "openwrt",
+  "3x-ui",
+  "immich",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -283,6 +287,40 @@ export const configSchemas = {
   "finapp-debts": finappBlockConfig,
   "finapp-upcoming": finappBlockConfig,
   "finapp-add": finappBlockConfig,
+  /** Proxmox cluster: nodes with their guests (through a proxmox connection). */
+  proxmox: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** The guests under their nodes; off shows the nodes only. */
+    showGuests: z.boolean().optional(),
+  }),
+  /** OpenWrt router: board line and DHCP leases (through an openwrt connection). */
+  openwrt: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** 3x-ui panel: server snapshot and inbounds (through a 3x-ui connection). */
+  "3x-ui": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** The inbound list under the server snapshot; off shows the snapshot only. */
+    showInbounds: z.boolean().optional(),
+  }),
+  /** Immich: one photo at a time from an album or a person, rotating on a timer. */
+  immich: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    /** Which Immich collection the photo rotates through. */
+    sourceKind: z.enum(["album", "person"]).default("album"),
+    /** The album or person id inside the connection. */
+    sourceId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** Minutes between photos; 0 keeps the first pick until the owner clicks. */
+    rotateMinutes: z.number().int().min(0).max(1440).default(5),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -361,6 +399,20 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "finapp-upcoming":
     case "finapp-add":
       return { connectionId: "", showTitle: true };
+    case "proxmox":
+      return { connectionId: "", showTitle: true, showGuests: true };
+    case "openwrt":
+      return { connectionId: "", showTitle: true };
+    case "3x-ui":
+      return { connectionId: "", showTitle: true, showInbounds: true };
+    case "immich":
+      return {
+        connectionId: "",
+        sourceKind: "album",
+        sourceId: "",
+        showTitle: true,
+        rotateMinutes: 5,
+      };
   }
 }
 

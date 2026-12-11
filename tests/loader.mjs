@@ -7,7 +7,7 @@
  * (`node --import ./tests/loader.mjs --test tests/`).
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,7 +28,8 @@ registerHooks({
 
     const base = path.join(root, "src", specifier.slice(2));
     for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) {
-      if (existsSync(candidate)) {
+      // A directory candidate (`@/db` itself) must not win over `index.ts` inside it.
+      if (existsSync(candidate) && statSync(candidate).isFile()) {
         return { url: pathToFileURL(candidate).href, shortCircuit: true };
       }
     }

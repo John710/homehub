@@ -8,6 +8,7 @@ import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
 import {
+  HA_UNAVAILABLE_ALL_KEY,
   isNotificationType,
   parseNotificationPrefs,
   resolveNotificationPrefs,
@@ -89,7 +90,7 @@ export async function PATCH(request: Request) {
       .limit(1);
     const merged = parseNotificationPrefs(row?.notificationPrefsJson);
     for (const [type, enabled] of Object.entries(parsed.data.notificationPrefs)) {
-      if (isNotificationType(type)) merged[type] = enabled;
+      if (isNotificationType(type) || type === HA_UNAVAILABLE_ALL_KEY) merged[type] = enabled;
     }
     patch.notificationPrefsJson = JSON.stringify(merged);
   }

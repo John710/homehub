@@ -40,7 +40,9 @@
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (control a device,
   a sensor, a list or tiles of devices, a camera snapshot),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
-  debts, upcoming payments — combined, and each block as its own widget).
+  debts, upcoming payments — combined, and each block as its own widget), proxmox (nodes and
+  guests), openwrt (router and LAN devices), 3x-ui (panel snapshot and inbounds), immich
+  (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.

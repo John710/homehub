@@ -18,7 +18,6 @@ import { db } from "@/db";
 import { account, integrationConnection, page, session, user, widget } from "@/db/schema";
 import { APP_VERSION, isNewer } from "@/lib/app-version";
 import { connectionJson } from "@/lib/connection-http";
-import { decryptSecret } from "@/lib/crypto";
 import { listContainers } from "@/lib/docker-api";
 import type { HostMetrics } from "@/lib/host-metrics";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
@@ -28,7 +27,6 @@ import {
   type CertStage,
   certStage,
   certStageWorsened,
-  type DhcpLease,
   DISK_ALERT_PERCENT,
   daysUntil,
   describeUserAgent,
@@ -41,9 +39,10 @@ import {
   isHaUnavailable,
   latchStep,
   loginFingerprint,
-  parseDhcpLeases,
 } from "@/lib/notify-rules";
 import { getNotifyState, setNotifyState } from "@/lib/notify-state";
+import { HA_UNAVAILABLE_ALL_KEY, parseNotificationPrefs } from "@/lib/notify-types";
+import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
 import { fetchLatestReleaseVersion } from "@/lib/release-check";
 import type { DiskUsage } from "@/lib/system-metrics";
 import { safeJson } from "@/lib/tenant";
@@ -384,6 +383,26 @@ const HA_WIDGET_TYPES = [
   "homeassistant-camera",
 ];
 
+/** Entity ids the user actually put on pages as Home Assistant widgets. */
+async function addedHaEntities(userId: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ configJson: widget.configJson })
+    .from(widget)
+    .innerJoin(page, eq(widget.pageId, page.id))
+    .where(and(eq(page.userId, userId), inArray(widget.type, HA_WIDGET_TYPES)));
+  const out = new Set<string>();
+  for (const row of rows) {
+    const config = safeJson(row.configJson);
+    if (typeof config.entity === "string" && config.entity) out.add(config.entity);
+    if (Array.isArray(config.entities)) {
+      for (const entity of config.entities) {
+        if (typeof entity === "string" && entity) out.add(entity);
+      }
+    }
+  }
+  return out;
+}
+
 async function watchHomeAssistant(): Promise<void> {
   const connections = await db
     .select()
@@ -399,6 +418,16 @@ async function watchHomeAssistant(): Promise<void> {
       continue;
     }
     const href = await widgetHref(conn.userId, HA_WIDGET_TYPES);
+    // Unavailable rings only for entities on the owner's pages, unless the profile switch
+    // asks for every entity (battery/critical/presence stay global either way).
+    const [prefsRow] = await db
+      .select({ prefs: user.notificationPrefsJson })
+      .from(user)
+      .where(eq(user.id, conn.userId))
+      .limit(1);
+    const unavailableFromAll =
+      parseNotificationPrefs(prefsRow?.prefs)[HA_UNAVAILABLE_ALL_KEY] === true;
+    const addedEntities = unavailableFromAll ? null : await addedHaEntities(conn.userId);
     const entities = (Array.isArray(raw) ? raw : [])
       .map(toWatchEntity)
       .filter((entity): entity is HaWatchEntity => entity !== null);
@@ -416,7 +445,12 @@ async function watchHomeAssistant(): Promise<void> {
       const next: HaEntityState = { ...prev };
 
       // Unavailable for a quarter of an hour: the device (or its integration) is gone.
-      if (isHaUnavailable(entity)) {
+      // Out of scope (not on any page, and the "all entities" switch is off): the else
+      // branch re-arms the latch, so nothing rings and a later scope change starts clean.
+      if (
+        isHaUnavailable(entity) &&
+        (addedEntities === null || addedEntities.has(entity.entityId))
+      ) {
         next.since = prev.since ?? now;
         if (!prev.unavailableAlerted && now - next.since >= HA_UNAVAILABLE_AFTER_MS) {
           await notifyUser(conn.userId, {
@@ -756,48 +790,6 @@ async function watchProxmox(): Promise<void> {
 }
 
 // ── OpenWrt: a new device joining the home network ────────────────────────────────────────────
-
-/**
- * The DHCP leases of an OpenWrt router, through its ubus JSON-RPC (the LuCI session login
- * first — the connection's basic-auth username and encrypted password are the credentials).
- */
-async function fetchOpenwrtLeases(conn: ConnectionRow): Promise<DhcpLease[]> {
-  if (!conn.secretBlob) throw new Error("OpenWrt connection has no password");
-  const password = decryptSecret(conn.secretBlob);
-  const extra = safeJson(conn.extraJson);
-  const username = typeof extra.username === "string" && extra.username ? extra.username : "root";
-
-  const login = await connectionJson<{ result?: [number, { ubus_rpc_session?: string }] }>(
-    conn,
-    "/ubus",
-    "POST",
-    256 * 1024,
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "call",
-      params: [null, "session", "login", { username, password }],
-    }),
-  );
-  const rpcSession = login?.result?.[1]?.ubus_rpc_session;
-  if (!rpcSession) throw new Error("OpenWrt login refused");
-
-  const leases = await connectionJson<{
-    result?: [number, { dhcp_leases?: unknown }];
-  }>(
-    conn,
-    "/ubus",
-    "POST",
-    256 * 1024,
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 2,
-      method: "call",
-      params: [rpcSession, "luci-rpc", "getDHCPLeases", {}],
-    }),
-  );
-  return parseDhcpLeases(leases?.result?.[1]?.dhcp_leases);
-}
 
 async function watchOpenwrt(): Promise<void> {
   const connections = await db

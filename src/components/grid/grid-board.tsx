@@ -353,6 +353,10 @@ export function GridBoard({
       "homeassistant-list": [4, 4],
       "homeassistant-icons": [4, 3],
       "homeassistant-camera": [4, 3],
+      proxmox: [4, 4],
+      openwrt: [3, 4],
+      "3x-ui": [4, 3],
+      immich: [4, 3],
     };
     const [w, h] = sizes[type] ?? [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });

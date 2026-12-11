@@ -265,6 +265,8 @@
     "shoutrrrTestSent": "Test message sent via shoutrrr",
     "shoutrrrTestFailed": "Failed to send the test message — check the address and provider above",
     "shoutrrrDocs": "Provider documentation at Shoutrrr",
+    "haUnavailableAll": "Unavailable: from all HA entities",
+    "haUnavailableAllHint": "By default “unavailable” only rings for entities added as widgets on your pages. Turn this on to get it from every Home Assistant sensor.",
     "notificationsPrefsTitle": "Notifications by source",
     "notificationsPrefsHint": "Muted sources arrive neither in the bell, nor as push, nor via shoutrrr.",
     "notifGroups": {
@@ -571,6 +573,12 @@
         "secretLabel": "Agent token",
         "secretPlaceholder": "Host AGENT_TOKEN",
         "secretHelp": "The AGENT_TOKEN value set when the agent was started (leave empty for no token)."
+      },
+      "three-x-ui": {
+        "description": "Xray panel",
+        "secretLabel": "Username:password or API token",
+        "secretPlaceholder": "admin:password",
+        "secretHelp": "Panel username and password joined with a colon — or a Bearer token from the panel settings (API Tokens)."
       }
     },
     "packs": {
@@ -583,6 +591,11 @@
         "description": "Family",
         "secretLabel": "API token",
         "secretHelp": "Access token for the familee API."
+      },
+      "immich": {
+        "description": "Photos",
+        "secretLabel": "API key",
+        "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read and asset.read permissions)."
       }
     }
   },
@@ -827,7 +840,45 @@
     "finapp-budgets": "FinApp · Budgets",
     "finapp-debts": "FinApp · Debts",
     "finapp-upcoming": "FinApp · Upcoming payments",
-    "finapp-add": "FinApp · New transaction"
+    "finapp-add": "FinApp · New transaction",
+    "proxmox": "Proxmox",
+    "openwrt": "OpenWrt",
+    "3x-ui": "3x-ui",
+    "immich": "Immich"
+  },
+  "proxmox": {
+    "noConnection": "Add a Proxmox connection under Settings → Connections.",
+    "addConnectionHint": "No Proxmox connection yet — add one in the connection settings.",
+    "empty": "The cluster returned no nodes or guests.",
+    "guestsCount": "{count, plural, one {# guest} other {# guests}}",
+    "showGuests": "Show guests under their nodes"
+  },
+  "openwrt": {
+    "noConnection": "Add an OpenWrt connection under Settings → Connections.",
+    "addConnectionHint": "No OpenWrt connection yet — add one in the connection settings.",
+    "empty": "The DHCP lease table is empty: no addressed devices found."
+  },
+  "xui": {
+    "noConnection": "Add a 3x-ui connection under Settings → Connections.",
+    "addConnectionHint": "No 3x-ui connection yet — add one in the connection settings (username:password or an API token).",
+    "empty": "The panel has no inbounds.",
+    "memory": "Memory",
+    "disk": "Disk",
+    "showInbounds": "Show the inbound list"
+  },
+  "immich": {
+    "noConnection": "Add an Immich connection under Settings → Connections.",
+    "addConnectionHint": "No Immich connection yet — add one in the connection settings.",
+    "noSource": "Pick an album or a person in the widget settings.",
+    "sourceKind": "What to show",
+    "sourceAlbum": "Album",
+    "sourcePerson": "Person",
+    "sourceNone": "Not picked",
+    "loading": "Loading…",
+    "rotateMinutes": "Photo rotation, minutes",
+    "rotateHint": "0 — the photo never changes on its own; clicking it shows the next one.",
+    "empty": "This collection has no photos yet.",
+    "next": "Next photo"
   },
   "link": {
     "empty": "No links",

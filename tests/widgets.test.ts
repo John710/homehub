@@ -120,3 +120,38 @@ describe("standalone finapp widget config", () => {
     }
   });
 });
+
+describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
+  it("takes the connection and the caption, with the guests/inbounds switches defaulting on", () => {
+    for (const type of ["proxmox", "openwrt", "3x-ui"] as const) {
+      const result = validateWidgetConfig(type, { connectionId: "conn-1", title: "  Панель  " });
+      assert.equal(result.ok, true, type);
+      if (!result.ok) continue;
+      assert.equal(result.config.title, "Панель");
+      assert.equal(defaultWidgetConfig(type).connectionId, "");
+      assert.equal(defaultWidgetConfig(type).showTitle, true, type);
+    }
+    assert.equal(defaultWidgetConfig("proxmox").showGuests, true);
+    assert.equal(defaultWidgetConfig("3x-ui").showInbounds, true);
+  });
+
+  it("immich rotates through an album or a person every few minutes by default", () => {
+    const result = validateWidgetConfig("immich", {
+      connectionId: "conn-9",
+      sourceKind: "person",
+      sourceId: "person-1",
+      rotateMinutes: 10,
+    });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.config.sourceKind, "person");
+      assert.equal(result.config.sourceId, "person-1");
+      assert.equal(result.config.rotateMinutes, 10);
+    }
+    const defaults = defaultWidgetConfig("immich");
+    assert.equal(defaults.sourceKind, "album");
+    assert.equal(defaults.rotateMinutes, 5);
+    assert.equal(validateWidgetConfig("immich", { sourceKind: "dog" }).ok, false);
+    assert.equal(validateWidgetConfig("immich", { rotateMinutes: -1 }).ok, false);
+  });
+});

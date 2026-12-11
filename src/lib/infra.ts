@@ -88,6 +88,19 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretHelpKey: "connections.providers.openwrt.secretHelp",
   },
   {
+    id: "3x-ui",
+    name: "3x-ui",
+    descriptionKey: "connections.providers.three-x-ui.description",
+    defaultBaseUrl: "http://3x-ui.local:2053",
+    // The panel logs in with username:password (our client does the /login itself).
+    authType: "none",
+    defaultExtra: {},
+    statusPath: "/panel/api/server/status",
+    secretLabelKey: "connections.providers.three-x-ui.secretLabel",
+    secretPlaceholderKey: "connections.providers.three-x-ui.secretPlaceholder",
+    secretHelpKey: "connections.providers.three-x-ui.secretHelp",
+  },
+  {
     id: "docker",
     name: "Docker",
     descriptionKey: "connections.providers.docker.description",

@@ -12,6 +12,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
+  HA_UNAVAILABLE_ALL_KEY,
   NOTIFICATION_GROUPS,
   NOTIFICATION_SOURCES,
   type NotificationPrefs,
@@ -85,6 +86,23 @@ export function NotificationPrefsSection() {
                 />
               </li>
             ))}
+            {group.id === "homeassistant" && (
+              <li className="flex items-center gap-3 rounded-field px-1 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm">{t("profile.haUnavailableAll")}</p>
+                  <p className="text-base-content/55 text-xs">
+                    {t("profile.haUnavailableAllHint")}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="toggle toggle-primary toggle-sm shrink-0"
+                  checked={prefs?.[HA_UNAVAILABLE_ALL_KEY] === true}
+                  onChange={(event) => void toggle(HA_UNAVAILABLE_ALL_KEY, event.target.checked)}
+                  aria-label={t("profile.haUnavailableAll")}
+                />
+              </li>
+            )}
           </ul>
         </div>
       ))}

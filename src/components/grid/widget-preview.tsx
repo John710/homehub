@@ -265,5 +265,33 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           ))}
         </div>
       );
+    case "proxmox":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <span className="ml-4 flex flex-col gap-1.5">
+            <Row />
+            <Row />
+          </span>
+        </div>
+      );
+    case "openwrt":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "3x-ui":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="h-4 rounded bg-base-content/20" />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "immich":
+      return <span className="h-10 w-full rounded bg-base-content/20" />;
   }
 }

@@ -33,6 +33,16 @@ export const INTEGRATION_PACKS: IntegrationPack[] = [
     secretHelpKey: "connections.packs.finapp.secretHelp",
   },
   {
+    id: "immich",
+    name: "immich",
+    descriptionKey: "connections.packs.immich.description",
+    defaultBaseUrl: "http://immich.local:2283",
+    authType: "apikey_header",
+    defaultExtra: { headerName: "x-api-key" },
+    secretLabelKey: "connections.packs.immich.secretLabel",
+    secretHelpKey: "connections.packs.immich.secretHelp",
+  },
+  {
     id: "familee",
     name: "familee",
     descriptionKey: "connections.packs.familee.description",

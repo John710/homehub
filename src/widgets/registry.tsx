@@ -23,10 +23,14 @@ import {
   HaSensorWidget,
   HaSwitchWidget,
 } from "@/widgets/homeassistant-widgets";
+import { ImmichWidget } from "@/widgets/immich";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
+import { OpenwrtWidget } from "@/widgets/openwrt";
+import { ProxmoxWidget } from "@/widgets/proxmox";
 import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
+import { ThreeXuiWidget } from "@/widgets/three-x-ui";
 import { WeatherWidget } from "@/widgets/weather";
 
 export function WidgetView({
@@ -86,6 +90,14 @@ export function WidgetView({
       return <FinappUpcomingWidget config={config} />;
     case "finapp-add":
       return <FinappAddWidget config={config} />;
+    case "proxmox":
+      return <ProxmoxWidget config={config} />;
+    case "openwrt":
+      return <OpenwrtWidget config={config} />;
+    case "3x-ui":
+      return <ThreeXuiWidget config={config} />;
+    case "immich":
+      return <ImmichWidget config={config} />;
     default:
       // A type from an older page that no longer exists: an empty card the owner can delete.
       return null;

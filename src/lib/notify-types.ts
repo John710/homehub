@@ -302,9 +302,17 @@ export function shoutrrrUrlProblem(providerKey: string, value: string): Shoutrrr
   return matches ? null : "invalidProvider";
 }
 
+/**
+ * The companion switch inside the same stored prefs: whether "entity unavailable"
+ * notifications may come from every Home Assistant entity, or only from entities the user
+ * actually put on pages as widgets (the default). Absent means added-only.
+ */
+export const HA_UNAVAILABLE_ALL_KEY = "ha_unavailable_all";
+
 /** The full switchboard for the profile UI: every known type, defaulting to on. */
 export function resolveNotificationPrefs(prefs: NotificationPrefs): NotificationPrefs {
   const out: NotificationPrefs = {};
   for (const entry of NOTIFICATION_SOURCES) out[entry.type] = prefs[entry.type] !== false;
+  out[HA_UNAVAILABLE_ALL_KEY] = prefs[HA_UNAVAILABLE_ALL_KEY] === true;
   return out;
 }

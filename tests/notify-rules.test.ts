@@ -64,6 +64,12 @@ describe("notification prefs catalogue", () => {
     assert.equal(isNotificationEnabled(prefs, "test"), true);
   });
 
+  it("defaults the HA-unavailable scope to added-only and honors the all switch", () => {
+    assert.equal(resolveNotificationPrefs({}).ha_unavailable_all, false);
+    const prefs = parseNotificationPrefs('{"ha_unavailable_all":true}');
+    assert.equal(resolveNotificationPrefs(prefs).ha_unavailable_all, true);
+  });
+
   it("survives garbage in the stored JSON", () => {
     assert.deepEqual(parseNotificationPrefs("not json"), {});
     assert.deepEqual(parseNotificationPrefs(null), {});

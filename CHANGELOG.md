@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Proxmox, OpenWrt, 3x-ui and Immich widgets**: proxmox shows cluster nodes with their
+  guests, openwrt the router's board line and DHCP leases, 3x-ui the panel snapshot (Xray,
+  CPU/memory/disk) over its inbounds, and immich rotates one photo at a time from a chosen
+  album or person (the rotation interval is a widget setting). Home Assistant "entity
+  unavailable" notifications now ring only for entities actually placed on pages as
+  widgets — a profile switch ("from all HA entities") restores the old all-entities depth.
 - **Push hint in the profile**: when the VAPID keys exist but this browser has no push
   subscription yet, the profile now says so under the buttons instead of letting a test
   push silently reach nobody.

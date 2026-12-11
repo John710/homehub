@@ -351,6 +351,36 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
+    case "proxmox":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+        showGuests: config.showGuests === false ? "false" : "true",
+      };
+    case "openwrt":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "3x-ui":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+        showInbounds: config.showInbounds === false ? "false" : "true",
+      };
+    case "immich":
+      return {
+        connectionId: get("connectionId"),
+        sourceKind: get("sourceKind") || "album",
+        sourceId: get("sourceId"),
+        rotateMinutes:
+          typeof config.rotateMinutes === "number" ? String(config.rotateMinutes) : "5",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     default:
       // A removed widget type from an older page: an empty form, nothing to save.
       return {};
@@ -599,6 +629,35 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
+    case "proxmox":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+        showGuests: form.showGuests !== "false",
+      };
+    case "openwrt":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "3x-ui":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+        showInbounds: form.showInbounds !== "false",
+      };
+    case "immich":
+      return {
+        connectionId: optional(form.connectionId),
+        sourceKind: form.sourceKind === "person" ? "person" : "album",
+        sourceId: optional(form.sourceId),
+        rotateMinutes: Math.min(1440, Math.max(0, Number(form.rotateMinutes) || 0)),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     default:
       return {};
   }
@@ -821,6 +880,9 @@ function Fields({
   const t = useTranslations();
   const locale = useLocale();
   const famileeConnections = connections.filter((c) => c.providerId === "familee");
+  const proxmoxConnections = connections.filter((c) => c.providerId === "proxmox");
+  const openwrtConnections = connections.filter((c) => c.providerId === "openwrt");
+  const xuiConnections = connections.filter((c) => c.providerId === "3x-ui");
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
   useEffect(() => {
@@ -1418,6 +1480,146 @@ function Fields({
           </label>
         </>
       );
+    case "proxmox":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {proxmoxConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {proxmoxConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("proxmox.addConnectionHint")}</p>
+          )}
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showGuests !== "false"}
+              onChange={(e) => set("showGuests", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("proxmox.showGuests")}</span>
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
+      );
+    case "openwrt":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {openwrtConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {openwrtConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("openwrt.addConnectionHint")}</p>
+          )}
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
+      );
+    case "3x-ui":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {xuiConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {xuiConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("xui.addConnectionHint")}</p>
+          )}
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showInbounds !== "false"}
+              onChange={(e) => set("showInbounds", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("xui.showInbounds")}</span>
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
+      );
+    case "immich":
+      return <ImmichFields form={form} set={set} connections={connections} />;
     case "homeassistant-switch":
       return <HaSwitchFields form={form} set={set} connections={connections} />;
     case "homeassistant-sensor":
@@ -1442,6 +1644,141 @@ function Fields({
     default:
       return null;
   }
+}
+
+/**
+ * The Immich widget's fields: the connection, then what to rotate through — an album or a
+ * person, picked from the live list the connection serves — and how often. Changing the
+ * connection or the kind clears the pick, since ids belong to one or the other.
+ */
+function ImmichFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const immichConnections = connections.filter((c) => c.providerId === "immich");
+  const [items, setItems] = useState<Array<{ id: string; name: string }>>([]);
+  const [loading, setLoading] = useState(false);
+  const connectionId = form.connectionId ?? "";
+  const sourceKind = form.sourceKind === "person" ? "person" : "album";
+
+  useEffect(() => {
+    if (!connectionId) {
+      setItems([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    void (async () => {
+      try {
+        const kind = sourceKind === "person" ? "people" : "albums";
+        const res = await fetch(
+          `/api/immich?connectionId=${encodeURIComponent(connectionId)}&kind=${kind}`,
+        );
+        const data = (await res.json()) as { items?: Array<{ id: string; name: string }> };
+        if (active) setItems(Array.isArray(data.items) ? data.items : []);
+      } catch {
+        if (active) setItems([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [connectionId, sourceKind]);
+
+  return (
+    <>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={connectionId}
+          onChange={(e) => {
+            set("connectionId", e.target.value);
+            set("sourceId", "");
+          }}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {immichConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {immichConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("immich.addConnectionHint")}</p>
+      )}
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("immich.sourceKind")}</span>
+        <select
+          className={inputClass}
+          value={sourceKind}
+          onChange={(e) => {
+            set("sourceKind", e.target.value);
+            set("sourceId", "");
+          }}
+        >
+          <option value="album">{t("immich.sourceAlbum")}</option>
+          <option value="person">{t("immich.sourcePerson")}</option>
+        </select>
+      </label>
+      <label className={labelClass}>
+        <span className="text-base-content/60">
+          {sourceKind === "person" ? t("immich.sourcePerson") : t("immich.sourceAlbum")}
+        </span>
+        <select
+          className={inputClass}
+          value={form.sourceId ?? ""}
+          disabled={!connectionId || loading}
+          onChange={(e) => set("sourceId", e.target.value)}
+        >
+          <option value="">{loading ? t("immich.loading") : t("immich.sourceNone")}</option>
+          {items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("immich.rotateMinutes")}</span>
+        <input
+          className={inputClass}
+          type="number"
+          min={0}
+          max={1440}
+          value={form.rotateMinutes ?? "5"}
+          onChange={(e) => set("rotateMinutes", e.target.value)}
+        />
+        <span className="text-base-content/50 text-xs">{t("immich.rotateHint")}</span>
+      </label>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
+      </label>
+    </>
+  );
 }
 
 interface ContainerRow {

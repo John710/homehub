@@ -265,6 +265,8 @@
     "shoutrrrTestSent": "Тестовое сообщение отправлено в shoutrrr",
     "shoutrrrTestFailed": "Не удалось отправить тестовое сообщение — проверьте адрес и провайдера выше",
     "shoutrrrDocs": "Документация провайдера в Shoutrrr",
+    "haUnavailableAll": "Недоступность: от всех сущностей HA",
+    "haUnavailableAllHint": "По умолчанию «недоступно» приходит только от сущностей, добавленных виджетами на страницы. Включите — и будет приходить от всех датчиков Home Assistant.",
     "notificationsPrefsTitle": "Уведомления по источникам",
     "notificationsPrefsHint": "Выключенные источники не приходят ни в колокольчик, ни в push, ни в shoutrrr.",
     "notifGroups": {
@@ -571,6 +573,12 @@
         "secretLabel": "Токен агента",
         "secretPlaceholder": "AGENT_TOKEN хоста",
         "secretHelp": "Значение переменной AGENT_TOKEN, заданной при запуске агента (оставьте пустым, если агент без токена)."
+      },
+      "three-x-ui": {
+        "description": "Панель Xray",
+        "secretLabel": "Логин:пароль или API-токен",
+        "secretPlaceholder": "admin:password",
+        "secretHelp": "Логин и пароль панели через двоеточие — или Bearer-токен из настроек панели (API Tokens)."
       }
     },
     "packs": {
@@ -583,6 +591,11 @@
         "description": "Семья",
         "secretLabel": "API-токен",
         "secretHelp": "Токен доступа к API familee."
+      },
+      "immich": {
+        "description": "Фото",
+        "secretLabel": "API-ключ",
+        "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read)."
       }
     }
   },
@@ -827,7 +840,45 @@
     "finapp-budgets": "FinApp · Бюджеты",
     "finapp-debts": "FinApp · Долги",
     "finapp-upcoming": "FinApp · Ближайшие платежи",
-    "finapp-add": "FinApp · Новая операция"
+    "finapp-add": "FinApp · Новая операция",
+    "proxmox": "Proxmox",
+    "openwrt": "OpenWrt",
+    "3x-ui": "3x-ui",
+    "immich": "Immich"
+  },
+  "proxmox": {
+    "noConnection": "Добавьте подключение Proxmox в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Proxmox пока нет — добавьте его в настройках подключений.",
+    "empty": "Кластер не вернул узлов и гостей.",
+    "guestsCount": "{count, plural, one {# гость} few {# гостя} other {# гостей}}",
+    "showGuests": "Показывать гостей под узлами"
+  },
+  "openwrt": {
+    "noConnection": "Добавьте подключение OpenWrt в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения OpenWrt пока нет — добавьте его в настройках подключений.",
+    "empty": "DHCP-лист пуст: устройств с адресами не нашлось."
+  },
+  "xui": {
+    "noConnection": "Добавьте подключение 3x-ui в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения 3x-ui пока нет — добавьте его в настройках подключений (логин:пароль или API-токен).",
+    "empty": "В панели нет ни одного inbound.",
+    "memory": "Память",
+    "disk": "Диск",
+    "showInbounds": "Показывать список inbound"
+  },
+  "immich": {
+    "noConnection": "Добавьте подключение Immich в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Immich пока нет — добавьте его в настройках подключений.",
+    "noSource": "Выберите альбом или человека в настройках виджета.",
+    "sourceKind": "Что показывать",
+    "sourceAlbum": "Альбом",
+    "sourcePerson": "Человек",
+    "sourceNone": "Не выбрано",
+    "loading": "Загрузка…",
+    "rotateMinutes": "Смена фото, минут",
+    "rotateHint": "0 — фото не меняется само; клик по фото показывает следующее.",
+    "empty": "В этой коллекции пока нет фото.",
+    "next": "Следующее фото"
   },
   "link": {
     "empty": "Нет ссылок",
