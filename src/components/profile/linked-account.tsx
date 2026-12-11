@@ -74,7 +74,7 @@ export function LinkedAccountSection({
   }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
       <h2 className="font-semibold font-serif text-lg">{t("profile.signInMethod")}</h2>
       {linkedAccountId ? (
         <>

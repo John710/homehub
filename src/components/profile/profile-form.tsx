@@ -122,7 +122,7 @@ export function ProfileForm({
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
         <h2 className="font-semibold font-serif text-lg">{t("profile.details")}</h2>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-base-content/60">{t("profile.email")}</span>
@@ -169,7 +169,7 @@ export function ProfileForm({
       </section>
 
       {hasPassword ? (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
           <h2 className="font-semibold font-serif text-lg">{t("profile.password")}</h2>
           <form onSubmit={onPassword} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-sm">
@@ -210,7 +210,7 @@ export function ProfileForm({
           </form>
         </section>
       ) : (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
           <h2 className="font-semibold font-serif text-lg">{t("profile.password")}</h2>
           <p className="text-sm text-base-content/70">
             {t("profile.passwordManagedByProvider", { provider: oidcProviderName ?? "OIDC" })}
