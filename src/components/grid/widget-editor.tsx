@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { IconPicker } from "@/components/icon-picker";
@@ -124,9 +125,17 @@ export function WidgetEditor({
     >
       <form
         onSubmit={save}
-        className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
+        className="relative flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
       >
-        <h2 className="font-semibold text-base">{t("builder.edit")}</h2>
+        <button
+          type="button"
+          aria-label={t("common.close")}
+          className="btn btn-circle btn-error btn-sm absolute top-3 right-3 z-10 shadow-md"
+          onClick={() => void requestClose()}
+        >
+          <X className="size-4" />
+        </button>
+        <h2 className="pr-10 font-semibold text-base">{t("builder.edit")}</h2>
         <Fields type={effectiveType} form={form} set={set} connections={connections} />
         {error && <p className="text-error text-sm">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -161,6 +170,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
               title?: unknown;
               icon?: unknown;
               group?: unknown;
+              showStatus?: unknown;
             };
             return {
               id: uid(),
@@ -168,6 +178,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
               title: item.title ? String(item.title) : "",
               icon: item.icon ? String(item.icon) : "",
               group: item.group ? String(item.group) : "",
+              showStatus:
+                item.showStatus === true ? "true" : item.showStatus === false ? "false" : "inherit",
             };
           }),
         ),
@@ -349,7 +361,13 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
   const optional = (value: string) => (value.trim() ? value : undefined);
   switch (type) {
     case "link": {
-      let rows: Array<{ url?: string; title?: string; icon?: string; group?: string }> = [];
+      let rows: Array<{
+        url?: string;
+        title?: string;
+        icon?: string;
+        group?: string;
+        showStatus?: string;
+      }> = [];
       try {
         const parsed = JSON.parse(form.links || "[]");
         if (Array.isArray(parsed)) rows = parsed;
@@ -362,6 +380,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           title: row.title?.trim() ? row.title : undefined,
           icon: row.icon?.trim() ? row.icon : undefined,
           group: row.group?.trim() ? row.group.trim() : undefined,
+          showStatus:
+            row.showStatus === "true" ? true : row.showStatus === "false" ? false : undefined,
         }))
         .filter((row) => row.url.length > 0);
       return {
@@ -590,6 +610,7 @@ interface LinkRow {
   title: string;
   icon: string;
   group?: string;
+  showStatus?: string;
 }
 
 interface ChecklistRow {
@@ -707,7 +728,11 @@ function LinkRows({
     set("links", JSON.stringify(next));
   }
 
-  function change(id: string, key: "url" | "title" | "icon" | "group", value: string) {
+  function change(
+    id: string,
+    key: "url" | "title" | "icon" | "group" | "showStatus",
+    value: string,
+  ) {
     update(links.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
   }
 
@@ -744,6 +769,18 @@ function LinkRows({
               onChange={(e) => change(row.id, "group", e.target.value)}
             />
           </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("link.showStatus")}</span>
+            <select
+              className={inputClass}
+              value={row.showStatus ?? "inherit"}
+              onChange={(e) => change(row.id, "showStatus", e.target.value)}
+            >
+              <option value="inherit">{t("link.statusInherit")}</option>
+              <option value="true">{t("link.statusShow")}</option>
+              <option value="false">{t("link.statusHide")}</option>
+            </select>
+          </label>
           <button
             type="button"
             className={`${ghostButtonClass} self-end text-error`}
@@ -757,7 +794,12 @@ function LinkRows({
       <button
         type="button"
         className={`${ghostButtonClass} self-start`}
-        onClick={() => update([...links, { id: uid(), url: "", title: "", icon: "", group: "" }])}
+        onClick={() =>
+          update([
+            ...links,
+            { id: uid(), url: "", title: "", icon: "", group: "", showStatus: "inherit" },
+          ])
+        }
       >
         {t("field.addLink")}
       </button>
@@ -836,9 +878,9 @@ function Fields({
               value={form.view}
               onChange={(e) => set("view", e.target.value)}
             >
-              <option value="cards">{t("field.view.cards")}</option>
+              {/* "cards" is the tiles arrangement (the older "icons" value draws the same way). */}
+              <option value="cards">{t("field.view.icons")}</option>
               <option value="list">{t("field.view.list")}</option>
-              <option value="icons">{t("field.view.icons")}</option>
             </select>
           </label>
           <label className={labelClass}>

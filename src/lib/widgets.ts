@@ -131,6 +131,8 @@ export const configSchemas = {
           icon: z.string().trim().max(64).optional(),
           /** A subheading grouping this link with the ones that share it (absent = ungrouped). */
           group: z.string().trim().max(120).optional(),
+          /** This link's own availability dot: set to show/hide it, absent inherits the widget's. */
+          showStatus: z.boolean().optional(),
         }),
       )
       .min(1)

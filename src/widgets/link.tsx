@@ -3,10 +3,10 @@
 /**
  * HomeHub — the "Link" widget: the buttons of the panel.
  *
- * Three arrangements of the same list:
- *   · cards — wide tiles, the mark in a tinted tile beside the name and its host;
- *   · list  — one row per link, the mark beside the name;
- *   · icons — square tiles in a grid, exactly like the "Containers" widget draws its services.
+ * Two arrangements of the same list:
+ *   · tiles — square tiles in a grid, exactly like the "Containers" widget draws its services
+ *     (the "cards" and older "icons" views both draw this way now);
+ *   · list  — one row per link, the mark beside the name.
  * Links may carry a group name: those sharing one sit under its subheading, in the order the
  * groups first appear. A caption sits above them, as the familee widget draws it. Optionally
  * each link carries an availability dot (checked through the proxy, like the status widget).
@@ -23,6 +23,8 @@ interface LinkItem {
   title?: string;
   icon?: string;
   group?: string;
+  /** This link's own availability dot; absent inherits the widget-wide setting. */
+  showStatus?: boolean;
 }
 
 function readLinks(config: Record<string, unknown>): LinkItem[] {
@@ -191,29 +193,49 @@ function Subheading({ name, count }: { name: string; count: number }) {
   );
 }
 
-/** One wide card: the mark tile, the name with its host under it, status and a hover arrow. */
-function CardLink({ link, showStatus }: { link: LinkItem; showStatus: boolean }) {
-  const name = link.title || hostOf(link.url);
-  const sub = link.title ? hostOf(link.url) : link.url;
+/**
+ * One tile, as the "Containers" widget draws its services: the bare mark (an image, an emoji
+ * or a letter tile), the status dot on its corner, the name under it. Both tile views
+ * ("cards" and the older "icons") draw this way now.
+ */
+function TileLink({ link, showStatus }: { link: LinkItem; showStatus: boolean }) {
+  const name = link.title || link.url || "";
   return (
-    <a
-      href={link.url || "#"}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="widget-no-drag group flex items-center gap-2.5 rounded-box border border-base-300/60 bg-base-200/40 px-2.5 py-2 transition-colors hover:bg-base-200/80"
-    >
-      <IconTile link={link} tileClass="size-10 rounded-xl p-1.5" markClass="size-6 text-lg" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium text-sm">{name}</span>
-        {sub && <span className="truncate text-base-content/50 text-xs">{sub}</span>}
-      </span>
-      <StatusDot url={link.url} enabled={showStatus} />
-      <ArrowUpRight className="size-4 shrink-0 text-base-content/35 opacity-0 transition-opacity group-hover:opacity-100" />
-    </a>
+    <Tooltip label={link.url ?? ""}>
+      <a
+        href={link.url || "#"}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center hover:bg-base-200"
+      >
+        <span className="relative">
+          {link.icon && isImageUrl(link.icon) ? (
+            // biome-ignore lint/performance/noImgElement: our own route serves the image
+            <img src={link.icon} alt="" className="size-8 rounded object-contain" />
+          ) : link.icon ? (
+            <span className="flex size-8 items-center justify-center text-2xl leading-none">
+              {link.icon}
+            </span>
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded bg-base-200 text-xs font-semibold">
+              {name.slice(0, 1).toUpperCase() || "🔗"}
+            </span>
+          )}
+          {showStatus && (
+            <StatusDot
+              url={link.url}
+              enabled={showStatus}
+              className="absolute -right-0.5 -bottom-0.5 inline-flex"
+            />
+          )}
+        </span>
+        <span className="line-clamp-2 text-xs">{link.title || link.url}</span>
+      </a>
+    </Tooltip>
   );
 }
 
-/** One list row: the mark tile, the name, status and a hover arrow. */
+/** One list row: the mark tile, the name with its host under it, status and a hover arrow. */
 function ListLink({ link, showStatus }: { link: LinkItem; showStatus: boolean }) {
   return (
     <a
@@ -222,37 +244,16 @@ function ListLink({ link, showStatus }: { link: LinkItem; showStatus: boolean })
       rel="noopener noreferrer"
       className="widget-no-drag group flex items-center gap-2 rounded-field px-1.5 py-1.5 hover:bg-base-200/70"
     >
-      <IconTile link={link} tileClass="size-7 rounded-lg p-1" markClass="size-4 text-sm" />
-      <span className="min-w-0 flex-1 truncate text-sm">{link.title || link.url}</span>
+      <IconTile link={link} tileClass="size-8 rounded-lg p-1.5" markClass="size-5 text-base" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm">{link.title || link.url}</span>
+        {link.title && (
+          <span className="truncate text-base-content/50 text-xs">{hostOf(link.url)}</span>
+        )}
+      </span>
       <StatusDot url={link.url} enabled={showStatus} />
       <ArrowUpRight className="size-3.5 shrink-0 text-base-content/35 opacity-0 transition-opacity group-hover:opacity-100" />
     </a>
-  );
-}
-
-/** One icon tile: the mark in its tile (status dot on the corner), the name under it. */
-function IconLink({ link, showStatus }: { link: LinkItem; showStatus: boolean }) {
-  return (
-    <Tooltip label={link.url ?? ""}>
-      <a
-        href={link.url || "#"}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="widget-no-drag flex flex-col items-center justify-center gap-1.5 rounded-field p-1.5 text-center hover:bg-base-200/70"
-      >
-        <span className="relative">
-          <IconTile link={link} tileClass="size-11 rounded-2xl p-2" markClass="size-7 text-2xl" />
-          {showStatus && (
-            <StatusDot
-              url={link.url}
-              enabled={showStatus}
-              className="absolute -top-0.5 -right-0.5 inline-flex"
-            />
-          )}
-        </span>
-        <span className="line-clamp-2 text-xs">{link.title || link.url}</span>
-      </a>
-    </Tooltip>
   );
 }
 
@@ -263,6 +264,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
   const showStatus = config.showStatus === true;
+  const statusFor = (link: LinkItem) => link.showStatus ?? showStatus;
   const keyOf = (link: LinkItem) => `${link.url ?? ""}|${link.title ?? ""}|${link.icon ?? ""}`;
   const sections = sectionsOf(links);
 
@@ -293,7 +295,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
               <ul className="flex flex-col">
                 {section.links.map((link) => (
                   <li key={keyOf(link)}>
-                    <ListLink link={link} showStatus={showStatus} />
+                    <ListLink link={link} showStatus={statusFor(link)} />
                   </li>
                 ))}
               </ul>
@@ -304,37 +306,17 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  if (view === "icons") {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-1">
-          {sections.map((section) => (
-            <div key={section.name ?? ""} className="flex flex-col gap-1">
-              {section.name && <Subheading name={section.name} count={section.links.length} />}
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start gap-1">
-                {section.links.map((link) => (
-                  <IconLink key={keyOf(link)} link={link} showStatus={showStatus} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // Cards: wide tiles stacked under their group subheadings.
+  // Tiles ("cards" and the older "icons" alike): the container-style grid under subheadings.
   return (
     <div className="flex h-full flex-col gap-1">
       {caption}
-      <div className="hh-links flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto p-1">
+      <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-1">
         {sections.map((section) => (
-          <div key={section.name ?? ""} className="flex flex-col gap-1.5">
+          <div key={section.name ?? ""} className="flex flex-col gap-1">
             {section.name && <Subheading name={section.name} count={section.links.length} />}
-            <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start gap-1">
               {section.links.map((link) => (
-                <CardLink key={keyOf(link)} link={link} showStatus={showStatus} />
+                <TileLink key={keyOf(link)} link={link} showStatus={statusFor(link)} />
               ))}
             </div>
           </div>

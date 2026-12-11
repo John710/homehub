@@ -5,6 +5,20 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Logs drawn like Dozzle's**: a level accent bar and wash per row, the level as a coloured
+  dot and word instead of a pill, the message bright with `key=value` pairs muted, and full
+  date+time timestamps (including the `MM/DD/YYYY` shape).
+- **Link tiles and a red close button**: the link widget's cards arrangement now draws as
+  container-style tiles (the older icons arrangement draws the same way) under the name
+  "Icons", and the widget editor gained a red circular close button in its top-right corner.
+- **Per-link availability**: each link can override the widget-wide availability dot (show or
+  hide it just for this link), and the list view of links now shows the host under the name.
+- **Clock caption and city**: with the caption off the city disappears too; with it on, the
+  caption shows the owner's label when given, else just the city name (never the full
+  "city, region, country" label).
+- **Container dot menu no longer clips**: in the tiles view the actions menu now opens in a
+  portal fixed to the viewport, so it fits at the grid edges instead of needing a scroll.
+
 ## [0.6.9] — 2026-12-11
 
 ### Fixed

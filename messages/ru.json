@@ -647,7 +647,10 @@
   },
   "link": {
     "empty": "Нет ссылок",
-    "showStatus": "Показывать доступность"
+    "showStatus": "Показывать доступность",
+    "statusInherit": "Как в виджете",
+    "statusShow": "Показывать",
+    "statusHide": "Скрывать"
   },
   "iconPicker": {
     "unavailable": "Иконка недоступна",

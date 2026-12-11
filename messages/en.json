@@ -647,7 +647,10 @@
   },
   "link": {
     "empty": "No links",
-    "showStatus": "Show availability"
+    "showStatus": "Show availability",
+    "statusInherit": "As widget",
+    "statusShow": "Show",
+    "statusHide": "Hide"
   },
   "iconPicker": {
     "unavailable": "Icon unavailable",

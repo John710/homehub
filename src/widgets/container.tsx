@@ -3,6 +3,7 @@
 import { Container as ContainerMark, Play, RotateCw, ScrollText, Square } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { formatBytes } from "@/lib/format";
@@ -160,42 +161,90 @@ function GridTile({
   onLogs: (container: ContainerInfo) => void;
 }) {
   const t = useTranslations();
-  const { open, toggle, close, ref } = useDismissable();
+  // The actions menu lives in a portal (fixed to the viewport), so it never clips at the grid's
+  // edges — which means outside-click closing has to know about both the dot and the menu.
+  const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
   const state = container?.state ?? "unknown";
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: MouseEvent) {
+      const targetNode = event.target as Node;
+      if (!anchorRef.current?.contains(targetNode) && !portalRef.current?.contains(targetNode)) {
+        setOpen(false);
+      }
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    function onMove() {
+      setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [open]);
   const inner = (
     <>
       <span className="relative">
         <ContainerIcon item={item} className="size-8" />
         {container ? (
-          <div ref={ref} className="absolute -right-0.5 -bottom-0.5 z-10">
+          <div ref={anchorRef} className="absolute -right-0.5 -bottom-0.5 z-10">
             <Tooltip label={stateLabel}>
               <button
                 type="button"
                 aria-label={t("container.actions")}
                 className="widget-no-drag flex size-4 items-center justify-center"
                 disabled={pending}
-                onClick={toggle}
+                onClick={(event) => {
+                  if (!open) {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setMenuPos({
+                      top: rect.bottom + 4,
+                      right: window.innerWidth - rect.right,
+                    });
+                  }
+                  setOpen((value) => !value);
+                }}
               >
                 <span
                   className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
                 />
               </button>
             </Tooltip>
-            {open && (
-              <div className="absolute top-full right-0 z-20 mt-1">
-                <ContainerActionsMenu
-                  pending={pending}
-                  onAction={(action) => {
-                    close();
-                    onAction(action, container);
-                  }}
-                  onLogs={() => {
-                    close();
-                    onLogs(container);
-                  }}
-                />
-              </div>
-            )}
+            {open &&
+              menuPos &&
+              createPortal(
+                <div
+                  ref={portalRef}
+                  className="fixed z-50"
+                  style={{ top: menuPos.top, right: menuPos.right }}
+                >
+                  <ContainerActionsMenu
+                    pending={pending}
+                    onAction={(action) => {
+                      close();
+                      onAction(action, container);
+                    }}
+                    onLogs={() => {
+                      close();
+                      onLogs(container);
+                    }}
+                  />
+                </div>,
+                document.body,
+              )}
           </div>
         ) : (
           <Tooltip label={stateLabel} className="absolute -right-0.5 -bottom-0.5 inline-flex">

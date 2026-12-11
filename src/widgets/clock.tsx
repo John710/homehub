@@ -381,13 +381,18 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
       ? config.face
       : "minimal";
   const place = typeof config.place === "string" && config.place ? config.place : "";
-  const city = place || cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
+  // Only the city itself, never the full geocoding label ("City, Region, Country").
+  const cityName =
+    place.split(",")[0]?.trim() ||
+    cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
+  // The caption is the owner's label when given, else the city — and the city line on the dial
+  // is gone, so with the caption off the city disappears too.
   const caption = (
     <WidgetCaption
       icon={<ClockIcon className="size-4" aria-hidden="true" />}
-      title={title || t("widgetType.clock")}
+      title={title || cityName || t("widgetType.clock")}
       showTitle={showTitle}
     />
   );
@@ -445,8 +450,8 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
             <div className="flex h-full w-full items-center justify-center p-2">
               <div className="flex aspect-square max-h-full w-full max-w-60 flex-col justify-between rounded-[1.5rem] bg-neutral p-3 shadow-lg">
                 <div className="flex items-center justify-between px-1 font-semibold text-[9px] text-neutral-content/50 uppercase tracking-[0.2em]">
-                  <span>{city || t("clock.casioDigital")}</span>
                   <span>{weekday}</span>
+                  <span>{t("clock.casioDigital")}</span>
                 </div>
                 <div className="rounded-xl bg-[#a9b596] px-3 py-2.5 shadow-inner">
                   <div className="flex items-baseline justify-center gap-1 font-mono text-[2rem] leading-none font-bold tracking-[0.14em] text-[#22281d] tabular-nums">
@@ -476,11 +481,10 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
         {caption}
         <Tooltip label={tooltip} className="block min-h-0 flex-1">
           <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
-            {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
             <svg
               viewBox="0 0 100 100"
               role="img"
-              aria-label={city || t("widgetType.clock")}
+              aria-label={cityName || t("widgetType.clock")}
               className="min-h-0 w-full flex-1"
             >
               <circle
@@ -518,7 +522,6 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
       {caption}
       <Tooltip label={tooltip} className="block min-h-0 flex-1">
         <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
-          {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
           <span className="hh-clock-time font-semibold tabular-nums">
             {part("hour")}:{part("minute")}
             <span className="text-[0.45em] text-base-content/45">:{part("second")}</span>

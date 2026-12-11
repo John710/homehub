@@ -113,11 +113,27 @@ function stripAnsi(text: string): string {
 
 type LogLevel = "error" | "warn" | "info" | "debug";
 
-const LEVEL_BADGE: Record<LogLevel, string> = {
-  error: "bg-red-500/25 text-red-200",
-  warn: "bg-yellow-500/25 text-yellow-100",
-  info: "bg-sky-500/25 text-sky-100",
-  debug: "bg-neutral-500/25 text-neutral-content/70",
+/** The level word's colour (the dot beside it shares the hue). */
+const LEVEL_TEXT: Record<LogLevel, string> = {
+  error: "text-red-300",
+  warn: "text-yellow-200",
+  info: "text-sky-300",
+  debug: "text-neutral-content/50",
+};
+
+const LEVEL_DOT: Record<LogLevel, string> = {
+  error: "bg-red-400",
+  warn: "bg-yellow-300",
+  info: "bg-sky-400",
+  debug: "bg-neutral-500",
+};
+
+/** The row's left accent and wash: errors and warnings stand out, the rest stays quiet. */
+const LEVEL_ROW: Record<LogLevel, string> = {
+  error: "border-red-400/60 bg-red-500/10",
+  warn: "border-yellow-400/60 bg-yellow-500/10",
+  info: "border-transparent",
+  debug: "border-transparent opacity-80",
 };
 
 const LEVEL_WORD: Record<LogLevel, RegExp> = {
@@ -137,6 +153,9 @@ function detectLevel(plain: string): LogLevel | null {
 
 /** A leading ISO or clock timestamp, taken out of the text so it can sit in its own column. */
 function splitTimestamp(plain: string): { time: string | null; rest: string } {
+  // The "08/09/2026 12:50:42 PM" shape (Radarr/Sonarr-style loggers) stays as written.
+  const usStyle = plain.match(/^(\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}(?:\.\d+)?\s*[AP]M)\s+/i);
+  if (usStyle) return { time: usStyle[1], rest: plain.slice(usStyle[0].length) };
   const match = plain.match(
     /^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?|\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+/,
   );
@@ -152,6 +171,47 @@ interface ParsedLine {
   time: string | null;
   level: LogLevel | null;
   body: ReactNode;
+}
+
+/**
+ * The key=value tail of a structured line, drawn the way the screenshot draws it: the
+ * message bright, every other pair muted (key dimmer than its value), the level pair
+ * dropped (the badge already says it). Returns null when the line has no pairs.
+ */
+function structuredBody(rest: string, keyPrefix: string): ReactNode | null {
+  const pairPattern = /([A-Za-z_][\w.-]*)=("(?:[^"\\]|\\.)*"|[^\s]+)/g;
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  let count = 0;
+  let found = false;
+  for (let match = pairPattern.exec(rest); match; match = pairPattern.exec(rest)) {
+    found = true;
+    if (match.index > last) nodes.push(rest.slice(last, match.index));
+    const key = match[1];
+    const raw = match[2];
+    const value = raw.startsWith('"') ? raw.slice(1, -1).replace(/\\"/g, '"') : raw;
+    const nodeKey = `${keyPrefix}-${count++}`;
+    if (key === "level" || key === "lvl" || key === "severity") {
+      // The badge already carries the level.
+    } else if (key === "msg" || key === "message") {
+      nodes.push(
+        <span key={nodeKey} className="font-medium text-neutral-content">
+          {value}
+        </span>,
+      );
+    } else {
+      nodes.push(
+        <span key={nodeKey}>
+          <span className="text-neutral-content/35">{key}=</span>
+          <span className="text-neutral-content/70">{value}</span>
+        </span>,
+      );
+    }
+    last = match.index + match[0].length;
+  }
+  if (!found) return null;
+  if (last < rest.length) nodes.push(rest.slice(last));
+  return <>{nodes}</>;
 }
 
 /** One log line as Dozzle draws it: muted time, level badge, coloured text. */
@@ -180,16 +240,10 @@ function parseLine(line: string, keyPrefix: string): ParsedLine {
             : typeof timeValue === "string"
               ? new Date(timeValue)
               : null;
-        const rest = Object.entries(record)
-          .filter(
-            ([key]) =>
-              !["level", "time", "timestamp", "msg", "message", "pid", "hostname"].includes(key),
-          )
-          .map(
-            ([key, value]) =>
-              `${key}=${typeof value === "object" ? JSON.stringify(value) : String(value)}`,
-          )
-          .join(" ");
+        const rest = Object.entries(record).filter(
+          ([key]) =>
+            !["level", "time", "timestamp", "msg", "message", "pid", "hostname"].includes(key),
+        );
         return {
           time:
             date && !Number.isNaN(date.getTime())
@@ -202,8 +256,15 @@ function parseLine(line: string, keyPrefix: string): ParsedLine {
           level,
           body: (
             <>
-              {message}
-              {rest ? <span className="text-neutral-content/40"> · {rest}</span> : null}
+              <span className="font-medium text-neutral-content">{message}</span>
+              {rest.map(([field, value]) => (
+                <span key={field} className="ml-2">
+                  <span className="text-neutral-content/35">{field}=</span>
+                  <span className="text-neutral-content/70">
+                    {typeof value === "object" ? JSON.stringify(value) : String(value)}
+                  </span>
+                </span>
+              ))}
             </>
           ),
         };
@@ -215,7 +276,14 @@ function parseLine(line: string, keyPrefix: string): ParsedLine {
 
   const plain = stripAnsi(line);
   const { time, rest } = splitTimestamp(plain);
-  return { time, level: detectLevel(plain), body: ansiNodes(rest, keyPrefix) };
+  // Structured lines (key=value tails) get the dimmed-pairs treatment; anything else keeps
+  // whatever ANSI colours the application itself printed.
+  const structured = line.includes("\x1b") ? null : structuredBody(rest, keyPrefix);
+  return {
+    time,
+    level: detectLevel(plain),
+    body: structured ?? ansiNodes(rest, keyPrefix),
+  };
 }
 
 export function ContainerLogs({
@@ -316,17 +384,18 @@ export function ContainerLogs({
             return (
               <div
                 key={index}
-                className="flex gap-2 rounded-field px-1.5 py-0.5 hover:bg-base-100/5"
+                className={`flex gap-2 rounded-r-field border-l-2 px-2 py-1 hover:bg-base-100/5 ${parsed.level ? LEVEL_ROW[parsed.level] : ""}`}
               >
                 {parsed.time && (
-                  <span className="w-16 shrink-0 text-neutral-content/40 tabular-nums">
+                  <span className="w-36 shrink-0 truncate text-neutral-content/40 tabular-nums">
                     {parsed.time}
                   </span>
                 )}
                 {parsed.level && (
                   <span
-                    className={`mt-px h-fit shrink-0 rounded px-1 font-sans text-[9px] font-semibold uppercase tracking-wide ${LEVEL_BADGE[parsed.level]}`}
+                    className={`flex w-16 shrink-0 items-center gap-1.5 pt-px font-sans text-[10px] font-semibold uppercase tracking-wide ${LEVEL_TEXT[parsed.level]}`}
                   >
+                    <span className={`size-1.5 shrink-0 rounded-full ${LEVEL_DOT[parsed.level]}`} />
                     {parsed.level}
                   </span>
                 )}
