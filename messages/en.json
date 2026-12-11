@@ -112,7 +112,14 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "No notifications"
+    "empty": "No notifications",
+    "markAll": "Mark all read",
+    "items": {
+      "imageUpdate": "A new image is available",
+      "imageUpdateBody": "{image}: a newer version is in the registry",
+      "statusDown": "Service unavailable",
+      "statusDownBody": "{label} stopped responding."
+    }
   },
   "language": {
     "label": "Language",

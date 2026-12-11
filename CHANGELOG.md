@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Real notifications, as in FinApp**: a notifications table (message keys + params, so the
+  bell speaks the reader's language), `notifyUser` with unread-duplicate suppression, and a
+  working header bell — unread badge polled every minute, list on open, mark-read on open with
+  a deep link to the subject, and read-all. The first sources: a container image gaining an
+  update in the registry, and a status check going down.
+
 ## [0.6.11] — 2026-12-11
 
 - **System charts fit the card**: the full-width graphs stay one per row, but tighter spacing

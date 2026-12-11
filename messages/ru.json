@@ -112,7 +112,14 @@
   },
   "notifications": {
     "title": "Уведомления",
-    "empty": "Нет уведомлений"
+    "empty": "Нет уведомлений",
+    "markAll": "Прочитать все",
+    "items": {
+      "imageUpdate": "Доступен новый образ",
+      "imageUpdateBody": "{image}: в реестре есть новая версия",
+      "statusDown": "Сервис недоступен",
+      "statusDownBody": "{label} перестал отвечать."
+    }
   },
   "language": {
     "label": "Язык",

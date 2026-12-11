@@ -3,8 +3,9 @@ import { lookup } from "node:dns/promises";
 import { connect as tlsConnect } from "node:tls";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { statusSample, widget } from "@/db/schema";
+import { page, statusSample, widget } from "@/db/schema";
 import { httpRequest } from "@/lib/http";
+import { notifyUser } from "@/lib/notify";
 import { assertAddressAllowed } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
 import {
@@ -84,7 +85,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
 
   for (const item of items) {
     const [last] = await db
-      .select({ at: statusSample.checkedAt })
+      .select({ at: statusSample.checkedAt, ok: statusSample.ok })
       .from(statusSample)
       .where(and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url)))
       .orderBy(desc(statusSample.checkedAt))
@@ -111,6 +112,25 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
       latencyMs: Date.now() - started,
       checkedAt: new Date(),
     });
+
+    // Going down rings once (as in FinApp): only on the transition, not on every failed check.
+    if (state === "down" && last && last.ok) {
+      const [pageRow] = await db
+        .select({ slug: page.slug, userId: page.userId })
+        .from(page)
+        .where(eq(page.id, row.pageId))
+        .limit(1);
+      if (pageRow) {
+        await notifyUser(pageRow.userId, {
+          type: "status_down",
+          titleKey: "notifications.items.statusDown",
+          bodyKey: "notifications.items.statusDownBody",
+          params: { label: item.label || item.url },
+          href: `/p/${pageRow.slug}#w_${row.id}`,
+          dedupeKey: `status:${row.id}:${item.url}`,
+        });
+      }
+    }
   }
 }
 

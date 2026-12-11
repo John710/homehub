@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
-import { imageUpdate, integrationConnection, widget } from "@/db/schema";
+import { imageUpdate, integrationConnection, page, widget } from "@/db/schema";
 import { imageRepoDigests, inspectContainer } from "@/lib/docker-api";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
+import { notifyUser } from "@/lib/notify";
 import { checkUpdate, type UpdateCheck } from "@/lib/registry";
 import { safeJson } from "@/lib/tenant";
 
@@ -39,7 +40,7 @@ export async function checkContainerUpdate(
 
   const now = new Date();
   const [existing] = await db
-    .select({ id: imageUpdate.id })
+    .select({ id: imageUpdate.id, updateAvailable: imageUpdate.updateAvailable })
     .from(imageUpdate)
     .where(and(eq(imageUpdate.connectionId, conn.id), eq(imageUpdate.containerId, containerId)))
     .limit(1);
@@ -57,6 +58,40 @@ export async function checkContainerUpdate(
   } else {
     await db.insert(imageUpdate).values({ id: randomUUID(), ...values });
   }
+
+  // Becoming available is the moment to ring (as in FinApp): once per transition, not per check.
+  if (result.updateAvailable && existing?.updateAvailable !== true) {
+    const widgetRows = await db
+      .select({ widget, slug: page.slug })
+      .from(widget)
+      .innerJoin(page, eq(widget.pageId, page.id))
+      .where(and(eq(page.userId, conn.userId), eq(widget.type, "container")));
+    let href = "/";
+    for (const row of widgetRows) {
+      const items = safeJson(row.widget.configJson).items;
+      const listed =
+        Array.isArray(items) &&
+        items.some(
+          (item) =>
+            item !== null &&
+            typeof item === "object" &&
+            (item as { id?: unknown }).id === containerId,
+        );
+      if (listed) {
+        href = `/p/${row.slug}#w_${row.widget.id}`;
+        break;
+      }
+    }
+    await notifyUser(conn.userId, {
+      type: "image_update",
+      titleKey: "notifications.items.imageUpdate",
+      bodyKey: "notifications.items.imageUpdateBody",
+      params: { image },
+      href,
+      dedupeKey: `image:${conn.id}:${containerId}`,
+    });
+  }
+
   return result;
 }
 
