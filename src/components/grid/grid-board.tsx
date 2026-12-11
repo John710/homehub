@@ -273,15 +273,14 @@ export function GridBoard({
   const hasHomeAssistant = connections.some((c) => c.providerId === "homeassistant");
   const hasFinapp = connections.some((c) => c.providerId === "finapp");
 
-  /** Whether a widget type is offered in the picker at all (connection-gated types, the legacy finapp). */
+  /** Whether a widget type is offered in the picker at all (connection-gated types, the legacy combined ones). */
   function typeAvailable(type: WidgetType): boolean {
     // The familee, Home Assistant and finapp widgets are offered only with a connection.
-    // The combined finapp widget is not offered any more — each finapp block is its
-    // own widget now, grouped under one card; pages already built with it keep working.
+    // Each finapp block and each Home Assistant arrangement is its own widget, grouped under
+    // one card per project.
     if (type === "familee") return hasFamilee;
-    if (type === "homeassistant") return hasHomeAssistant;
-    if (type === "finapp") return false;
     if (type.startsWith("finapp-")) return hasFinapp;
+    if (type.startsWith("homeassistant-")) return hasHomeAssistant;
     return true;
   }
 
@@ -341,7 +340,7 @@ export function GridBoard({
         onClick={() => setPickerGroup(group.id)}
       >
         <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
-          <WidgetPreview type={group.id as WidgetType} />
+          <WidgetPreview type={group.types[0]} />
         </span>
         <span className="flex w-full items-center gap-1 font-medium text-xs">
           <span className="min-w-0 flex-1 truncate">{t(`widgetType.${group.id}`)}</span>

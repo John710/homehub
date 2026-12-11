@@ -8,9 +8,12 @@ export const WIDGET_TYPES = [
   "status",
   "container",
   "familee",
-  "homeassistant",
+  "homeassistant-switch",
+  "homeassistant-sensor",
+  "homeassistant-list",
+  "homeassistant-icons",
+  "homeassistant-camera",
   "weather",
-  "finapp",
   "finapp-balance",
   "finapp-month",
   "finapp-categories",
@@ -30,7 +33,7 @@ export function isWidgetType(value: unknown): value is WidgetType {
 export const SYSTEM_METRICS = ["cpu", "memory", "disk", "load", "uptime"] as const;
 export type SystemMetric = (typeof SYSTEM_METRICS)[number];
 
-/** The blocks the "finapp" widget can show, in the order they are laid out. */
+/** The finapp blocks, in the order the standalone widgets offer them. */
 export const FINAPP_METRICS = [
   "balance",
   "month",
@@ -52,18 +55,29 @@ export const FINAPP_WIDGET_TYPES = [
   "finapp-add",
 ] as const;
 
+/** The standalone Home Assistant widget types, in the order the picker offers them inside the group. */
+export const HOMEASSISTANT_WIDGET_TYPES = [
+  "homeassistant-switch",
+  "homeassistant-sensor",
+  "homeassistant-list",
+  "homeassistant-icons",
+  "homeassistant-camera",
+] as const;
+
 /**
  * Widget types grouped under one card in the "add widget" picker, by project: the card opens a
- * second picker with the group's own widgets. The group id is also a widget type ("finapp", the
- * combined widget) whose translations name the group.
+ * second picker with the group's own widgets. The group id names the group in the translations
+ * (`widgetType.finapp`, `widgetType.homeassistant`).
  */
-export const WIDGET_GROUPS = [{ id: "finapp", types: FINAPP_WIDGET_TYPES }] as const;
+export const WIDGET_GROUPS = [
+  { id: "finapp", types: FINAPP_WIDGET_TYPES },
+  { id: "homeassistant", types: HOMEASSISTANT_WIDGET_TYPES },
+] as const;
 export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 
 /**
  * The config of one standalone finapp block widget (balance, month, …) and of the
  * add-a-transaction widget: just the connection and an optional caption, as in "familee".
- * The combined "finapp" widget above keeps its blocks choice for the pages already built.
  */
 const finappBlockConfig = z.object({
   connectionId: z.string().trim().max(64).optional(),
@@ -71,6 +85,20 @@ const finappBlockConfig = z.object({
   /** The caption above the block: shown unless the owner turned it off (absent means shown). */
   showTitle: z.boolean().optional(),
 });
+
+/**
+ * The shared fields of the standalone Home Assistant widgets: the connection, an optional caption
+ * and its toggle. What differs is the entity choice — one device to control or read, a camera,
+ * or a list of devices — and (for sensors) numbers or a chart.
+ */
+const haWidgetBase = {
+  connectionId: z.string().trim().max(64).optional(),
+  title: z.string().trim().max(120).optional(),
+  /** The caption above the widget: shown unless the owner turned it off (absent means shown). */
+  showTitle: z.boolean().optional(),
+};
+const haEntityId = z.string().trim().max(255).optional();
+const haEntities = z.array(z.string().trim().max(255)).max(200).default([]);
 
 const httpUrl = z
   .string()
@@ -155,18 +183,24 @@ export const configSchemas = {
     /** The caption above the list: shown unless the owner turned it off (absent means shown). */
     showTitle: z.boolean().optional(),
   }),
-  homeassistant: z.object({
-    connectionId: z.string().trim().max(64).optional(),
-    /** The entity ids to show (light.kitchen, sensor.temperature, ...). */
-    entities: z.array(z.string().trim().max(255)).max(200).default([]),
-    /** single: one entity, shown large · list: several rows · icons: tiles, as "Containers". */
-    mode: z.enum(["single", "list", "icons"]).default("single"),
-    /** single + a sensor: a large number, or a chart of its history. */
+  /** One control entity, shown large with the controls its domain offers. */
+  "homeassistant-switch": z.object({ ...haWidgetBase, entity: haEntityId }),
+  /** One sensor, shown large: a number, or a chart of its history. */
+  "homeassistant-sensor": z.object({
+    ...haWidgetBase,
+    entity: haEntityId,
     resources: z.enum(["numbers", "charts"]).default("numbers"),
-    title: z.string().trim().max(120).optional(),
-    /** The caption above the entities: shown unless the owner turned it off (absent means shown). */
-    showTitle: z.boolean().optional(),
   }),
+  /** Several entities as rows; sensors may carry a mini-chart. */
+  "homeassistant-list": z.object({
+    ...haWidgetBase,
+    entities: haEntities,
+    resources: z.enum(["numbers", "charts"]).default("numbers"),
+  }),
+  /** Several entities as tiles, tinted by their state. */
+  "homeassistant-icons": z.object({ ...haWidgetBase, entities: haEntities }),
+  /** One camera's snapshot, refreshed on a timer. */
+  "homeassistant-camera": z.object({ ...haWidgetBase, entity: haEntityId }),
   weather: z.object({
     /** Open-Meteo by coordinates, or a Home Assistant weather entity. */
     source: z.enum(["openmeteo", "homeassistant"]).default("openmeteo"),
@@ -178,17 +212,6 @@ export const configSchemas = {
     connectionId: z.string().trim().max(64).optional(),
     entityId: z.string().trim().max(255).optional(),
     title: z.string().trim().max(120).optional(),
-  }),
-  finapp: z.object({
-    connectionId: z.string().trim().max(64).optional(),
-    /** summary: the chosen blocks · add: a small form that creates a transaction. */
-    mode: z.enum(["summary", "add"]).default("summary"),
-    metrics: z
-      .array(z.enum(FINAPP_METRICS))
-      .default(["balance", "month", "categories", "budgets", "debts", "upcoming"]),
-    title: z.string().trim().max(120).optional(),
-    /** The caption above the blocks: shown unless the owner turned it off (absent means shown). */
-    showTitle: z.boolean().optional(),
   }),
   "finapp-balance": finappBlockConfig,
   "finapp-month": finappBlockConfig,
@@ -253,18 +276,17 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { resources: "numbers", metrics: [...SYSTEM_METRICS] };
     case "familee":
       return { connectionId: "", days: 14, showTitle: true };
-    case "homeassistant":
-      return {
-        connectionId: "",
-        entities: [],
-        mode: "single",
-        resources: "numbers",
-        showTitle: true,
-      };
+    case "homeassistant-switch":
+    case "homeassistant-camera":
+      return { connectionId: "", entity: "", showTitle: true };
+    case "homeassistant-sensor":
+      return { connectionId: "", entity: "", resources: "numbers", showTitle: true };
+    case "homeassistant-list":
+      return { connectionId: "", entities: [], resources: "numbers", showTitle: true };
+    case "homeassistant-icons":
+      return { connectionId: "", entities: [], showTitle: true };
     case "weather":
       return { source: "openmeteo", view: "large" };
-    case "finapp":
-      return { connectionId: "", mode: "summary", metrics: [...FINAPP_METRICS], showTitle: true };
     case "finapp-balance":
     case "finapp-month":
     case "finapp-categories":

@@ -6,14 +6,18 @@ import { HostIcon } from "@/components/host-icon";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { isHaPickableDomain } from "@/lib/homeassistant";
+import {
+  isHaCameraDomain,
+  isHaControlDomain,
+  isHaPickableDomain,
+  isHaSensorDomain,
+} from "@/lib/homeassistant";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS, isHostType } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
 import {
   defaultWidgetConfig,
-  FINAPP_METRICS,
   SYSTEM_METRICS,
   type WidgetData,
   type WidgetType,
@@ -227,12 +231,34 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
-    case "homeassistant":
+    case "homeassistant-switch":
+    case "homeassistant-camera":
+      return {
+        connectionId: get("connectionId"),
+        entity: get("entity"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "homeassistant-sensor":
+      return {
+        connectionId: get("connectionId"),
+        entity: get("entity"),
+        resources: get("resources") || "numbers",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "homeassistant-list":
       return {
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
-        mode: get("mode") || "single",
         resources: get("resources") || "numbers",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "homeassistant-icons":
+      return {
+        connectionId: get("connectionId"),
+        entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -246,14 +272,6 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         connectionId: get("connectionId"),
         entityId: get("entityId"),
         title: get("title"),
-      };
-    case "finapp":
-      return {
-        connectionId: get("connectionId"),
-        mode: get("mode") || "summary",
-        metrics: (Array.isArray(config.metrics) ? config.metrics : FINAPP_METRICS).join(","),
-        title: get("title"),
-        showTitle: config.showTitle === false ? "false" : "true",
       };
     case "finapp-balance":
     case "finapp-month":
@@ -373,12 +391,34 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
-    case "homeassistant":
+    case "homeassistant-switch":
+    case "homeassistant-camera":
+      return {
+        connectionId: optional(form.connectionId),
+        entity: optional(form.entity),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "homeassistant-sensor":
+      return {
+        connectionId: optional(form.connectionId),
+        entity: optional(form.entity),
+        resources: form.resources || "numbers",
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "homeassistant-list":
       return {
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
-        mode: form.mode || "single",
         resources: form.resources || "numbers",
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "homeassistant-icons":
+      return {
+        connectionId: optional(form.connectionId),
+        entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -405,16 +445,6 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
       };
     }
-    case "finapp":
-      return {
-        connectionId: optional(form.connectionId),
-        mode: form.mode === "add" ? "add" : "summary",
-        metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
-          (FINAPP_METRICS as readonly string[]).includes(metric),
-        ),
-        title: optional(form.title),
-        showTitle: form.showTitle !== "false",
-      };
     case "finapp-balance":
     case "finapp-month":
     case "finapp-categories":
@@ -921,12 +951,18 @@ function Fields({
           </label>
         </>
       );
-    case "homeassistant":
-      return <HomeAssistantFields form={form} set={set} connections={connections} />;
+    case "homeassistant-switch":
+      return <HaSwitchFields form={form} set={set} connections={connections} />;
+    case "homeassistant-sensor":
+      return <HaSensorFields form={form} set={set} connections={connections} />;
+    case "homeassistant-list":
+      return <HaListFields form={form} set={set} connections={connections} />;
+    case "homeassistant-icons":
+      return <HaIconsFields form={form} set={set} connections={connections} />;
+    case "homeassistant-camera":
+      return <HaCameraFields form={form} set={set} connections={connections} />;
     case "weather":
       return <WeatherFields form={form} set={set} connections={connections} />;
-    case "finapp":
-      return <FinappFields form={form} set={set} connections={connections} />;
     case "finapp-balance":
     case "finapp-month":
     case "finapp-categories":
@@ -1262,109 +1298,6 @@ function WeatherFields({
   );
 }
 
-/** "finapp" widget fields: the connection, the mode and (for the summary) the blocks to show. */
-function FinappFields({
-  form,
-  set,
-  connections,
-}: {
-  form: Record<string, string>;
-  set: (key: string, value: string) => void;
-  connections: ConnectionOption[];
-}) {
-  const t = useTranslations();
-  const finappConnections = connections.filter((c) => c.providerId === "finapp");
-  const selected = form.metrics ? form.metrics.split(",").filter(Boolean) : [];
-
-  const toggle = (metric: string) => {
-    const next = selected.includes(metric)
-      ? selected.filter((name) => name !== metric)
-      : [...selected, metric];
-    if (next.length > 0) set("metrics", next.join(","));
-  };
-
-  const LABELS: Array<[string, string]> = [
-    ["balance", t("finapp.balance")],
-    ["month", t("finapp.month")],
-    ["categories", t("finapp.categories")],
-    ["budgets", t("finapp.budgets")],
-    ["debts", t("finapp.debts")],
-    ["upcoming", t("finapp.upcoming")],
-  ];
-
-  return (
-    <div className="flex flex-col gap-3">
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("field.connection")}</span>
-        <select
-          className={inputClass}
-          value={form.connectionId}
-          onChange={(e) => set("connectionId", e.target.value)}
-        >
-          <option value="">{t("field.connectionNone")}</option>
-          {finappConnections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
-            </option>
-          ))}
-        </select>
-      </label>
-      {finappConnections.length === 0 && (
-        <p className="text-base-content/60 text-xs">{t("finapp.noConnection")}</p>
-      )}
-
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("finapp.mode")}</span>
-        <select
-          className={inputClass}
-          value={form.mode}
-          onChange={(e) => set("mode", e.target.value)}
-        >
-          <option value="summary">{t("finapp.modeSummary")}</option>
-          <option value="add">{t("finapp.modeAdd")}</option>
-        </select>
-      </label>
-
-      {form.mode !== "add" && (
-        <div className="flex flex-col gap-1 text-sm">
-          <span className="text-base-content/60">{t("finapp.metrics")}</span>
-          <div className="flex flex-wrap gap-x-3 gap-y-1">
-            {LABELS.map(([metric, label]) => (
-              <label key={metric} className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={selected.includes(metric)}
-                  onChange={() => toggle(metric)}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("field.label")}</span>
-        <input
-          className={inputClass}
-          value={form.title}
-          onChange={(e) => set("title", e.target.value)}
-        />
-      </label>
-      <label className="flex items-center gap-1.5 text-sm">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-sm"
-          checked={form.showTitle !== "false"}
-          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
-        />
-        <span>{t("field.showTitle")}</span>
-      </label>
-    </div>
-  );
-}
-
 /** A standalone finapp block widget's fields: just the connection, the caption and its toggle. */
 function FinappBlockFields({
   form,
@@ -1427,26 +1360,19 @@ interface HaListItem {
   domain: string;
 }
 
-/** "Home Assistant" widget fields: the connection and the devices to show. */
-function HomeAssistantFields({
-  form,
-  set,
-  connections,
-}: {
-  form: Record<string, string>;
-  set: (key: string, value: string) => void;
-  connections: ConnectionOption[];
-}) {
+/**
+ * The catalogue of one Home Assistant connection, fetched live: the pickers below offer only the
+ * devices this Home Assistant actually has, filtered to the domains each widget works with.
+ */
+function useHaCatalogue(connectionId: string) {
   const t = useTranslations();
-  const haConnections = connections.filter((c) => c.providerId === "homeassistant");
   const [available, setAvailable] = useState<HaListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload on connection change
   useEffect(() => {
-    if (!form.connectionId) {
+    if (!connectionId) {
       setAvailable([]);
       return;
     }
@@ -1456,7 +1382,7 @@ function HomeAssistantFields({
     void (async () => {
       try {
         const res = await fetch(
-          `/api/homeassistant?connectionId=${encodeURIComponent(form.connectionId)}`,
+          `/api/homeassistant?connectionId=${encodeURIComponent(connectionId)}`,
         );
         const data = (await res.json()) as { entities?: HaListItem[] };
         if (!active) return;
@@ -1475,29 +1401,25 @@ function HomeAssistantFields({
     return () => {
       active = false;
     };
-  }, [form.connectionId]);
+  }, [connectionId]);
 
-  const selected = form.entities ? form.entities.split(",").filter(Boolean) : [];
+  return { available, loading, error };
+}
 
-  function toggle(entityId: string) {
-    const next = selected.includes(entityId)
-      ? selected.filter((id) => id !== entityId)
-      : [...selected, entityId];
-    set("entities", next.join(","));
-  }
-
-  const term = query.trim().toLowerCase();
-  // Only switches and sensors are offered: an installation has hundreds of automations and updates.
-  const pickable = available.filter((entity) => isHaPickableDomain(entity.domain));
-  const shown = term
-    ? pickable.filter(
-        (entity) =>
-          entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
-      )
-    : pickable;
-
+/** The connection select of the Home Assistant fields, with its hint when there is none. */
+function HaConnectionField({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const haConnections = connections.filter((c) => c.providerId === "homeassistant");
   return (
-    <div className="flex flex-col gap-3">
+    <>
       <label className={labelClass}>
         <span className="text-base-content/60">{t("field.connection")}</span>
         <select
@@ -1516,33 +1438,21 @@ function HomeAssistantFields({
       {haConnections.length === 0 && (
         <p className="text-base-content/60 text-xs">{t("homeassistant.noConnection")}</p>
       )}
+    </>
+  );
+}
 
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("homeassistant.mode")}</span>
-        <select
-          className={inputClass}
-          value={form.mode}
-          onChange={(e) => set("mode", e.target.value)}
-        >
-          <option value="single">{t("homeassistant.modeSingle")}</option>
-          <option value="list">{t("homeassistant.modeList")}</option>
-          <option value="icons">{t("homeassistant.modeIcons")}</option>
-        </select>
-      </label>
-      {form.mode === "single" && (
-        <label className={labelClass}>
-          <span className="text-base-content/60">{t("homeassistant.resources")}</span>
-          <select
-            className={inputClass}
-            value={form.resources}
-            onChange={(e) => set("resources", e.target.value)}
-          >
-            <option value="numbers">{t("homeassistant.numbers")}</option>
-            <option value="charts">{t("homeassistant.charts")}</option>
-          </select>
-        </label>
-      )}
-
+/** The caption (the label and its toggle) of a Home Assistant widget. */
+function HaTitleFields({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  return (
+    <>
       <label className={labelClass}>
         <span className="text-base-content/60">{t("field.label")}</span>
         <input
@@ -1560,6 +1470,124 @@ function HomeAssistantFields({
         />
         <span>{t("field.showTitle")}</span>
       </label>
+    </>
+  );
+}
+
+/** Numbers or a chart: the resources select of a sensor-bearing Home Assistant widget. */
+function HaResourcesField({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  return (
+    <label className={labelClass}>
+      <span className="text-base-content/60">{t("homeassistant.resources")}</span>
+      <select
+        className={inputClass}
+        value={form.resources}
+        onChange={(e) => set("resources", e.target.value)}
+      >
+        <option value="numbers">{t("homeassistant.numbers")}</option>
+        <option value="charts">{t("homeassistant.charts")}</option>
+      </select>
+    </label>
+  );
+}
+
+/** One device to control or read: a select of the devices Home Assistant has, by domain kind. */
+function HaSingleFields({
+  form,
+  set,
+  connections,
+  filter,
+  resources = false,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+  filter: (entity: HaListItem) => boolean;
+  resources?: boolean;
+}) {
+  const t = useTranslations();
+  const { available, loading, error } = useHaCatalogue(form.connectionId);
+  const offered = available.filter(filter);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <HaConnectionField form={form} set={set} connections={connections} />
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.entity")}</span>
+        <select
+          className={inputClass}
+          value={form.entity}
+          onChange={(e) => set("entity", e.target.value)}
+        >
+          <option value="">{t("field.entity")}</option>
+          {offered.map((entity) => (
+            <option key={entity.entityId} value={entity.entityId}>
+              {entity.name} · {entity.domain}
+            </option>
+          ))}
+        </select>
+      </label>
+      {loading && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
+      {error && <span className="text-error text-xs">{error}</span>}
+      {!loading && Boolean(form.connectionId) && offered.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("homeassistant.none")}</p>
+      )}
+
+      {resources && <HaResourcesField form={form} set={set} />}
+      <HaTitleFields form={form} set={set} />
+    </div>
+  );
+}
+
+/** Several devices to show: the searchable checklist, filtered to the domains asked for. */
+function HaMultiFields({
+  form,
+  set,
+  connections,
+  filter,
+  resources = false,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+  filter: (entity: HaListItem) => boolean;
+  resources?: boolean;
+}) {
+  const t = useTranslations();
+  const { available, loading, error } = useHaCatalogue(form.connectionId);
+  const [query, setQuery] = useState("");
+
+  const selected = form.entities ? form.entities.split(",").filter(Boolean) : [];
+
+  function toggle(entityId: string) {
+    const next = selected.includes(entityId)
+      ? selected.filter((id) => id !== entityId)
+      : [...selected, entityId];
+    set("entities", next.join(","));
+  }
+
+  const term = query.trim().toLowerCase();
+  const offered = available.filter(filter);
+  const shown = term
+    ? offered.filter(
+        (entity) =>
+          entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
+      )
+    : offered;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <HaConnectionField form={form} set={set} connections={connections} />
+      {resources && <HaResourcesField form={form} set={set} />}
+      <HaTitleFields form={form} set={set} />
 
       {form.connectionId && (
         <div className="flex flex-col gap-2">
@@ -1599,6 +1627,108 @@ function HomeAssistantFields({
         </div>
       )}
     </div>
+  );
+}
+
+/** "homeassistant-switch" fields: one control device. */
+function HaSwitchFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  return (
+    <HaSingleFields
+      form={form}
+      set={set}
+      connections={connections}
+      filter={(entity) => isHaControlDomain(entity.domain)}
+    />
+  );
+}
+
+/** "homeassistant-sensor" fields: one sensor, numbers or a chart. */
+function HaSensorFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  return (
+    <HaSingleFields
+      form={form}
+      set={set}
+      connections={connections}
+      filter={(entity) => isHaSensorDomain(entity.domain)}
+      resources
+    />
+  );
+}
+
+/** "homeassistant-camera" fields: one camera. */
+function HaCameraFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  return (
+    <HaSingleFields
+      form={form}
+      set={set}
+      connections={connections}
+      filter={(entity) => isHaCameraDomain(entity.domain)}
+    />
+  );
+}
+
+/** "homeassistant-list" fields: several devices as rows, sensors optionally with a mini-chart. */
+function HaListFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  return (
+    <HaMultiFields
+      form={form}
+      set={set}
+      connections={connections}
+      filter={(entity) => isHaPickableDomain(entity.domain)}
+      resources
+    />
+  );
+}
+
+/** "homeassistant-icons" fields: several devices as tiles. */
+function HaIconsFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  return (
+    <HaMultiFields
+      form={form}
+      set={set}
+      connections={connections}
+      filter={(entity) => isHaPickableDomain(entity.domain)}
+    />
   );
 }
 

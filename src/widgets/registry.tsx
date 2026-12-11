@@ -5,7 +5,6 @@ import type { WidgetType } from "@/lib/widgets";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { FamileeWidget } from "@/widgets/familee";
-import { FinappWidget } from "@/widgets/finapp";
 import {
   FinappAddWidget,
   FinappBalanceWidget,
@@ -15,7 +14,13 @@ import {
   FinappMonthWidget,
   FinappUpcomingWidget,
 } from "@/widgets/finapp-widgets";
-import { HomeAssistantWidget } from "@/widgets/homeassistant";
+import {
+  HaCameraWidget,
+  HaIconsWidget,
+  HaListWidget,
+  HaSensorWidget,
+  HaSwitchWidget,
+} from "@/widgets/homeassistant-widgets";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
 import { StatusWidget } from "@/widgets/status";
@@ -30,9 +35,9 @@ export function WidgetView({
 }: {
   type: WidgetType;
   config: Record<string, unknown>;
-  id?: string;
   /** The user's connections; a widget that points at one (for example the host of "System"). */
   connections?: ConnectionOption[];
+  id?: string;
 }) {
   switch (type) {
     case "link":
@@ -49,12 +54,18 @@ export function WidgetView({
       return <SystemWidget config={config} connections={connections} />;
     case "familee":
       return <FamileeWidget config={config} />;
-    case "homeassistant":
-      return <HomeAssistantWidget config={config} />;
+    case "homeassistant-switch":
+      return <HaSwitchWidget config={config} />;
+    case "homeassistant-sensor":
+      return <HaSensorWidget config={config} />;
+    case "homeassistant-list":
+      return <HaListWidget config={config} />;
+    case "homeassistant-icons":
+      return <HaIconsWidget config={config} />;
+    case "homeassistant-camera":
+      return <HaCameraWidget config={config} />;
     case "weather":
       return <WeatherWidget config={config} />;
-    case "finapp":
-      return <FinappWidget config={config} />;
     case "finapp-balance":
       return <FinappBalanceWidget config={config} />;
     case "finapp-month":
@@ -69,5 +80,8 @@ export function WidgetView({
       return <FinappUpcomingWidget config={config} />;
     case "finapp-add":
       return <FinappAddWidget config={config} />;
+    default:
+      // A type from an older page that no longer exists: an empty card the owner can delete.
+      return null;
   }
 }

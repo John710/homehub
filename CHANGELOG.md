@@ -5,6 +5,20 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Home Assistant, as separate widgets**: the one combined widget is split the finapp way — under
+  one "Home Assistant" card in the picker: a control widget (one device with its domain's own
+  controls: a light's brightness, a fan's percentage, a cover's buttons and position, a climate's
+  target temperature and mode, a media player's transport and volume, a lock, a vacuum's commands,
+  a humidifier, a select's options, a number's slider, scenes/scripts/buttons), a sensor widget
+  (a reading or a chart), a list widget (rows with small controls and optional mini-charts), a
+  tiles widget (tinted by state) and a camera widget (a snapshot refreshed on a timer). The
+  editors offer only the devices the user's Home Assistant actually has, of the domains each
+  widget works with, and every service call is allowlisted per domain on the server.
+- **The old combined finapp and Home Assistant widgets are removed from the code**: pages still
+  holding them show an empty card that can be deleted in edit mode.
+
 ### Changed
 
 - **The add-a-transaction form fits a standard widget**: its fields, the expense/income switch

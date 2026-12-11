@@ -4,10 +4,9 @@
  * HomeHub — the shared pieces of the finapp widgets.
  *
  * The data hook, the through-proxy call and the visual blocks (balance, month, categories,
- * budgets, debts, upcoming payments) plus the add-a-transaction form live here, so the combined
- * "finapp" widget and each standalone block widget draw the very same block in the same way.
- * Every call goes through /api/proxy with the connection, so the finapp API token stays on the
- * server.
+ * budgets, debts, upcoming payments) plus the add-a-transaction form live here, so each
+ * standalone finapp widget draws its block the same way. Every call goes through /api/proxy
+ * with the connection, so the finapp API token stays on the server.
  */
 
 import {

@@ -5,8 +5,7 @@
  * add-a-transaction form, so the owner adds exactly the piece of finapp a page needs.
  *
  * Each one is its own widget type with the same settings (the connection and an optional
- * caption) and draws its block from finapp-shared.tsx, fed by the same summary the combined
- * "finapp" widget reads.
+ * caption) and draws its block from finapp-shared.tsx, fed by the finapp summary.
  */
 
 import { CloudOff } from "lucide-react";

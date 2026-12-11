@@ -37,7 +37,8 @@
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints (1/6/12); pages switch from the top bar.
 - Widgets: link, note, clock, status (checks · service · response), container (Docker),
-  system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (devices),
+  system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (control a device,
+  a sensor, a list or tiles of devices, a camera snapshot),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
   debts, upcoming payments — combined, and each block as its own widget).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.

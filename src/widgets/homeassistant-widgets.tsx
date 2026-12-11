@@ -1,0 +1,1162 @@
+"use client";
+
+/**
+ * HomeHub — the standalone Home Assistant widgets, one per arrangement of the devices:
+ *
+ *   · switch — one control entity, shown large with the controls its domain offers (a light's
+ *     brightness slider, a cover's position, a climate's target temperature, a media player's
+ *     transport and volume, a lock's button, a vacuum's commands, a select's options, …);
+ *   · sensor — one sensor, shown large: a reading, or a chart of its history;
+ *   · list   — several entities as rows, switches with a small button, sensors optionally with a
+ *     mini-chart of their history;
+ *   · icons  — several entities as tiles, tinted by their state;
+ *   · camera — one camera's snapshot, refreshed on a timer.
+ *
+ * States and service calls come from the shared helpers in homeassistant-shared.tsx;
+ * the token stays on the server.
+ */
+
+import {
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  House,
+  Lock,
+  LockOpen,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Power,
+  SkipBack,
+  SkipForward,
+  Square,
+  Thermometer,
+  Volume2,
+  VolumeX,
+  Zap,
+} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
+import {
+  boolAttr,
+  callHaService,
+  DomainIcon,
+  HaCaption,
+  type HaEntity,
+  HaSlider,
+  isOnState,
+  isUnavailable,
+  MiniSpark,
+  numAttr,
+  SensorIcon,
+  strAttr,
+  strListAttr,
+  useHaEntities,
+} from "@/widgets/homeassistant-shared";
+import { Sparkline } from "@/widgets/sparkline";
+
+type Translator = ReturnType<typeof useTranslations>;
+
+/** Domains whose press toggles: the small button in a row, the tile press, the big button. */
+const TOGGLE_DOMAINS = [
+  "switch",
+  "light",
+  "input_boolean",
+  "fan",
+  "valve",
+  "siren",
+  "humidifier",
+  "automation",
+];
+
+/** Domains that only fire: a press runs them, there is no state to toggle back. */
+const ACTIVATE_DOMAINS = ["scene", "script", "button"];
+
+function isToggleDomain(domain: string): boolean {
+  return TOGGLE_DOMAINS.includes(domain);
+}
+
+function isActivateDomain(domain: string): boolean {
+  return ACTIVATE_DOMAINS.includes(domain);
+}
+
+/** The service that fires an activate domain. */
+function activateService(domain: string): string {
+  return domain === "button" ? "press" : "turn_on";
+}
+
+function formatTemp(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
+}
+
+/** The word for an HVAC mode, in the panel language (unknown modes keep Home Assistant's word). */
+function hvacLabel(mode: string, t: Translator): string {
+  switch (mode) {
+    case "heat":
+      return t("homeassistant.modeHeat");
+    case "cool":
+      return t("homeassistant.modeCool");
+    case "auto":
+      return t("homeassistant.modeAuto");
+    case "dry":
+      return t("homeassistant.modeDry");
+    case "fan_only":
+      return t("homeassistant.modeFanOnly");
+    case "off":
+      return t("homeassistant.modeOff");
+    default:
+      return mode;
+  }
+}
+
+/** What an entity reads as, in one line: the temperature, the cover position, "playing", … */
+function reading(entity: HaEntity, t: Translator, locale: string): string {
+  if (isUnavailable(entity)) return t("homeassistant.unavailable");
+  switch (entity.domain) {
+    case "binary_sensor":
+      return isOnState(entity.state) ? t("homeassistant.on") : t("homeassistant.off");
+    case "cover": {
+      if (boolAttr(entity, "opening")) return t("homeassistant.opening");
+      if (boolAttr(entity, "closing")) return t("homeassistant.closing");
+      const position = numAttr(entity, "current_position");
+      if (position !== null) return `${Math.round(position)}%`;
+      const closed = boolAttr(entity, "is_closed");
+      if (closed !== null) return closed ? t("homeassistant.closed") : t("homeassistant.open");
+      return entity.state === "closed" ? t("homeassistant.closed") : t("homeassistant.open");
+    }
+    case "climate":
+    case "water_heater": {
+      const current = numAttr(entity, "current_temperature");
+      if (current !== null) return `${formatTemp(current, locale)}°`;
+      return hvacLabel(entity.state, t);
+    }
+    case "media_player":
+      switch (entity.state) {
+        case "playing":
+          return t("homeassistant.playing");
+        case "paused":
+          return t("homeassistant.paused");
+        case "idle":
+          return t("homeassistant.idle");
+        case "off":
+          return t("homeassistant.off");
+        default:
+          return entity.state;
+      }
+    case "lock":
+      switch (entity.state) {
+        case "locked":
+          return t("homeassistant.locked");
+        case "unlocked":
+          return t("homeassistant.unlocked");
+        case "locking":
+          return t("homeassistant.locking");
+        case "unlocking":
+          return t("homeassistant.unlocking");
+        case "jammed":
+          return t("homeassistant.jammed");
+        default:
+          return entity.state;
+      }
+    case "valve": {
+      const position = numAttr(entity, "current_position");
+      if (position !== null) return `${Math.round(position)}%`;
+      const closed = boolAttr(entity, "is_closed");
+      if (closed !== null) return closed ? t("homeassistant.closed") : t("homeassistant.open");
+      return entity.state === "closed" ? t("homeassistant.closed") : t("homeassistant.open");
+    }
+    case "vacuum": {
+      const status = strAttr(entity, "status") ?? entity.state;
+      switch (status) {
+        case "cleaning":
+          return t("homeassistant.cleaning");
+        case "paused":
+          return t("homeassistant.paused");
+        case "returning":
+          return t("homeassistant.returning");
+        case "docked":
+          return t("homeassistant.docked");
+        case "idle":
+          return t("homeassistant.idle");
+        case "error":
+          return t("homeassistant.vacuumError");
+        default:
+          return status;
+      }
+    }
+    case "humidifier": {
+      const current = numAttr(entity, "current_humidity");
+      if (current !== null) return `${Math.round(current)}%`;
+      return isOnState(entity.state) ? t("homeassistant.on") : t("homeassistant.off");
+    }
+    case "fan": {
+      if (!isOnState(entity.state)) return t("homeassistant.off");
+      const percentage = numAttr(entity, "percentage");
+      return percentage !== null ? `${Math.round(percentage)}%` : t("homeassistant.on");
+    }
+    case "light": {
+      if (!isOnState(entity.state)) return t("homeassistant.off");
+      const brightness = numAttr(entity, "brightness");
+      return brightness !== null ? `${Math.round(brightness / 2.55)}%` : t("homeassistant.on");
+    }
+    default:
+      return entity.unit ? `${entity.state} ${entity.unit}` : entity.state;
+  }
+}
+
+/** A quiet centered line (nothing chosen, unreachable): the legacy widget's empty states. */
+function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
+      {children}
+    </div>
+  );
+}
+
+function useWidgetConfig(config: Record<string, unknown>) {
+  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
+  const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
+  const entity = typeof config.entity === "string" ? config.entity : "";
+  const entities = useMemo(
+    () =>
+      Array.isArray(config.entities)
+        ? config.entities.filter((item): item is string => typeof item === "string")
+        : [],
+    [config.entities],
+  );
+  const resources = config.resources === "charts" ? "charts" : "numbers";
+  return { connectionId, title, showTitle, entity, entities, resources };
+}
+
+// ── One control entity, shown large ────────────────────────────────────────────────────────────
+
+/** The "homeassistant-switch" widget: one control entity with its domain's own controls. */
+export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
+  const { entities, error, load } = useHaEntities(connectionId, entityId);
+  const [pending, setPending] = useState(false);
+  const entity = entities[0] ?? null;
+
+  const call = useCallback(
+    async (service: string, data?: Record<string, string | number | boolean>) => {
+      if (!connectionId || !entityId) return;
+      setPending(true);
+      try {
+        await callHaService(connectionId, entityId, service, data);
+        await load();
+      } catch {
+        // The next poll shows the real state.
+      } finally {
+        setPending(false);
+      }
+    },
+    [connectionId, entityId, load],
+  );
+
+  if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (!entity) return <Centered>{t("homeassistant.empty")}</Centered>;
+
+  const unavailable = isUnavailable(entity);
+  const on = isOnState(entity.state);
+  const disabled = unavailable || pending;
+
+  const bigButton = (icon: ReactNode, service: string, active: boolean, label: string) => (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        className={`btn btn-circle btn-lg ${active ? "btn-success" : "btn-ghost border-base-300"}`}
+        disabled={disabled}
+        onClick={() => void call(service)}
+      >
+        {icon}
+      </button>
+    </Tooltip>
+  );
+
+  const levelSlider = (
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    service: string,
+    data: (value: number) => Record<string, string | number | boolean>,
+  ) => (
+    <div className="flex w-full max-w-56 items-center gap-2">
+      <span className="shrink-0 text-base-content/60 text-xs">{label}</span>
+      <HaSlider
+        label={label}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onCommit={(next) => void call(service, data(next))}
+      />
+    </div>
+  );
+
+  /** The domain's controls. Returns null for reading-only domains (the picker never offers them). */
+  function controls(): ReactNode {
+    if (isToggleDomain(entity.domain)) {
+      const extras: ReactNode[] = [];
+      if (entity.domain === "light") {
+        const brightness = numAttr(entity, "brightness");
+        if (brightness !== null) {
+          extras.push(
+            levelSlider(
+              t("homeassistant.brightness"),
+              Math.round(brightness / 2.55),
+              0,
+              100,
+              1,
+              "turn_on",
+              (value) => ({
+                brightness_pct: value,
+              }),
+            ),
+          );
+        }
+      }
+      if (entity.domain === "fan") {
+        const percentage = numAttr(entity, "percentage");
+        if (percentage !== null) {
+          extras.push(
+            levelSlider(
+              t("homeassistant.value"),
+              percentage,
+              0,
+              100,
+              numAttr(entity, "percentage_step") ?? 1,
+              "set_percentage",
+              (value) => ({ percentage: value }),
+            ),
+          );
+        }
+      }
+      if (entity.domain === "humidifier") {
+        const target = numAttr(entity, "humidity");
+        if (target !== null) {
+          extras.push(
+            levelSlider(
+              t("homeassistant.humidity"),
+              target,
+              0,
+              100,
+              1,
+              "set_humidity",
+              (value) => ({
+                humidity: value,
+              }),
+            ),
+          );
+        }
+      }
+      return (
+        <>
+          {bigButton(<DomainIcon entity={entity} className="size-8" />, "toggle", on, entity.name)}
+          {extras.map((extra, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed set of sliders, never reordered
+            <div key={index} className="w-full max-w-56">
+              {extra}
+            </div>
+          ))}
+        </>
+      );
+    }
+
+    switch (entity.domain) {
+      case "cover": {
+        const position = numAttr(entity, "current_position");
+        const roundButton = (icon: ReactNode, service: string, label: string) => (
+          <Tooltip label={label}>
+            <button
+              type="button"
+              aria-label={label}
+              className="btn btn-circle btn-ghost border-base-300"
+              disabled={disabled}
+              onClick={() => void call(service)}
+            >
+              {icon}
+            </button>
+          </Tooltip>
+        );
+        return (
+          <>
+            <div className="flex items-center gap-3">
+              {roundButton(<ArrowUp className="size-5" />, "open_cover", t("homeassistant.open"))}
+              {roundButton(<Square className="size-5" />, "stop_cover", t("homeassistant.stop"))}
+              {roundButton(
+                <ArrowDown className="size-5" />,
+                "close_cover",
+                t("homeassistant.closed"),
+              )}
+            </div>
+            {position !== null &&
+              levelSlider(
+                t("homeassistant.position"),
+                position,
+                0,
+                100,
+                1,
+                "set_cover_position",
+                (value) => ({
+                  position: value,
+                }),
+              )}
+          </>
+        );
+      }
+      case "climate":
+      case "water_heater": {
+        const current = numAttr(entity, "current_temperature");
+        const target = numAttr(entity, "temperature");
+        const step = numAttr(entity, "target_temperature_step") ?? 0.5;
+        const min = numAttr(entity, "min_temp") ?? (target !== null ? target - 10 : 0);
+        const max = numAttr(entity, "max_temp") ?? (target !== null ? target + 10 : 40);
+        const modes = strListAttr(
+          entity,
+          entity.domain === "climate" ? "hvac_modes" : "operation_list",
+        );
+        const modeKey = entity.domain === "climate" ? "hvac_mode" : "operation_mode";
+        const setTarget = (value: number) => {
+          const clamped = Math.min(max, Math.max(min, Math.round(value * 100) / 100));
+          void call("set_temperature", { temperature: clamped });
+        };
+        return (
+          <>
+            <span className="flex items-center gap-2">
+              <Thermometer className="size-8 shrink-0 text-base-content/45" />
+              <span className="font-semibold text-4xl tabular-nums">
+                {current !== null ? `${formatTemp(current, locale)}°` : "—"}
+              </span>
+            </span>
+            {target !== null && (
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  aria-label={t("homeassistant.temperature")}
+                  className="btn btn-circle btn-ghost btn-sm border-base-300"
+                  disabled={disabled}
+                  onClick={() => setTarget(target - step)}
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span className="flex flex-col items-center">
+                  <span className="text-[10px] text-base-content/60 uppercase tracking-wide">
+                    {t("homeassistant.target")}
+                  </span>
+                  <span className="font-medium text-xl tabular-nums">
+                    {formatTemp(target, locale)}°
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("homeassistant.temperature")}
+                  className="btn btn-circle btn-ghost btn-sm border-base-300"
+                  disabled={disabled}
+                  onClick={() => setTarget(target + step)}
+                >
+                  <Plus className="size-4" />
+                </button>
+              </span>
+            )}
+            {modes.length > 1 && (
+              <select
+                aria-label={t("homeassistant.mode")}
+                className="select select-sm w-auto max-w-44"
+                value={strAttr(entity, modeKey) ?? ""}
+                disabled={disabled}
+                onChange={(event) =>
+                  void call(entity.domain === "climate" ? "set_hvac_mode" : "set_operation_mode", {
+                    [modeKey]: event.target.value,
+                  })
+                }
+              >
+                {modes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {entity.domain === "climate" ? hvacLabel(mode, t) : mode}
+                  </option>
+                ))}
+              </select>
+            )}
+          </>
+        );
+      }
+      case "media_player": {
+        if (entity.state === "off") {
+          return bigButton(<Power className="size-8" />, "turn_on", false, t("homeassistant.play"));
+        }
+        const volume = numAttr(entity, "volume_level");
+        const muted = boolAttr(entity, "is_volume_muted") ?? false;
+        const roundButton = (
+          icon: ReactNode,
+          service: string,
+          label: string,
+          data?: Record<string, string | number | boolean>,
+        ) => (
+          <Tooltip label={label}>
+            <button
+              type="button"
+              aria-label={label}
+              className="btn btn-circle btn-ghost border-base-300"
+              disabled={disabled}
+              onClick={() => void call(service, data)}
+            >
+              {icon}
+            </button>
+          </Tooltip>
+        );
+        return (
+          <>
+            <div className="flex items-center gap-3">
+              {roundButton(
+                <SkipBack className="size-5" />,
+                "media_previous_track",
+                t("homeassistant.previousTrack"),
+              )}
+              <Tooltip
+                label={
+                  entity.state === "playing" ? t("homeassistant.pause") : t("homeassistant.play")
+                }
+              >
+                <button
+                  type="button"
+                  aria-label={
+                    entity.state === "playing" ? t("homeassistant.pause") : t("homeassistant.play")
+                  }
+                  className="btn btn-circle btn-primary btn-lg"
+                  disabled={disabled}
+                  onClick={() =>
+                    void call(entity.state === "playing" ? "media_pause" : "media_play")
+                  }
+                >
+                  {entity.state === "playing" ? (
+                    <Pause className="size-8" />
+                  ) : (
+                    <Play className="size-8" />
+                  )}
+                </button>
+              </Tooltip>
+              {roundButton(
+                <SkipForward className="size-5" />,
+                "media_next_track",
+                t("homeassistant.nextTrack"),
+              )}
+            </div>
+            {volume !== null && (
+              <div className="flex w-full max-w-56 items-center gap-2">
+                <Tooltip label={muted ? t("homeassistant.unmute") : t("homeassistant.mute")}>
+                  <button
+                    type="button"
+                    aria-label={muted ? t("homeassistant.unmute") : t("homeassistant.mute")}
+                    className="btn btn-ghost btn-xs shrink-0"
+                    disabled={disabled}
+                    onClick={() => void call("volume_mute", { is_volume_muted: !muted })}
+                  >
+                    {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                  </button>
+                </Tooltip>
+                <HaSlider
+                  label={t("homeassistant.volume")}
+                  value={Math.round(volume * 100)}
+                  min={0}
+                  max={100}
+                  onCommit={(value) => void call("volume_set", { volume_level: value / 100 })}
+                />
+              </div>
+            )}
+          </>
+        );
+      }
+      case "lock": {
+        const locked = entity.state === "locked";
+        return bigButton(
+          locked ? <Lock className="size-8" /> : <LockOpen className="size-8" />,
+          locked ? "unlock" : "lock",
+          locked,
+          locked ? t("homeassistant.unlocked") : t("homeassistant.locked"),
+        );
+      }
+      case "vacuum": {
+        const roundButton = (icon: ReactNode, service: string, label: string) => (
+          <Tooltip label={label}>
+            <button
+              type="button"
+              aria-label={label}
+              className="btn btn-circle btn-ghost border-base-300"
+              disabled={disabled}
+              onClick={() => void call(service)}
+            >
+              {icon}
+            </button>
+          </Tooltip>
+        );
+        return (
+          <div className="flex items-center gap-3">
+            {roundButton(<Play className="size-5" />, "start", t("homeassistant.start"))}
+            {roundButton(<Pause className="size-5" />, "pause", t("homeassistant.paused"))}
+            {roundButton(<Square className="size-5" />, "stop", t("homeassistant.stop"))}
+            {roundButton(
+              <House className="size-5" />,
+              "return_to_base",
+              t("homeassistant.returnToBase"),
+            )}
+          </div>
+        );
+      }
+      case "input_select":
+      case "select": {
+        const options = strListAttr(entity, "options");
+        return (
+          <select
+            aria-label={entity.name}
+            className="select w-full max-w-56"
+            value={strAttr(entity, "current_option") ?? entity.state}
+            disabled={disabled}
+            onChange={(event) => void call("select_option", { option: event.target.value })}
+          >
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        );
+      }
+      case "number":
+      case "input_number": {
+        const value = Number(entity.state);
+        return (
+          <>
+            <span className="font-semibold text-3xl tabular-nums">
+              {Number.isFinite(value) ? formatTemp(value, locale) : entity.state}
+              {entity.unit ? (
+                <span className="text-base text-base-content/50"> {entity.unit}</span>
+              ) : null}
+            </span>
+            {levelSlider(
+              t("homeassistant.value"),
+              Number.isFinite(value) ? value : 0,
+              numAttr(entity, "min") ?? 0,
+              numAttr(entity, "max") ?? 100,
+              numAttr(entity, "step") ?? 1,
+              "set_value",
+              (next) => ({ value: next }),
+            )}
+          </>
+        );
+      }
+      default:
+        if (isActivateDomain(entity.domain)) {
+          return bigButton(
+            <Zap className="size-8" />,
+            activateService(entity.domain),
+            false,
+            t("homeassistant.activate"),
+          );
+        }
+        return null;
+    }
+  }
+
+  // The controls already show the value these domains read out — a second line would repeat it.
+  const valueShown = ["climate", "water_heater", "number", "input_number"].includes(entity.domain);
+  const mediaTitle = entity.domain === "media_player" ? strAttr(entity, "media_title") : null;
+  const mediaArtist = entity.domain === "media_player" ? strAttr(entity, "media_artist") : null;
+
+  return (
+    <div className="flex h-full flex-col gap-1 p-2">
+      <HaCaption title={title || t("widgetType.homeassistant-switch")} showTitle={showTitle} />
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto">
+        <Tooltip label={entity.entityId}>
+          <span className="max-w-full truncate text-base-content/60 text-sm">{entity.name}</span>
+        </Tooltip>
+        {controls()}
+        {mediaTitle && (
+          <span className="max-w-full truncate text-center text-sm">
+            {mediaTitle}
+            {mediaArtist ? <span className="text-base-content/50"> · {mediaArtist}</span> : null}
+          </span>
+        )}
+        {!valueShown && controls() !== null && (
+          <span className="font-medium text-sm">{reading(entity, t, locale)}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── One sensor, shown large ────────────────────────────────────────────────────────────────────
+
+/** The "homeassistant-sensor" widget: one sensor as a big reading, or a chart of its history. */
+export function HaSensorWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { connectionId, title, showTitle, entity: entityId, resources } = useWidgetConfig(config);
+  const { entities, error } = useHaEntities(connectionId, entityId);
+  const [history, setHistory] = useState<number[]>([]);
+  const entity = entities[0] ?? null;
+
+  useEffect(() => {
+    if (resources !== "charts" || !connectionId || !entityId) {
+      setHistory([]);
+      return;
+    }
+    let active = true;
+    const loadHistory = async () => {
+      try {
+        const res = await fetch(
+          `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}`,
+        );
+        const data = (await res.json()) as { points?: Array<{ value: number }> };
+        if (active) setHistory(res.ok ? (data.points ?? []).map((point) => point.value) : []);
+      } catch {
+        if (active) setHistory([]);
+      }
+    };
+    void loadHistory();
+    const timer = window.setInterval(() => void loadHistory(), 5 * 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [resources, connectionId, entityId]);
+
+  if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (!entity) return <Centered>{t("homeassistant.empty")}</Centered>;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-1 p-2">
+      <HaCaption title={title || t("widgetType.homeassistant-sensor")} showTitle={showTitle} />
+      <Tooltip label={entity.entityId}>
+        <span className="max-w-full shrink-0 truncate text-center text-base-content/60 text-sm">
+          {entity.name}
+        </span>
+      </Tooltip>
+      {resources === "charts" ? (
+        <div className="min-h-0 w-full flex-1">
+          <Sparkline
+            points={history}
+            label=""
+            value={reading(entity, t, locale)}
+            overlay
+            svgClassName="block h-full w-full"
+          />
+        </div>
+      ) : (
+        <span className="flex flex-1 items-center justify-center gap-2">
+          <SensorIcon
+            deviceClass={entity.deviceClass}
+            className={`size-8 shrink-0 ${entity.domain === "binary_sensor" && isOnState(entity.state) ? "text-success" : "text-base-content/45"}`}
+          />
+          <span className="font-semibold text-3xl tabular-nums">{reading(entity, t, locale)}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ── Several entities as rows ───────────────────────────────────────────────────────────────────
+
+/** The "homeassistant-list" widget: rows with a small control, sensors optionally with a mini-chart. */
+export function HaListWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entities: configEntities,
+    resources,
+  } = useWidgetConfig(config);
+  const ids = configEntities.join(",");
+  const { entities, error, load } = useHaEntities(connectionId, ids);
+  const [pending, setPending] = useState<string | null>(null);
+  const [series, setSeries] = useState<Record<string, number[]>>({});
+
+  const call = useCallback(
+    async (entity: HaEntity, service: string, data?: Record<string, string | number | boolean>) => {
+      setPending(entity.entityId);
+      try {
+        await callHaService(connectionId, entity.entityId, service, data);
+        await load();
+      } catch {
+        // The next poll shows the real state.
+      } finally {
+        setPending(null);
+      }
+    },
+    [connectionId, load],
+  );
+
+  // The mini-charts: one batched history call for the numeric sensors, refreshed every five minutes.
+  const sensorIds = entities
+    .filter((entity) => entity.domain === "sensor")
+    .map((entity) => entity.entityId)
+    .join(",");
+  useEffect(() => {
+    if (resources !== "charts" || !connectionId || !sensorIds) {
+      setSeries({});
+      return;
+    }
+    let active = true;
+    const loadSeries = async () => {
+      try {
+        const res = await fetch(
+          `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(sensorIds)}`,
+        );
+        const data = (await res.json()) as { series?: Record<string, Array<{ value: number }>> };
+        if (!active) return;
+        const next: Record<string, number[]> = {};
+        for (const [id, points] of Object.entries(res.ok ? (data.series ?? {}) : {})) {
+          next[id] = points.map((point) => point.value);
+        }
+        setSeries(next);
+      } catch {
+        if (active) setSeries({});
+      }
+    };
+    void loadSeries();
+    const timer = window.setInterval(() => void loadSeries(), 5 * 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [resources, connectionId, sensorIds]);
+
+  if (!connectionId || configEntities.length === 0)
+    return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+
+  const rowControl = (entity: HaEntity): ReactNode => {
+    const unavailable = isUnavailable(entity);
+    const busy = unavailable || pending === entity.entityId;
+    const on = isOnState(entity.state);
+
+    if (isToggleDomain(entity.domain)) {
+      const level =
+        entity.domain === "light"
+          ? numAttr(entity, "brightness")
+          : entity.domain === "fan"
+            ? numAttr(entity, "percentage")
+            : null;
+      const levelText =
+        level !== null ? `${Math.round(entity.domain === "light" ? level / 2.55 : level)}%` : null;
+      return (
+        <>
+          {on && levelText && (
+            <span className="shrink-0 text-base-content/50 text-xs tabular-nums">{levelText}</span>
+          )}
+          <button
+            type="button"
+            className={`btn btn-xs shrink-0 ${on ? "btn-success" : "btn-ghost border-base-300"}`}
+            disabled={busy}
+            onClick={() => void call(entity, "toggle")}
+          >
+            {unavailable
+              ? t("homeassistant.unavailable")
+              : on
+                ? t("homeassistant.on")
+                : t("homeassistant.off")}
+          </button>
+        </>
+      );
+    }
+    if (entity.domain === "cover") {
+      const iconButton = (service: string, label: string, icon: ReactNode) => (
+        <button
+          type="button"
+          aria-label={label}
+          className="btn btn-ghost btn-xs shrink-0 px-1"
+          disabled={busy}
+          onClick={() => void call(entity, service)}
+        >
+          {icon}
+        </button>
+      );
+      return (
+        <>
+          <span className="shrink-0 text-base-content/60 text-xs tabular-nums">
+            {reading(entity, t, locale)}
+          </span>
+          {iconButton("open_cover", t("homeassistant.open"), <ChevronUp className="size-3.5" />)}
+          {iconButton(
+            "close_cover",
+            t("homeassistant.closed"),
+            <ChevronDown className="size-3.5" />,
+          )}
+        </>
+      );
+    }
+    if (entity.domain === "media_player") {
+      return (
+        <>
+          <span className="shrink-0 text-base-content/60 text-xs">
+            {reading(entity, t, locale)}
+          </span>
+          <button
+            type="button"
+            aria-label={
+              entity.state === "playing" ? t("homeassistant.pause") : t("homeassistant.play")
+            }
+            className="btn btn-ghost btn-xs shrink-0 px-1"
+            disabled={busy}
+            onClick={() =>
+              void call(entity, entity.state === "playing" ? "media_pause" : "media_play")
+            }
+          >
+            {entity.state === "playing" ? (
+              <Pause className="size-3.5" />
+            ) : (
+              <Play className="size-3.5" />
+            )}
+          </button>
+        </>
+      );
+    }
+    if (entity.domain === "lock") {
+      return (
+        <>
+          <span className="shrink-0 text-base-content/60 text-xs">
+            {reading(entity, t, locale)}
+          </span>
+          <button
+            type="button"
+            aria-label={
+              entity.state === "locked" ? t("homeassistant.unlocked") : t("homeassistant.locked")
+            }
+            className="btn btn-ghost btn-xs shrink-0 px-1"
+            disabled={busy}
+            onClick={() => void call(entity, entity.state === "locked" ? "unlock" : "lock")}
+          >
+            {entity.state === "locked" ? (
+              <Lock className="size-3.5" />
+            ) : (
+              <LockOpen className="size-3.5" />
+            )}
+          </button>
+        </>
+      );
+    }
+    if (isActivateDomain(entity.domain)) {
+      return (
+        <button
+          type="button"
+          aria-label={t("homeassistant.activate")}
+          className="btn btn-ghost btn-xs shrink-0 px-1"
+          disabled={busy}
+          onClick={() => void call(entity, activateService(entity.domain))}
+        >
+          <Zap className="size-3.5" />
+        </button>
+      );
+    }
+    return (
+      <span
+        className={`shrink-0 text-sm tabular-nums ${unavailable ? "text-base-content/50" : "font-medium"}`}
+      >
+        {reading(entity, t, locale)}
+      </span>
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-1">
+      <HaCaption title={title || t("widgetType.homeassistant-list")} showTitle={showTitle} />
+      <ul className="hh-links flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto">
+        {entities.map((entity) => {
+          const unavailable = isUnavailable(entity);
+          const on = isOnState(entity.state);
+          const points = series[entity.entityId] ?? [];
+          return (
+            <li key={entity.entityId} className="flex items-center gap-2 rounded-field px-1 py-1">
+              {isToggleDomain(entity.domain) ? (
+                <span
+                  className={`inline-block size-2.5 shrink-0 rounded-full ${
+                    unavailable ? "bg-error" : on ? "bg-success" : "bg-base-content/30"
+                  }`}
+                  aria-hidden
+                />
+              ) : (
+                <DomainIcon entity={entity} className="size-4 shrink-0 text-base-content/45" />
+              )}
+              <Tooltip label={entity.entityId} className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{entity.name}</span>
+              </Tooltip>
+              {resources === "charts" && <MiniSpark points={points} />}
+              {rowControl(entity)}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+// ── Several entities as tiles ──────────────────────────────────────────────────────────────────
+
+/** The tile tint of an entity: a soft wash when it is on or moving, nothing when it rests. */
+function tileTint(entity: HaEntity, t: Translator): { tile: string; icon: string } {
+  if (isUnavailable(entity)) return { tile: "opacity-60", icon: "text-base-content/45" };
+  const moving =
+    (entity.domain === "cover" && (boolAttr(entity, "opening") || boolAttr(entity, "closing"))) ||
+    entity.state === "locking" ||
+    entity.state === "unlocking" ||
+    (entity.domain === "vacuum" &&
+      (strAttr(entity, "status") === "cleaning" || strAttr(entity, "status") === "returning"));
+  if (moving) return { tile: "bg-primary/10", icon: "text-primary" };
+  if (entity.domain === "climate" || entity.domain === "water_heater") {
+    const action = strAttr(entity, "hvac_action");
+    if (action === "heating" || action === "cooling" || action === "drying") {
+      return { tile: "bg-warning/10", icon: "text-warning" };
+    }
+    return { tile: "", icon: "text-base-content/60" };
+  }
+  void t;
+  if (isToggleDomain(entity.domain) && isOnState(entity.state)) {
+    return { tile: "bg-success/10", icon: "text-success" };
+  }
+  if (entity.domain === "media_player" && entity.state === "playing") {
+    return { tile: "bg-primary/10", icon: "text-primary" };
+  }
+  return { tile: "", icon: "text-base-content/60" };
+}
+
+/** The "homeassistant-icons" widget: tiles tinted by state, tappable where the entity takes a press. */
+export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { connectionId, title, showTitle, entities: configEntities } = useWidgetConfig(config);
+  const ids = configEntities.join(",");
+  const { entities, error, load } = useHaEntities(connectionId, ids);
+  const [pending, setPending] = useState<string | null>(null);
+
+  const call = useCallback(
+    async (entity: HaEntity, service: string) => {
+      setPending(entity.entityId);
+      try {
+        await callHaService(connectionId, entity.entityId, service);
+        await load();
+      } catch {
+        // The next poll shows the real state.
+      } finally {
+        setPending(null);
+      }
+    },
+    [connectionId, load],
+  );
+
+  if (!connectionId || configEntities.length === 0)
+    return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+
+  /** What a press on the tile does, per domain — or null when the tile is only a reading. */
+  const pressService = (entity: HaEntity): string | null => {
+    if (isToggleDomain(entity.domain)) return "toggle";
+    if (isActivateDomain(entity.domain)) return activateService(entity.domain);
+    switch (entity.domain) {
+      case "cover":
+        return boolAttr(entity, "is_closed") === false || entity.state === "open"
+          ? "close_cover"
+          : "open_cover";
+      case "lock":
+        return entity.state === "locked" ? "unlock" : "lock";
+      case "media_player":
+        return entity.state === "playing" ? "media_pause" : "media_play";
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-1">
+      <HaCaption title={title || t("widgetType.homeassistant-icons")} showTitle={showTitle} />
+      <div className="hh-links grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(76px,1fr))] content-start gap-1 overflow-auto p-1">
+        {entities.map((entity) => {
+          const tint = tileTint(entity, t);
+          const unavailable = isUnavailable(entity);
+          const service = pressService(entity);
+          const tileClass = `widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center ${tint.tile} ${service && !tint.tile ? "hover:bg-base-200" : ""} ${service ? "cursor-pointer" : ""}`;
+          const inner = (
+            <>
+              <Tooltip label={entity.entityId} className="w-full">
+                <span className="block truncate text-xs">{entity.name}</span>
+              </Tooltip>
+              <DomainIcon entity={entity} className={`size-7 shrink-0 ${tint.icon}`} />
+              <span className="w-full truncate font-medium text-xs">
+                {reading(entity, t, locale)}
+              </span>
+            </>
+          );
+          return service ? (
+            <button
+              key={entity.entityId}
+              type="button"
+              className={tileClass}
+              disabled={unavailable || pending === entity.entityId}
+              onClick={() => void call(entity, service)}
+            >
+              {inner}
+            </button>
+          ) : (
+            <div key={entity.entityId} className={tileClass}>
+              {inner}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── One camera ─────────────────────────────────────────────────────────────────────────────────
+
+/** The "homeassistant-camera" widget: a camera's snapshot, refreshed every thirty seconds. */
+export function HaCameraWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
+  const [tick, setTick] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!connectionId || !entityId) return;
+    setFailed(false);
+    const timer = window.setInterval(() => setTick((value) => value + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, [connectionId, entityId]);
+
+  if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
+
+  const src = `/api/homeassistant/camera?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}&t=${tick}`;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-1 p-1">
+      <HaCaption title={title || t("widgetType.homeassistant-camera")} showTitle={showTitle} />
+      {failed ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-box bg-base-200/60 p-3 text-center">
+          <Camera className="size-8 text-base-content/40" />
+          <span className="text-base-content/60 text-sm">{t("homeassistant.cameraError")}</span>
+        </div>
+      ) : (
+        // biome-ignore lint/performance/noImgElement: our own route serves the snapshot
+        <img
+          src={src}
+          alt={entityId}
+          className="min-h-0 w-full flex-1 rounded-box border border-base-300 object-cover"
+          onError={() => setFailed(true)}
+          onLoad={() => setFailed(false)}
+        />
+      )}
+    </div>
+  );
+}
