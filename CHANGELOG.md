@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.32] — 2026-12-11
+
+### Changed
+
+- **Dependencies updated to the latest versions**, pinned exactly as always: lucide-react,
+  next-intl, daisyui, tailwind-merge and @types/node refreshed, and TypeScript goes 5.9 → 7.0
+  (the typecheck and the production build both pass on it).
+
 ## [0.4.31] — 2026-12-11
 
 ### Changed
