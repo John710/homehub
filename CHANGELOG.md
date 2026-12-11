@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.10] — 2026-12-11
+
 - **Logs drawn like Dozzle's**: a level accent bar and wash per row, the level as a coloured
   dot and word instead of a pill, the message bright with `key=value` pairs muted, and full
   date+time timestamps (including the `MM/DD/YYYY` shape).
