@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.12] — 2026-12-11
+
 - **Every notification source, with per-source switches**: the watchers now also ring on a
   container that stopped, a status check recovering or turning slow, a certificate expiring
   (14 days, again at 3 and on expiry), a HomeBro host going silent or a disk filling past
