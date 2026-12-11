@@ -236,7 +236,12 @@
     "unlinkSignInDescription": "Вход через {provider} перестанет работать для этого аккаунта. Парольный вход останется доступным.",
     "twoFactor": "Двухфакторная аутентификация",
     "twoFactorEnabled": "Двухфакторная аутентификация включена.",
-    "pushTitle": "Уведомления и push",
+    "pushTitle": "Уведомления",
+    "pushCardTitle": "Push-уведомления в браузере",
+    "pushCardDesc": "Системные уведомления этого браузера — приходят, даже когда панель закрыта. Подписка нужна в каждом браузере отдельно.",
+    "vapidTitle": "Ключи VAPID",
+    "vapidDesc": "Нужны для браузерных push-уведомлений и хранятся отдельно для каждого пользователя.",
+    "vapidEmailHint": "Используется как контактный адрес отправителя push-уведомлений.",
     "pushNotEnabledHere": "В этом браузере push ещё не включён: ключи сгенерированы, но подписки нет — нажмите «Включить push». Подписка нужна в каждом браузере и на каждом устройстве отдельно.",
     "pushEnable": "Включить push",
     "pushDisable": "Выключить push",
@@ -253,6 +258,8 @@
     "vapidDeleteConfirm": "Удалить ключи VAPID? Push-уведомления перестанут работать.",
     "vapidGeneratedSuccess": "Ключи VAPID сгенерированы",
     "vapidDeletedSuccess": "Ключи VAPID удалены",
+    "shoutrrrCardTitle": "Shoutrrr",
+    "shoutrrrDesc": "Внешние уведомления в мессенджеры и сервисы — например, в ваш Gotify. Несколько адресов через запятую.",
     "shoutrrr": "Shoutrrr URL",
     "shoutrrrHint": "Сначала выберите провайдера — форма адреса подскажется. Можно несколько адресов через запятую. Пусто — выключено.",
     "shoutrrrSave": "Сохранить URL",
@@ -515,6 +522,8 @@
     "headerName": "Имя заголовка",
     "paramName": "Имя параметра",
     "username": "Пользователь",
+    "allowInsecureTls": "Не проверять сертификат (самоподписанный HTTPS)",
+    "allowInsecureTlsHint": "Включайте только для своих сервисов с самоподписанным сертификатом — роутер, Proxmox и т.п.",
     "create": "Создать",
     "save": "Сохранить",
     "cancel": "Отмена",
@@ -579,6 +588,11 @@
         "secretLabel": "Логин:пароль или API-токен",
         "secretPlaceholder": "admin:password",
         "secretHelp": "Логин и пароль панели через двоеточие — или Bearer-токен из настроек панели (API Tokens)."
+      },
+      "immich": {
+        "description": "Фото",
+        "secretLabel": "API-ключ",
+        "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read)."
       }
     },
     "packs": {
@@ -591,11 +605,6 @@
         "description": "Семья",
         "secretLabel": "API-токен",
         "secretHelp": "Токен доступа к API familee."
-      },
-      "immich": {
-        "description": "Фото",
-        "secretLabel": "API-ключ",
-        "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read)."
       }
     }
   },
@@ -692,6 +701,35 @@
   },
   "note": {
     "markdownHint": "Поддерживается простой markdown: **жир**, *курсив*, `код`, [ссылка](https://example.com), списки через «- » и заголовки через «# »."
+  },
+  "noteToolbar": {
+    "undo": "Отменить",
+    "redo": "Вернуть",
+    "bold": "Жирный",
+    "italic": "Курсив",
+    "underline": "Подчёркнутый",
+    "strike": "Зачёркнутый",
+    "highlight": "Подсветка",
+    "hlYellow": "Жёлтая",
+    "hlGreen": "Зелёная",
+    "hlPink": "Розовая",
+    "hlBlue": "Синяя",
+    "h1": "Заголовок 1",
+    "h2": "Заголовок 2",
+    "h3": "Заголовок 3",
+    "ul": "Маркированный список",
+    "ol": "Нумерованный список",
+    "checklist": "Чеклист",
+    "indent": "Увеличить отступ",
+    "outdent": "Уменьшить отступ",
+    "quote": "Цитата",
+    "code": "Код",
+    "link": "Ссылка",
+    "image": "Изображение",
+    "linkText": "текст",
+    "imageAlt": "изображение",
+    "textPlaceholder": "текст",
+    "codePlaceholder": "код"
   },
   "checklist": {
     "add": "Добавить пункт",
@@ -844,7 +882,8 @@
     "proxmox": "Proxmox",
     "openwrt": "OpenWrt",
     "3x-ui": "3x-ui",
-    "immich": "Immich"
+    "immich": "Immich",
+    "forkop": "Forkop"
   },
   "proxmox": {
     "noConnection": "Добавьте подключение Proxmox в «Настройки → Подключения».",
@@ -879,6 +918,20 @@
     "rotateHint": "0 — фото не меняется само; клик по фото показывает следующее.",
     "empty": "В этой коллекции пока нет фото.",
     "next": "Следующее фото"
+  },
+  "forkop": {
+    "noConnection": "Добавьте подключение OpenWrt в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения OpenWrt пока нет — добавьте его в настройках подключений.",
+    "current": "Сейчас",
+    "fastest": "Авто (самый быстрый)",
+    "delayMs": "{ms} мс",
+    "empty": "В группе нет доступных протоколов.",
+    "switchTitle": "Переключить подключение?",
+    "switchConfirm": "Текущий тип сменится на «{name}». Соединения могут на секунду прерваться.",
+    "switchConfirmLabel": "Переключить",
+    "switchFailed": "Не удалось переключить подключение",
+    "group": "Группа селектора (Clash API)",
+    "clashPort": "Порт Clash API"
   },
   "link": {
     "empty": "Нет ссылок",

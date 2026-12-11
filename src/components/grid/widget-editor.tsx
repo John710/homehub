@@ -23,6 +23,7 @@ import {
   type WidgetType,
 } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
+import { MarkdownToolbar } from "./note-toolbar";
 
 const inputClass = "input w-full";
 const textareaClass = "textarea w-full";
@@ -381,6 +382,14 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
+    case "forkop":
+      return {
+        connectionId: get("connectionId"),
+        clashPort: typeof config.clashPort === "number" ? String(config.clashPort) : "9090",
+        group: get("group") || "StressKVN-out",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     default:
       // A removed widget type from an older page: an empty form, nothing to save.
       return {};
@@ -658,6 +667,14 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
+    case "forkop":
+      return {
+        connectionId: optional(form.connectionId),
+        clashPort: Math.min(65535, Math.max(1, Number(form.clashPort) || 9090)),
+        group: optional(form.group) ?? "StressKVN-out",
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     default:
       return {};
   }
@@ -885,6 +902,7 @@ function Fields({
   const xuiConnections = connections.filter((c) => c.providerId === "3x-ui");
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
+  const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
     if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
@@ -980,12 +998,18 @@ function Fields({
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.text")}</span>
             <textarea
+              ref={noteTextareaRef}
               className={textareaClass}
               rows={6}
               value={form.text}
               onChange={(e) => set("text", e.target.value)}
             />
           </label>
+          <MarkdownToolbar
+            getTextarea={() => noteTextareaRef.current}
+            value={form.text ?? ""}
+            onChange={(next) => set("text", next)}
+          />
           <p className="text-base-content/50 text-xs">{t("note.markdownHint")}</p>
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.label")}</span>
@@ -1620,6 +1644,65 @@ function Fields({
       );
     case "immich":
       return <ImmichFields form={form} set={set} connections={connections} />;
+    case "forkop":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {openwrtConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {openwrtConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("forkop.addConnectionHint")}</p>
+          )}
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("forkop.group")}</span>
+            <input
+              className={inputClass}
+              value={form.group}
+              onChange={(e) => set("group", e.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("forkop.clashPort")}</span>
+            <input
+              className={inputClass}
+              type="number"
+              min={1}
+              max={65535}
+              value={form.clashPort}
+              onChange={(e) => set("clashPort", e.target.value)}
+            />
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
+      );
     case "homeassistant-switch":
       return <HaSwitchFields form={form} set={set} connections={connections} />;
     case "homeassistant-sensor":

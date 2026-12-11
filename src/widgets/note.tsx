@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * HomeHub — the "Note" widget: free text with a light markdown.
+ * HomeHub — the "Note" widget: free text with a light markdown (the editor's toolbar writes it).
  *
  * Hand-rolled on purpose (no dependency): blank lines split paragraphs, "# " lines are headings,
- * "- " and "1. " lines are lists, and inline **bold**, *italic*, `code` and [link](url) are
- * recognised. Everything else renders as plain text, so a note can never inject markup.
+ * "- " and "1. " lines are lists (indented ones nest visually), "- [ ] " is a checklist,
+ * "> " is a quote and ``` fences are code blocks; inline **bold**, *italic*, ~~strike~~,
+ * <u>underline</u>, ==highlight== (and its <mark class="hl-…"> coloured form), `code`,
+ * [link](url) and ![image](url) are recognised. Everything else renders as plain text, so a
+ * note can never inject markup — only the exact tags above become elements.
  */
 
 import { StickyNote } from "lucide-react";
@@ -13,18 +16,65 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
-/** Inline markup: **bold**, *italic*, `code`, [label](url) — anything else stays plain text. */
+const HIGHLIGHT_CLASSES: Record<string, string> = {
+  yellow: "bg-warning/30",
+  green: "bg-success/25",
+  pink: "bg-error/20",
+  blue: "bg-info/25",
+};
+
+function isAllowedUrl(href: string): boolean {
+  return /^https?:\/\//i.test(href) || href.startsWith("/");
+}
+
+/** Inline markup — anything unrecognised stays plain text. */
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+  const pattern =
+    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue)")?>[^<]+<\/mark>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
   let count = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const token = match[0];
     const key = `${keyPrefix}-${count++}`;
-    if (token.startsWith("**")) {
+    if (token.startsWith("![")) {
+      const image = token.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+      const src = image?.[2] ?? "";
+      if (image && isAllowedUrl(src)) {
+        nodes.push(
+          // biome-ignore lint/performance/noImgElement: the note's own image, linked by the owner
+          <img
+            key={key}
+            src={src}
+            alt={image[1]}
+            className="max-h-40 rounded-field"
+            loading="lazy"
+          />,
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else if (token.startsWith("**")) {
       nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("~~")) {
+      nodes.push(<del key={key}>{token.slice(2, -2)}</del>);
+    } else if (token.startsWith("<mark")) {
+      const color = match[2] ?? "yellow";
+      const inner = token.replace(/^<mark[^>]*>/, "").replace(/<\/mark>$/, "");
+      nodes.push(
+        <mark key={key} className={`rounded px-0.5 ${HIGHLIGHT_CLASSES[color]}`}>
+          {inner}
+        </mark>,
+      );
+    } else if (token.startsWith("<u>")) {
+      nodes.push(<u key={key}>{token.slice(3, -4)}</u>);
+    } else if (token.startsWith("==")) {
+      nodes.push(
+        <mark key={key} className={`rounded px-0.5 ${HIGHLIGHT_CLASSES.yellow}`}>
+          {token.slice(2, -2)}
+        </mark>,
+      );
     } else if (token.startsWith("*")) {
       nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
     } else if (token.startsWith("`")) {
@@ -37,7 +87,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       const link = token.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
       const href = link?.[2] ?? "";
       // Only web and relative links become anchors; anything else stays plain text.
-      if (link && (/^https?:\/\//i.test(href) || href.startsWith("/"))) {
+      if (link && isAllowedUrl(href)) {
         nodes.push(
           <a
             key={key}
@@ -59,11 +109,21 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
-/** Block markup: headings, bullet/numbered lists and paragraphs, split by blank lines. */
+interface ListItem {
+  text: string;
+  /** Visual nesting from leading spaces (0..3), two spaces a level. */
+  level: number;
+  /** Checklist state when the item started with "- [ ]" / "- [x]". */
+  task: "todo" | "done" | null;
+}
+
+/** Block markup: headings, lists, quotes, code fences and paragraphs, split by blank lines. */
 function renderBlocks(text: string): ReactNode[] {
   const blocks: ReactNode[] = [];
   let paragraph: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let quote: string[] = [];
+  let list: { ordered: boolean; items: ListItem[] } | null = null;
+  let codeLines: string[] | null = null;
 
   const flushParagraph = () => {
     if (paragraph.length === 0) return;
@@ -72,12 +132,48 @@ function renderBlocks(text: string): ReactNode[] {
     blocks.push(<p key={key}>{renderInline(content, key)}</p>);
     paragraph = [];
   };
+  const flushQuote = () => {
+    if (quote.length === 0) return;
+    const key = `q-${blocks.length}`;
+    blocks.push(
+      <blockquote key={key} className="border-base-300 border-l-2 pl-2 text-base-content/70">
+        {renderInline(quote.join(" "), key)}
+      </blockquote>,
+    );
+    quote = [];
+  };
+  const flushCode = () => {
+    if (codeLines === null) return;
+    const key = `c-${blocks.length}`;
+    blocks.push(
+      <pre key={key} className="overflow-auto rounded-field bg-base-200 p-2 font-mono text-xs">
+        {codeLines.join("\n")}
+      </pre>,
+    );
+    codeLines = null;
+  };
   const flushList = () => {
     if (!list) return;
     const key = `l-${blocks.length}`;
     const items = list.items.map((item, index) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: list order is the document order, never reordered
-      <li key={index}>{renderInline(item, `${key}-${index}`)}</li>
+      <li key={index} style={item.level > 0 ? { marginLeft: item.level * 14 } : undefined}>
+        {item.task !== null ? (
+          <span className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-xs shrink-0"
+              checked={item.task === "done"}
+              readOnly
+            />
+            <span className={item.task === "done" ? "text-base-content/50 line-through" : ""}>
+              {renderInline(item.text, `${key}-${index}`)}
+            </span>
+          </span>
+        ) : (
+          renderInline(item.text, `${key}-${index}`)
+        )}
+      </li>
     ));
     blocks.push(
       list.ordered ? (
@@ -92,18 +188,32 @@ function renderBlocks(text: string): ReactNode[] {
     );
     list = null;
   };
+  const flushAll = () => {
+    flushParagraph();
+    flushQuote();
+    flushList();
+    flushCode();
+  };
 
   for (const rawLine of text.split("\n")) {
+    if (codeLines !== null) {
+      if (rawLine.trim().startsWith("```")) flushCode();
+      else codeLines.push(rawLine);
+      continue;
+    }
+    if (rawLine.trim().startsWith("```")) {
+      flushAll();
+      codeLines = [];
+      continue;
+    }
     const line = rawLine.trim();
     if (!line) {
-      flushParagraph();
-      flushList();
+      flushAll();
       continue;
     }
     const heading = line.match(/^(#{1,3})\s+(.*)$/);
     if (heading) {
-      flushParagraph();
-      flushList();
+      flushAll();
       const level = heading[1].length;
       const key = `h-${blocks.length}`;
       const className =
@@ -119,22 +229,36 @@ function renderBlocks(text: string): ReactNode[] {
       );
       continue;
     }
-    const bullet = line.match(/^[-*] +(.*)$/) ?? line.match(/^\d+[.)] +(.*)$/);
+    if (line.startsWith("> ")) {
+      flushParagraph();
+      flushList();
+      quote.push(line.slice(2));
+      continue;
+    }
+    flushQuote();
+    const bullet = rawLine.match(/^(\s*)([-*]|\d+[.)])\s+(.*)$/);
     if (bullet) {
       flushParagraph();
-      const ordered = /^\d/.test(line);
+      const ordered = /\d/.test(bullet[2]);
       if (!list || list.ordered !== ordered) {
         flushList();
         list = { ordered, items: [] };
       }
-      list.items.push(bullet[1]);
+      let itemText = bullet[3];
+      let task: ListItem["task"] = null;
+      const taskMatch = itemText.match(/^\[( |x|X)\]\s+(.*)$/);
+      if (taskMatch) {
+        task = taskMatch[1] === " " ? "todo" : "done";
+        itemText = taskMatch[2];
+      }
+      const indent = bullet[1].replace(/\t/g, "  ").length;
+      list.items.push({ text: itemText, level: Math.min(3, Math.floor(indent / 2)), task });
       continue;
     }
     flushList();
     paragraph.push(line);
   }
-  flushParagraph();
-  flushList();
+  flushAll();
   return blocks;
 }
 

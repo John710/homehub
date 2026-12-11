@@ -135,6 +135,19 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(defaultWidgetConfig("3x-ui").showInbounds, true);
   });
 
+  it("forkop drives the router's selector group on the Clash port by default", () => {
+    const result = validateWidgetConfig("forkop", { connectionId: "conn-1" });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.config.clashPort, 9090);
+      assert.equal(result.config.group, "StressKVN-out");
+    }
+    const defaults = defaultWidgetConfig("forkop");
+    assert.equal(defaults.connectionId, "");
+    assert.equal(defaults.clashPort, 9090);
+    assert.equal(validateWidgetConfig("forkop", { clashPort: 70000 }).ok, false);
+  });
+
   it("immich rotates through an album or a person every few minutes by default", () => {
     const result = validateWidgetConfig("immich", {
       connectionId: "conn-9",

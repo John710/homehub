@@ -138,13 +138,26 @@ function secretOf(conn: ConnectionRow): string {
   return conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
 }
 
+/** The connection's self-signed-certificate opt-in (parsed locally — no DB imports here). */
+function allowInsecure(conn: ConnectionRow): boolean {
+  try {
+    const extra = JSON.parse(conn.extraJson || "{}") as Record<string, unknown>;
+    return extra.allowInsecureTls === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Logs in (CSRF token first, where the panel mints one) and caches the session cookie. */
 async function login(conn: ConnectionRow, username: string, password: string): Promise<string> {
   const headers: Record<string, string> = {};
   let cookie = "";
 
   try {
-    const csrf = await httpRequest(target(conn, "/csrf-token"), { timeoutMs: 8000 });
+    const csrf = await httpRequest(target(conn, "/csrf-token"), {
+      timeoutMs: 8000,
+      insecureTls: allowInsecure(conn),
+    });
     if (csrf.status < 400) {
       const parsed = JSON.parse(csrf.text || "{}") as Record<string, unknown>;
       const token = parsed.csrfToken ?? parsed.obj;
@@ -161,6 +174,7 @@ async function login(conn: ConnectionRow, username: string, password: string): P
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify({ username, password }),
     timeoutMs: 8000,
+    insecureTls: allowInsecure(conn),
   });
   const loginCookie = cookiePairs(res.headers);
   if (res.status >= 400 || !loginCookie) {
@@ -208,6 +222,7 @@ async function panelGet(conn: ConnectionRow, path: string): Promise<PanelAnswer>
       headers,
       timeoutMs: 10000,
       maxBytes: 1024 * 1024,
+      insecureTls: allowInsecure(conn),
     });
     let parsed: Record<string, unknown> = {};
     try {

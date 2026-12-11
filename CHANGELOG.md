@@ -5,6 +5,29 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Forkop widget for OpenWrt**: a second widget beside the router one, over sing-box's
+  Clash API — it shows the selector group's current connection type and its measured
+  delay, lists every protocol with its delay, and switches the group on click (with a
+  confirmation).
+- **Markdown toolbar in the note editor**: undo/redo, bold/italic/underline/strike,
+  coloured highlight, headings, lists and checklist, indent/outdent, quote, code, link
+  and image buttons around the textarea selection; the note renderer learned the matching
+  syntax (strike, underline, highlight, quotes, code blocks, checklist items, nested
+  lists and images).
+- **OpenWrt over self-signed HTTPS**: connections can now opt into skipping certificate
+  verification (a checkbox in the connection form, for the router and similar panels),
+  and the ubus login uses the zero session rpcd expects instead of null — the router
+  widget and the new-device watcher work against a stock self-signed LuCI.
+- **Immich moved to infrastructure connections**: like Proxmox and OpenWrt, Immich now
+  lives among the infra providers in Settings → Connections instead of the integration
+  packs (an Immich connection created as a pack keeps working and can be recreated as
+  infra).
+- **Profile and notifications styled as in FinApp's settings**: the profile page is now
+  sections stacked like FinApp's settings (serif section headings, no outer card), the
+  notifications area is split into the same three bordered cards (push, VAPID keys,
+  shoutrrr) with the test buttons living in their cards, and the per-source switch groups
+  start collapsed — all of them except account security.
+
 ## [0.6.13] — 2026-12-11
 
 - **Proxmox, OpenWrt, 3x-ui and Immich widgets**: proxmox shows cluster nodes with their

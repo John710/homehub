@@ -49,6 +49,8 @@ interface FormState {
   headerName: string;
   paramName: string;
   username: string;
+  /** Skip TLS certificate verification (the service's own self-signed certificate). */
+  allowInsecureTls: boolean;
   updateInterval: string;
   /** Agent connections: the machine type and an optional custom icon (a data URL). */
   hostType: HostType;
@@ -66,6 +68,7 @@ const EMPTY_FORM: FormState = {
   headerName: "",
   paramName: "",
   username: "",
+  allowInsecureTls: false,
   updateInterval: "360",
   hostType: "server",
   icon: "",
@@ -89,6 +92,7 @@ function formFromConnection(c: ConnectionSummary): FormState {
     headerName: typeof extra.headerName === "string" ? extra.headerName : "",
     paramName: typeof extra.paramName === "string" ? extra.paramName : "",
     username: typeof extra.username === "string" ? extra.username : "",
+    allowInsecureTls: extra.allowInsecureTls === true,
     updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
     hostType: isHostType(extra.hostType) ? extra.hostType : "server",
     icon: typeof extra.icon === "string" ? extra.icon : "",
@@ -175,6 +179,7 @@ export function ConnectionsManager({
   function buildExtra(): Record<string, unknown> {
     const extra: Record<string, unknown> = {};
     if (form.name.trim()) extra.name = form.name.trim();
+    if (form.allowInsecureTls) extra.allowInsecureTls = true;
     if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
     if (form.providerId === AGENT_PROVIDER_ID) {
       extra.hostType = form.hostType;
@@ -347,6 +352,23 @@ export function ConnectionsManager({
             required
           />
         </label>
+
+        {form.baseUrl.trim().toLowerCase().startsWith("https://") && (
+          <label className="flex items-start gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm mt-0.5"
+              checked={form.allowInsecureTls}
+              onChange={(e) => set("allowInsecureTls", e.target.checked)}
+            />
+            <span>
+              {t("connections.allowInsecureTls")}
+              <span className="block text-base-content/50 text-xs">
+                {t("connections.allowInsecureTlsHint")}
+              </span>
+            </span>
+          </label>
+        )}
 
         {form.kind === "infra" && form.providerId === "docker" && (
           <label className={labelClass}>

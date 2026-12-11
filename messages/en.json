@@ -236,7 +236,12 @@
     "unlinkSignInDescription": "Sign-in through {provider} will stop working for this account. Password sign-in remains available.",
     "twoFactor": "Two-factor authentication",
     "twoFactorEnabled": "Two-factor authentication is enabled.",
-    "pushTitle": "Notifications & push",
+    "pushTitle": "Notifications",
+    "pushCardTitle": "Browser push notifications",
+    "pushCardDesc": "System notifications in this browser — they arrive even when the panel is closed. Each browser subscribes separately.",
+    "vapidTitle": "VAPID keys",
+    "vapidDesc": "Required for browser push notifications and stored per user.",
+    "vapidEmailHint": "Used as the sender contact address for push notifications.",
     "pushNotEnabledHere": "Push is not enabled in this browser yet: the keys exist, but there is no subscription — press “Enable push”. Each browser and device subscribes separately.",
     "pushEnable": "Enable push",
     "pushDisable": "Disable push",
@@ -253,6 +258,8 @@
     "vapidDeleteConfirm": "Delete the VAPID keys? Push notifications will stop working.",
     "vapidGeneratedSuccess": "VAPID keys generated",
     "vapidDeletedSuccess": "VAPID keys deleted",
+    "shoutrrrCardTitle": "Shoutrrr",
+    "shoutrrrDesc": "External notifications to messengers and services — for example your Gotify. Several addresses comma-separated.",
     "shoutrrr": "Shoutrrr URL",
     "shoutrrrHint": "One or more addresses, comma-separated: webhooks (https://…) or shoutrrr services (gotify://, discord://, …). Empty disables it.",
     "shoutrrrSave": "Save URL",
@@ -515,6 +522,8 @@
     "headerName": "Header name",
     "paramName": "Parameter name",
     "username": "Username",
+    "allowInsecureTls": "Skip certificate verification (self-signed HTTPS)",
+    "allowInsecureTlsHint": "Only for your own services with a self-signed certificate — a router, Proxmox, etc.",
     "create": "Create",
     "save": "Save",
     "cancel": "Cancel",
@@ -579,6 +588,11 @@
         "secretLabel": "Username:password or API token",
         "secretPlaceholder": "admin:password",
         "secretHelp": "Panel username and password joined with a colon — or a Bearer token from the panel settings (API Tokens)."
+      },
+      "immich": {
+        "description": "Photos",
+        "secretLabel": "API key",
+        "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read and asset.read permissions)."
       }
     },
     "packs": {
@@ -591,11 +605,6 @@
         "description": "Family",
         "secretLabel": "API token",
         "secretHelp": "Access token for the familee API."
-      },
-      "immich": {
-        "description": "Photos",
-        "secretLabel": "API key",
-        "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read and asset.read permissions)."
       }
     }
   },
@@ -692,6 +701,35 @@
   },
   "note": {
     "markdownHint": "Light markdown is supported: **bold**, *italic*, `code`, [link](https://example.com), lists with “- ” and headings with “# ”."
+  },
+  "noteToolbar": {
+    "undo": "Undo",
+    "redo": "Redo",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "highlight": "Highlight",
+    "hlYellow": "Yellow",
+    "hlGreen": "Green",
+    "hlPink": "Pink",
+    "hlBlue": "Blue",
+    "h1": "Heading 1",
+    "h2": "Heading 2",
+    "h3": "Heading 3",
+    "ul": "Bulleted list",
+    "ol": "Numbered list",
+    "checklist": "Checklist",
+    "indent": "Increase indent",
+    "outdent": "Decrease indent",
+    "quote": "Quote",
+    "code": "Code",
+    "link": "Link",
+    "image": "Image",
+    "linkText": "text",
+    "imageAlt": "image",
+    "textPlaceholder": "text",
+    "codePlaceholder": "code"
   },
   "checklist": {
     "add": "Add item",
@@ -844,7 +882,8 @@
     "proxmox": "Proxmox",
     "openwrt": "OpenWrt",
     "3x-ui": "3x-ui",
-    "immich": "Immich"
+    "immich": "Immich",
+    "forkop": "Forkop"
   },
   "proxmox": {
     "noConnection": "Add a Proxmox connection under Settings → Connections.",
@@ -879,6 +918,20 @@
     "rotateHint": "0 — the photo never changes on its own; clicking it shows the next one.",
     "empty": "This collection has no photos yet.",
     "next": "Next photo"
+  },
+  "forkop": {
+    "noConnection": "Add an OpenWrt connection under Settings → Connections.",
+    "addConnectionHint": "No OpenWrt connection yet — add one in the connection settings.",
+    "current": "Now",
+    "fastest": "Auto (fastest)",
+    "delayMs": "{ms} ms",
+    "empty": "The group has no available protocols.",
+    "switchTitle": "Switch connection?",
+    "switchConfirm": "The current type will change to “{name}”. Connections may drop for a second.",
+    "switchConfirmLabel": "Switch",
+    "switchFailed": "Failed to switch the connection",
+    "group": "Selector group (Clash API)",
+    "clashPort": "Clash API port"
   },
   "link": {
     "empty": "No links",

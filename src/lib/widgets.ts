@@ -28,6 +28,7 @@ export const WIDGET_TYPES = [
   "openwrt",
   "3x-ui",
   "immich",
+  "forkop",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -321,6 +322,16 @@ export const configSchemas = {
     /** Minutes between photos; 0 keeps the first pick until the owner clicks. */
     rotateMinutes: z.number().int().min(0).max(1440).default(5),
   }),
+  /** Forkop on OpenWrt: the sing-box selector's current protocol, delays and switching. */
+  forkop: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** The Clash API port on the router. */
+    clashPort: z.number().int().min(1).max(65535).default(9090),
+    /** The selector group to drive (StressKVN-out on the owner's router). */
+    group: z.string().trim().max(80).default("StressKVN-out"),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -413,6 +424,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
         showTitle: true,
         rotateMinutes: 5,
       };
+    case "forkop":
+      return { connectionId: "", showTitle: true, clashPort: 9090, group: "StressKVN-out" };
   }
 }
 

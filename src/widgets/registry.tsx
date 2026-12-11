@@ -16,6 +16,7 @@ import {
   FinappMonthWidget,
   FinappUpcomingWidget,
 } from "@/widgets/finapp-widgets";
+import { ForkopWidget } from "@/widgets/forkop";
 import {
   HaCameraWidget,
   HaIconsWidget,
@@ -98,6 +99,8 @@ export function WidgetView({
       return <ThreeXuiWidget config={config} />;
     case "immich":
       return <ImmichWidget config={config} />;
+    case "forkop":
+      return <ForkopWidget config={config} />;
     default:
       // A type from an older page that no longer exists: an empty card the owner can delete.
       return null;

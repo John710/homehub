@@ -33,6 +33,8 @@ export async function connectionRaw(
     body,
     timeoutMs: 12_000,
     maxBytes,
+    // Per-connection opt-in for services with self-signed certificates (a router, a panel).
+    insecureTls: extra.allowInsecureTls === true,
   });
 }
 

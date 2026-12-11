@@ -19,14 +19,31 @@ type FetchResponse = Awaited<ReturnType<typeof fetch>>;
  */
 
 let directDispatcher: Agent | undefined;
+let insecureDispatcher: Agent | undefined;
 let proxyDispatcher: ProxyAgent | undefined;
+let insecureProxyDispatcher: ProxyAgent | undefined;
 
-function getDispatcher(): Agent | ProxyAgent {
+function getDispatcher(insecureTls = false): Agent | ProxyAgent {
   if (env.OUTBOUND_PROXY_URL) {
     // The proxy is set by the administrator, its address may be private —
     // we do not impose address checks on the proxy, but the target URL is always checked.
+    if (insecureTls) {
+      insecureProxyDispatcher ??= new ProxyAgent({
+        uri: env.OUTBOUND_PROXY_URL,
+        requestTls: { rejectUnauthorized: false },
+      });
+      return insecureProxyDispatcher;
+    }
     proxyDispatcher ??= new ProxyAgent(env.OUTBOUND_PROXY_URL);
     return proxyDispatcher;
+  }
+  // The insecure variant exists for connections whose owner opted in (a self-signed
+  // certificate on their own router/panel); the address guards above still apply.
+  if (insecureTls) {
+    insecureDispatcher ??= new Agent({
+      connect: { lookup: guardedLookup, rejectUnauthorized: false },
+    });
+    return insecureDispatcher;
   }
   directDispatcher ??= new Agent({ connect: { lookup: guardedLookup } });
   return directDispatcher;
@@ -116,6 +133,8 @@ export interface HttpRequestOptions {
   maxRedirects?: number;
   /** Do not read the response body (only the status is needed — for example an availability check). */
   discardBody?: boolean;
+  /** Skip TLS certificate verification for this request only (owner opted in per connection). */
+  insecureTls?: boolean;
 }
 
 export interface HttpResponse {
@@ -191,6 +210,7 @@ export async function httpRequest(
     maxBytes = DEFAULT_MAX_BYTES,
     maxRedirects = DEFAULT_MAX_REDIRECTS,
     discardBody = false,
+    insecureTls = false,
   } = options;
 
   const signal = AbortSignal.timeout(timeoutMs);
@@ -210,7 +230,7 @@ export async function httpRequest(
         headers: currentHeaders,
         body: currentBody,
         signal,
-        dispatcher: getDispatcher(),
+        dispatcher: getDispatcher(insecureTls),
         redirect: "manual",
       });
     } catch (err) {

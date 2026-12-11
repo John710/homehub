@@ -357,6 +357,7 @@ export function GridBoard({
       openwrt: [3, 4],
       "3x-ui": [4, 3],
       immich: [4, 3],
+      forkop: [3, 4],
     };
     const [w, h] = sizes[type] ?? [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });

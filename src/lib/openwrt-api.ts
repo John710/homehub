@@ -41,7 +41,9 @@ async function ubusLogin(conn: ConnectionRow): Promise<string> {
       jsonrpc: "2.0",
       id: 1,
       method: "call",
-      params: [null, "session", "login", { username, password }],
+      // rpcd rejects a null session with a JSON-RPC parse error; the zero session is the
+      // documented pre-login placeholder.
+      params: ["00000000000000000000000000000000", "session", "login", { username, password }],
     }),
   );
   const session = login?.result?.[1]?.ubus_rpc_session;

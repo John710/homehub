@@ -293,5 +293,14 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
       );
     case "immich":
       return <span className="h-10 w-full rounded bg-base-content/20" />;
+    case "forkop":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="h-4 rounded bg-base-content/20" />
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
   }
 }
