@@ -11,6 +11,8 @@ versions — [Semantic Versioning](https://semver.org/).
   localized `message` (the bare codes in the API routes go through `apiErrorBody()`; validation
   responses keep their `issues`, the upload conflict keeps `usedBy`). Familee and FinApp follow
   in the same batch series.
+- **A shared Modal window** (`src/components/modal.tsx`), as in FinApp: backdrop click, Escape
+  and scroll lock. The add-widget picker uses it, so it now also closes on Escape.
 
 ## [0.4.33] — 2026-12-11
 

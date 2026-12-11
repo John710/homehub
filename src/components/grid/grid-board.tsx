@@ -6,6 +6,7 @@ import type { GridStack } from "gridstack";
 import { Check, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
 import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
@@ -362,52 +363,39 @@ export function GridBoard({
       </div>
 
       {picker && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
-        <div
-          className="widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setPicker(false);
-          }}
-        >
-          <div className="flex w-full max-w-lg flex-col gap-3 rounded-box border border-base-300 bg-base-100 p-4 shadow-lg">
-            <h2 className="font-semibold text-base">{t("builder.add")}</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {WIDGET_TYPES.filter((type) => {
-                // The familee, Home Assistant and finapp widgets are offered only with a connection.
-                if (type === "familee") return hasFamilee;
-                if (type === "homeassistant") return hasHomeAssistant;
-                if (type === "finapp") return hasFinapp;
-                return true;
-              }).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
-                  onClick={() => {
-                    setPicker(false);
-                    openCreate(type);
-                  }}
-                >
-                  <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
-                    <WidgetPreview type={type} />
-                  </span>
-                  <span className="w-full truncate text-xs font-medium">
-                    {t(`widgetType.${type}`)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="flex justify-end">
+        <Modal title={t("builder.add")} size="lg" onClose={() => setPicker(false)}>
+          <div className="grid grid-cols-3 gap-2">
+            {WIDGET_TYPES.filter((type) => {
+              // The familee, Home Assistant and finapp widgets are offered only with a connection.
+              if (type === "familee") return hasFamilee;
+              if (type === "homeassistant") return hasHomeAssistant;
+              if (type === "finapp") return hasFinapp;
+              return true;
+            }).map((type) => (
               <button
+                key={type}
                 type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setPicker(false)}
+                className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
+                onClick={() => {
+                  setPicker(false);
+                  openCreate(type);
+                }}
               >
-                {t("builder.cancel")}
+                <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
+                  <WidgetPreview type={type} />
+                </span>
+                <span className="w-full truncate text-xs font-medium">
+                  {t(`widgetType.${type}`)}
+                </span>
               </button>
-            </div>
+            ))}
           </div>
-        </div>
+          <div className="flex justify-end">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicker(false)}>
+              {t("builder.cancel")}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
