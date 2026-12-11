@@ -5,6 +5,11 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Proxmox widget fixes from the first live run**: QEMU guests (type `qemu`) are no
+  longer dropped from the cluster view, node names no longer carry the `node/` prefix
+  into API paths, cluster tasks are fetched without the unsupported limit/type
+  parameters (sliced locally), HA reads its resources/groups endpoints directly, and
+  every non-resources call now goes through the `/api2/json` prefix it was missing.
 - **The full Proxmox family under one picker card**: beside the cluster overview, the
   picker now offers a node card (cpu/mem/swap/load/root disk), a guest card (status,
   usage bars, start/stop/shutdown/reboot with a confirmation, snapshots), storages

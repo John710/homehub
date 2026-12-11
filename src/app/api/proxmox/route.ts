@@ -118,7 +118,8 @@ export async function GET(request: Request) {
       default:
         return NextResponse.json({ resources: await fetchProxmoxResources(conn) });
     }
-  } catch {
+  } catch (err) {
+    console.warn({ err: err instanceof Error ? err.message : String(err) }, "proxmox api failed");
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }
@@ -153,7 +154,8 @@ export async function POST(request: Request) {
       parsed.data.action as GuestAction,
     );
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (err) {
+    console.warn({ err: err instanceof Error ? err.message : String(err) }, "proxmox api failed");
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

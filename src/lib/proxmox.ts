@@ -76,11 +76,19 @@ export function normalizeProxmoxResources(raw: unknown): ProxmoxResource[] {
   const out: ProxmoxResource[] = [];
   for (const entry of raw as RawResource[]) {
     if (entry === null || typeof entry !== "object") continue;
-    const kind = str(entry.type);
+    // PVE spells QEMU guests "qemu" in cluster/resources; internally they are "vm".
+    const rawKind = str(entry.type);
+    const kind = rawKind === "qemu" ? "vm" : rawKind;
     if (kind !== "node" && kind !== "vm" && kind !== "lxc" && kind !== "storage") continue;
     const id = str(entry.id);
     const storageName = str(entry.storage);
-    const name = kind === "storage" ? storageName || str(entry.name) || id : str(entry.name) || id;
+    // Node entries carry no `name` — the hostname is in `node` (the id is "node/<name>").
+    const name =
+      kind === "storage"
+        ? storageName || str(entry.name) || id
+        : kind === "node"
+          ? str(entry.node) || str(entry.name) || id.replace(/^node\//, "")
+          : str(entry.name) || id;
     if (!name) continue;
     out.push({
       kind,
@@ -394,6 +402,34 @@ export interface ProxmoxHaResource {
 export interface ProxmoxHa {
   resources: ProxmoxHaResource[];
   groups: string[];
+}
+
+/** HA resources from /cluster/ha/resources (a bare array of {sid, state, node, type}). */
+export function normalizeHaResources(raw: unknown): ProxmoxHaResource[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxHaResource[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    out.push({
+      sid: str(row.sid) || str(row.id),
+      state: str(row.state),
+      node: str(row.node),
+      type: str(row.type),
+    });
+  }
+  return out;
+}
+
+/** HA group names from /cluster/ha/groups (objects with a group/name field). */
+export function normalizeHaGroups(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    const name = str(row.group) || str(row.name);
+    if (name) out.push(name);
+  }
+  return out;
 }
 
 export function normalizeHa(raw: unknown): ProxmoxHa {

@@ -45,6 +45,17 @@ describe("normalizeProxmoxResources", () => {
     assert.deepEqual(normalizeProxmoxResources(undefined), []);
   });
 
+  it("maps qemu guests to vm and strips the node/ prefix from node names", () => {
+    const out = normalizeProxmoxResources([
+      { type: "qemu", id: "qemu/100", name: "openwrt", node: "pve", status: "running" },
+      { type: "node", id: "node/pve", node: "pve", status: "online" },
+    ]);
+    assert.equal(out.length, 2);
+    assert.equal(out[0].kind, "vm");
+    assert.equal(out[1].kind, "node");
+    assert.equal(out[1].name, "pve");
+  });
+
   it("adds the PVEAPIToken= prefix when the paste lacks it", () => {
     assert.equal(
       proxmoxAuthorization("PVEAPIToken=root@pam!homehub=secret"),

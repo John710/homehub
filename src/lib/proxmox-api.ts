@@ -13,7 +13,8 @@ import {
   normalizeBackupJobs,
   normalizeClusterInfo,
   normalizeGuestStatus,
-  normalizeHa,
+  normalizeHaGroups,
+  normalizeHaResources,
   normalizeNetwork,
   normalizeNodeStatus,
   normalizeProxmoxResources,
@@ -65,7 +66,8 @@ async function proxmoxRequest(
   method: "GET" | "POST" = "GET",
 ): Promise<unknown> {
   const { headers, insecureTls } = authOf(conn);
-  const target = new URL(path, conn.baseUrl).toString();
+  const apiPath = path.startsWith("/api2/") ? path : `/api2/json${path}`;
+  const target = new URL(apiPath, conn.baseUrl).toString();
   const res = await httpRequest(target, {
     method,
     headers,
@@ -74,7 +76,7 @@ async function proxmoxRequest(
     insecureTls,
   });
   if (res.status >= 400) {
-    throw new HttpError(res.status === 404 ? 404 : 502, `Proxmox HTTP ${res.status}`);
+    throw new HttpError(res.status === 404 ? 404 : 502, `Proxmox HTTP ${res.status} ${path}`);
   }
   if (!res.text) return null;
   const parsed = JSON.parse(res.text) as { data?: unknown };
@@ -98,10 +100,13 @@ export async function fetchNodeStatus(
   return normalizeNodeStatus(data);
 }
 
-/** Recent cluster tasks (newest first as the API returns them). */
+/**
+ * Recent cluster tasks. The endpoint accepts no limit/type filters (PVE answers 400
+ * "property is not defined in schema"), so it is fetched whole and sliced/filtered here.
+ */
 export async function fetchTasks(conn: ConnectionRow, limit = 25): Promise<ProxmoxTask[]> {
-  const data = await proxmoxRequest(conn, `/cluster/tasks?limit=${limit}`);
-  return normalizeTasks(data);
+  const data = await proxmoxRequest(conn, "/cluster/tasks");
+  return normalizeTasks(data).slice(0, limit);
 }
 
 /** Backup jobs plus the recent vzdump runs under them. */
@@ -110,9 +115,14 @@ export async function fetchBackups(
 ): Promise<{ jobs: ProxmoxBackupJob[]; runs: ProxmoxTask[] }> {
   const [jobsRaw, tasksRaw] = await Promise.all([
     proxmoxRequest(conn, "/cluster/backup"),
-    proxmoxRequest(conn, "/cluster/tasks?type=vzdump&limit=25"),
+    proxmoxRequest(conn, "/cluster/tasks"),
   ]);
-  return { jobs: normalizeBackupJobs(jobsRaw), runs: normalizeTasks(tasksRaw) };
+  return {
+    jobs: normalizeBackupJobs(jobsRaw),
+    runs: normalizeTasks(tasksRaw)
+      .filter((task) => task.type === "vzdump")
+      .slice(0, 25),
+  };
 }
 
 /** Version + quorum + node online counts. */
@@ -144,10 +154,16 @@ export async function fetchReplication(conn: ConnectionRow): Promise<ProxmoxRepl
   return normalizeReplicationJobs(data);
 }
 
-/** HA resources and groups. */
+/** HA resources and groups (the groups endpoint 500s when HA has no groups — tolerated). */
 export async function fetchHa(conn: ConnectionRow): Promise<ProxmoxHa> {
-  const data = await proxmoxRequest(conn, "/cluster/ha/status");
-  return normalizeHa(data);
+  const [resourcesRaw, groupsRaw] = await Promise.all([
+    proxmoxRequest(conn, "/cluster/ha/resources"),
+    proxmoxRequest(conn, "/cluster/ha/groups").catch(() => []),
+  ]);
+  return {
+    resources: normalizeHaResources(resourcesRaw),
+    groups: normalizeHaGroups(groupsRaw),
+  };
 }
 
 /** One node's network interfaces. */
