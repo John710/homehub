@@ -28,6 +28,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Certificate expiry lives in the hover tooltip**: the status checks no longer spend row
+  width on the certificate, so check names stay readable; hovering a name shows the address
+  and the days left on its certificate together.
 - **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
   the cursor is over the widget (keyboard focus still reveals it).
 - **Clock city search**: the clock settings gained a city search (in any language, answered in

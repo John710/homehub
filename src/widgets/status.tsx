@@ -139,19 +139,19 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
                   className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${dot}`}
                   aria-hidden
                 />
-                <Tooltip label={item.url} className="min-w-0 flex-1">
+                <Tooltip
+                  label={
+                    item.certDaysLeft != null
+                      ? `${item.url} · ${t("status.certDays", { count: item.certDaysLeft })}`
+                      : item.url
+                  }
+                  className="min-w-0 flex-1"
+                >
                   <span className="block truncate text-sm">{item.label || item.url}</span>
                 </Tooltip>
                 {last?.latencyMs != null && (
                   <span className="shrink-0 text-base-content/50 text-xs tabular-nums">
                     {t("status.latency", { value: Math.round(last.latencyMs) })}
-                  </span>
-                )}
-                {item.certDaysLeft != null && (
-                  <span
-                    className={`shrink-0 text-xs tabular-nums ${item.certDaysLeft < 30 ? "text-warning" : "text-base-content/50"}`}
-                  >
-                    {t("status.certDays", { count: item.certDaysLeft })}
                   </span>
                 )}
                 <span className={`shrink-0 text-xs ${percentClass(item.percent)}`}>
