@@ -13,6 +13,10 @@ versions — [Semantic Versioning](https://semver.org/).
   in the same batch series.
 - **A shared Modal window** (`src/components/modal.tsx`), as in FinApp: backdrop click, Escape
   and scroll lock. The add-widget picker uses it, so it now also closes on Escape.
+- **The server deployment joins the common server compose**: HomeHub now runs from the main
+  server compose (`compose.server.yml` in the pack, `HH_*` settings in the main `.env`) behind
+  Traefik on its own subdomain, like Familee and FinApp. The data directory, the database and the
+  secrets are unchanged; the direct host port is gone.
 
 ## [0.4.33] — 2026-12-11
 

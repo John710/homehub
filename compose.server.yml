@@ -1,0 +1,73 @@
+# The server deployment, included from the main server compose
+# (/home/john710/server/docker-compose.yml) as with Familee and FinApp: the image is built on
+# the server from this pack (`docker build -t ghcr.io/john710/homehub:test .`) and the settings
+# are HH_* variables in the main .env, so they do not clash with the other services. The data
+# directory (SQLite, uploads, the generated secrets) stays in the pack.
+services:
+  homehub:
+    container_name: homehub
+    image: ghcr.io/john710/homehub:test
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Vladivostok}
+      DATABASE_URL: ${HH_DATABASE_URL}
+      AUTH_SECRET: ${HH_AUTH_SECRET}
+      APP_ENCRYPTION_KEY: ${HH_APP_ENCRYPTION_KEY}
+      BASE_URL: ${HH_BASE_URL}
+      REGISTRATION_MODE: ${HH_REGISTRATION_MODE}
+      ALLOW_PRIVATE_NETWORKS: ${HH_ALLOW_PRIVATE_NETWORKS}
+      ALLOWED_HOSTS: ${HH_ALLOWED_HOSTS}
+      TRUSTED_ORIGINS: ${HH_TRUSTED_ORIGINS}
+    volumes:
+      # The panel's data: the SQLite database, the uploads and the generated secrets.
+      - /home/john710/server/pack/homehub/data:/app/data
+      # The host root, read-only, so the "System" widget can list every disk.
+      - /:/host:ro
+    networks:
+      - t3_proxy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.homehub-rtr.entrypoints=websecure-internal,websecure-external"
+      - "traefik.http.routers.homehub-rtr.rule=Host(`hh.${DOMAINNAME_1}`)"
+      - "traefik.http.routers.homehub-rtr.middlewares=chain-tinyauth@file"
+      - "traefik.http.routers.homehub-rtr.service=homehub-svc"
+      - "traefik.http.services.homehub-svc.loadbalancer.server.port=3000"
+
+  # Proxy to the Docker socket for the "Containers" widget, as in the local compose. In the
+  # panel settings the Docker connection uses http://docker-socket-proxy:2375 (the alias below).
+  homehub-docker-proxy:
+    container_name: homehub-docker-proxy
+    image: tecnativa/docker-socket-proxy:latest
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      t3_proxy:
+        aliases:
+          - docker-socket-proxy
