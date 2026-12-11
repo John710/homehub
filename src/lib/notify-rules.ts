@@ -175,24 +175,25 @@ export interface DhcpLease {
   hostname: string;
 }
 
-/** Normalizes the leases of OpenWrt's luci-rpc getDHCPLeases (fields spelled either way). */
+/**
+ * Normalizes the leases of OpenWrt's luci-rpc getDHCPLeases. Generations spell the fields
+ * differently — older: mac/ip/hostname; current: macaddr/ipaddr/hostname — accept both.
+ */
 export function parseDhcpLeases(payload: unknown): DhcpLease[] {
   if (!Array.isArray(payload)) return [];
   const out: DhcpLease[] = [];
   for (const entry of payload) {
     if (entry === null || typeof entry !== "object") continue;
     const row = entry as Record<string, unknown>;
-    const mac = typeof row.mac === "string" ? row.mac.trim().toLowerCase() : "";
+    const macRaw = row.mac ?? row.macaddr;
+    const mac = typeof macRaw === "string" ? macRaw.trim().toLowerCase() : "";
     if (!mac) continue;
+    const ipRaw = row.ip ?? row.ipaddr ?? row.address;
+    const hostRaw = row.hostname ?? row.host ?? row.name;
     out.push({
       mac,
-      ip: typeof row.ip === "string" ? row.ip : "",
-      hostname:
-        typeof row.hostname === "string" && row.hostname
-          ? row.hostname
-          : typeof row.host === "string"
-            ? row.host
-            : "",
+      ip: typeof ipRaw === "string" ? ipRaw : "",
+      hostname: typeof hostRaw === "string" ? hostRaw : "",
     });
   }
   return out;

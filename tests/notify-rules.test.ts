@@ -211,4 +211,18 @@ describe("parseDhcpLeases", () => {
     assert.equal(leases[0].mac, "aa:bb:cc:dd:ee:ff");
     assert.equal(leases[1].hostname, "laptop");
   });
+
+  it("reads the current generation's macaddr/ipaddr spelling", () => {
+    const leases = parseDhcpLeases([
+      {
+        macaddr: "AA:BB:CC:DD:EE:11",
+        ipaddr: "192.168.0.15",
+        hostname: "router-tv",
+        expires: 28020,
+      },
+    ]);
+    assert.deepEqual(leases, [
+      { mac: "aa:bb:cc:dd:ee:11", ip: "192.168.0.15", hostname: "router-tv" },
+    ]);
+  });
 });

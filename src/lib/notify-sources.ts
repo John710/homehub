@@ -802,8 +802,9 @@ async function watchOpenwrt(): Promise<void> {
       const leases = await fetchOpenwrtLeases(conn);
       const key = `openwrt:${conn.id}`;
       const prev = await getNotifyState<{ macs?: string[] }>(key);
-      // First successful read only learns the household — nobody "joined" just now.
-      if (!prev) {
+      // First successful read only learns the household — nobody "joined" just now. An empty
+      // stored set seeds too: it means the lease parser saw nothing until now.
+      if (!prev || (prev.macs ?? []).length === 0) {
         await setNotifyState(key, { macs: leases.map((lease) => lease.mac) });
         return;
       }
