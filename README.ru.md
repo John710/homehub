@@ -1,11 +1,21 @@
-# HomeHub
+<div align="center">
+<p align="center">
+  <img src="public/icons/homehub.svg" width="120" alt="HomeHub">
+</p>
 
-Лёгкая мультипользовательская self-hosted панель для домашней инфраструктуры
-с конструктором страниц, провайдерами инфраструктуры (Home Assistant, Proxmox,
-OpenWrt, Docker) и пакетами интеграций (finapp, familee).
+<h1 align="center">HomeHub</h1>
 
-Статус: **MVP** — базовая функциональность готова (панель, конструктор страниц,
-виджеты, подключения, инвайты).
+**Самостоятельная домашняя панель: страницы из виджетов, подключения к вашим домашним сервисам и серверный прокси.**
+
+[![Docker Image](https://ghcr-badge.egpl.dev/john710/homehub/size?color=%2344cc11&tag=latest&label=image+size)](https://github.com/John710/homehub/pkgs/container/homehub)
+[![GitHub release](https://img.shields.io/github/v/release/John710/homehub?color=%2344cc11)](https://github.com/John710/homehub/releases)
+[![GitHub Actions](https://img.shields.io/github/actions/workflow/status/John710/homehub/docker.yml?label=build)](https://github.com/John710/homehub/actions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[🇬🇧 English version](/README.md)
+
+</div>
+---
 
 ## Возможности
 
@@ -14,18 +24,14 @@ OpenWrt, Docker) и пакетами интеграций (finapp, familee).
 - Вход, OIDC (Authentik/Keycloak/Authelia) и приглашения; при первом запуске
   администратор создаётся на `/setup`, остальные присоединяются по ссылке-приглашению.
 - Первый пользователь становится администратором.
-- Конструктор страниц на gridstack.js: drag & drop, resize, адаптивные
-  брейкпоинты (1/6/12 колонок); страницы видны в шапке и переключаются в один клик.
+- Конструктор страниц на gridstack.js: drag & drop, resize, брейкпоинты (1/6/12); страницы переключаются из шапки.
 - Виджеты: link, note, clock, status (проверки · сервис · ответ), container (Docker),
   system (ЦП/ОЗУ/диски/нагрузка/аптайм хоста), familee (дни рождения), homeassistant (устройства),
   weather (Open-Meteo или Home Assistant), finapp (финансы).
-- Виджет «Система» читает метрики хоста; в compose корень хоста проброшен
-  только для чтения (`/:/host:ro`), поэтому видны все диски, а не только
-  корневой. Какие показатели выводить — выбирается в настройках виджета.
+- Виджет «Система» читает метрики хоста (compose монтирует корень хоста только для чтения — видны все диски); показатели выбираются в настройках виджета.
 - Библиотека иконок: загрузите иконку один раз и переиспользуйте где угодно
   (виджеты, страницы, подключения); используемые помечаются и не удаляются.
-- Инфра-провайдеры (Home Assistant, Proxmox, OpenWrt) и пакеты интеграций
-  (finapp, familee) по единому контракту; тип авторизации задаёт провайдер.
+- Инфра-провайдеры (Home Assistant, Proxmox, OpenWrt) и пакеты интеграций (finapp, familee) по единому контракту.
 - Подключения с шифрованными секретами (AES-256-GCM) и серверный прокси
   с защитой от SSRF.
 - Профиль, поиск (Ctrl/Cmd+K), уведомления; админка с приглашениями и настройками.

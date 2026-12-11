@@ -1,13 +1,21 @@
-# HomeHub
+<div align="center">
+<p align="center">
+  <img src="public/icons/homehub.svg" width="120" alt="HomeHub">
+</p>
 
-A lightweight multi-user self-hosted dashboard for a home infrastructure, with a
-page builder, infrastructure providers (Home Assistant, Proxmox, OpenWrt,
-Docker) and integration packs (finapp, familee).
+<h1 align="center">HomeHub</h1>
 
-Status: **MVP** — the core is ready (dashboard, page builder, widgets,
-connections, invites).
+**A self-hosted home dashboard: pages you build from widgets, connections to your home services, and a server-side proxy.**
 
-> Russian version: [README.ru.md](README.ru.md).
+[![Docker Image](https://ghcr-badge.egpl.dev/john710/homehub/size?color=%2344cc11&tag=latest&label=image+size)](https://github.com/John710/homehub/pkgs/container/homehub)
+[![GitHub release](https://img.shields.io/github/v/release/John710/homehub?color=%2344cc11)](https://github.com/John710/homehub/releases)
+[![GitHub Actions](https://img.shields.io/github/actions/workflow/status/John710/homehub/docker.yml?label=build)](https://github.com/John710/homehub/actions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[🇷🇺 Русская версия](/README.ru.md)
+
+</div>
+---
 
 ## Features
 
@@ -16,19 +24,14 @@ connections, invites).
 - Sign-in, OIDC (Authentik/Keycloak/Authelia) and invitations; a fresh install is
   set up at `/setup`, everybody else joins through an invite link.
 - The first user becomes the administrator.
-- Page builder on gridstack.js: drag & drop, resize, responsive breakpoints
-  (1/6/12 columns); the pages sit in the top bar and switch in one click.
+- Page builder on gridstack.js: drag & drop, resize, responsive breakpoints (1/6/12); pages switch from the top bar.
 - Widgets: link, note, clock, status (checks · service · response), container (Docker),
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (devices),
   weather (Open-Meteo or Home Assistant), finapp (finances).
-- The “System” widget reads host metrics; the compose file mounts the host root
-  read-only (`/:/host:ro`) so it lists every disk, not only the root one. Which
-  metrics to show is chosen per widget.
+- The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.
-- Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration
-  packs (finapp, familee) on a single contract; the provider defines the
-  authorization type.
+- Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration packs (finapp, familee) on a single contract.
 - Connections with encrypted secrets (AES-256-GCM) and a server-side proxy
   guarded against SSRF.
 - Profile, search (Ctrl/Cmd+K), notifications; admin area with invites and
