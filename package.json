@@ -1,6 +1,6 @@
 {
   "name": "homehub",
-  "version": "0.4.30",
+  "version": "0.4.31",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -9,14 +9,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --import ./tests/loader.mjs --test tests/*.test.ts",
     "test:i18n": "node scripts/check-messages.mjs",
     "test": "npm run typecheck && npm run check && npm run test:unit && npm run test:i18n",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
-    "format": "biome format --write .",
+    "format": "biome check --write .",
     "check": "biome check ."
   },
   "dependencies": {
@@ -37,7 +36,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "4.3.5",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.11",
@@ -45,8 +43,6 @@
     "@types/react-dom": "19.3.0",
     "daisyui": "5.7.50",
     "drizzle-kit": "0.31.11",
-    "eslint": "10.16.0",
-    "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }
