@@ -50,7 +50,11 @@ describe("normalizeProxmoxResources", () => {
     );
     assert.equal(proxmoxAuthorization("bare-secret-uuid"), "bare-secret-uuid");
     assert.equal(
-      proxmoxAuthorization("bare-secret-uuid", "root@pam", "homehub"),
+      proxmoxAuthorization("bare-secret-uuid", "root@pam!homehub"),
+      "PVEAPIToken=root@pam!homehub=bare-secret-uuid",
+    );
+    assert.equal(
+      proxmoxAuthorization("bare-secret-uuid", "homehub"),
       "PVEAPIToken=root@pam!homehub=bare-secret-uuid",
     );
   });

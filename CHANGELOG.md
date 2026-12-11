@@ -5,9 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- **Proxmox token fields in the connection form**: the token user and token ID can now
-  be entered beside the bare secret, and the full `PVEAPIToken=…` header is assembled
-  from them (the notification watcher uses the same assembly).
+- **Proxmox token ID field in the connection form**: one field takes the token owner
+  (`root@pam!homehub`) beside the bare secret, and the full `PVEAPIToken=…` header is
+  assembled from them (the notification watcher uses the same assembly).
 - **Proxmox token shorthand tolerated**: a secret pasted as `user@realm!id=secret` (the
   value Proxmox shows, without the `PVEAPIToken=` prefix) now gets the prefix added by
   the client instead of a 401.

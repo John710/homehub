@@ -39,16 +39,20 @@ interface RawResource {
  * The Authorization value for a stored Proxmox secret, tolerating the common pastes:
  * the full `PVEAPIToken=user@realm!id=secret` (as-is), the same without the prefix
  * (`user@realm!id=secret` — the prefix is added), or a bare secret value combined with
- * the token user and id from the connection form. A bare secret alone (no user/id
- * anywhere) cannot be completed — Proxmox looks the token up by both.
+ * the token owner from the connection form's single ID field (`root@pam!homehub`; a bare
+ * id without "@" defaults the user to root@pam). A bare secret alone (no owner anywhere)
+ * cannot be completed — Proxmox looks the token up by user and id.
  */
-export function proxmoxAuthorization(secret: string, tokenUser?: string, tokenId?: string): string {
+export function proxmoxAuthorization(secret: string, tokenOwner?: string): string {
   const value = secret.trim();
   if (value.startsWith("PVEAPIToken=")) return value;
   if (/^[^@\s]+@[^@\s]+![^=\s]+=/.test(value)) return `PVEAPIToken=${value}`;
-  const user = tokenUser?.trim();
-  const id = tokenId?.trim();
-  if (value && user && id) return `PVEAPIToken=${user}!${id}=${value}`;
+  const owner = tokenOwner?.trim();
+  if (value && owner) {
+    return owner.includes("!")
+      ? `PVEAPIToken=${owner}=${value}`
+      : `PVEAPIToken=root@pam!${owner}=${value}`;
+  }
   return value;
 }
 
