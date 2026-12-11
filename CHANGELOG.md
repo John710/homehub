@@ -9,6 +9,13 @@ versions — [Semantic Versioning](https://semver.org/).
   between them (and a slightly shorter chart line) lets a host's graphs fit a standard card
   instead of scrolling, with load/uptime pinned to the bottom.
 
+- **Real panel search**: Ctrl+K now searches everything — pages, links inside link widgets,
+  widgets by caption/text/names/entities, connections, live Home Assistant entities by friendly
+  name and FinApp transactions by note — grouped with icons and highlighted matches; widget
+  results deep-link to the card (it scrolls into view and rings for a moment), recent picks
+  are offered when the query is empty, and the palette gained actions (add a widget, toggle
+  theme, new page).
+
 ## [0.6.10] — 2026-12-11
 
 - **Logs drawn like Dozzle's**: a level accent bar and wash per row, the level as a coloured

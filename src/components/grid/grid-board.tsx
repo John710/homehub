@@ -5,7 +5,7 @@ import "gridstack/dist/gridstack.min.css";
 import type { GridStack } from "gridstack";
 import { ArrowLeft, Check, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
@@ -70,6 +70,9 @@ export function GridBoard({
   const [pickerGroup, setPickerGroup] = useState<string | null>(null);
   // Whether the grid is ready (gridstack initialized): skeletons are shown until then.
   const [ready, setReady] = useState(false);
+  // The widget the search deep-linked to (#w_<id>): ringed for a couple of seconds.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const highlightTimer = useRef<number | null>(null);
   // Widget creation: the type and the first free cell; the form opens right away.
   const [create, setCreate] = useState<{
     type: WidgetType;
@@ -144,6 +147,50 @@ export function GridBoard({
     syncWidgets();
     refreshAutoHeight();
   }, [widgets]);
+
+  /** Scrolls a widget into view and rings it for a moment (the search deep link into a page). */
+  const scrollToWidget = useCallback((widgetId: string) => {
+    const el = gridEl.current?.querySelector<HTMLElement>(`[gs-id="${widgetId}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(widgetId);
+    if (highlightTimer.current !== null) window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlightId(null), 2500);
+  }, []);
+
+  // Deep links (#w_<id> from the search) and the palette's "add a widget" ask.
+  useEffect(() => {
+    const fromHash = () => {
+      const match = window.location.hash.match(/^#w_(.+)$/);
+      if (match) scrollToWidget(match[1]);
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    const openPicker = () => {
+      setEditing(true);
+      setPicker(true);
+    };
+    window.addEventListener("homehub:open-picker", openPicker);
+    try {
+      if (window.sessionStorage.getItem("homehub:open-picker") === "1") {
+        window.sessionStorage.removeItem("homehub:open-picker");
+        openPicker();
+      }
+    } catch {
+      // Storage unavailable: the event above still covers an already-mounted board.
+    }
+    return () => {
+      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener("homehub:open-picker", openPicker);
+    };
+  }, [scrollToWidget]);
+
+  // Once the grid is laid out, a deep link from the search lands in its final place.
+  useEffect(() => {
+    if (!ready) return;
+    const match = window.location.hash.match(/^#w_(.+)$/);
+    if (match) scrollToWidget(match[1]);
+  }, [ready, scrollToWidget]);
 
   /** The content signature an auto-height fit watches, or null for widgets that keep their height. */
   function autoHeightKey(item: WidgetData): string | null {
@@ -451,7 +498,9 @@ export function GridBoard({
             <div ref={gridEl} className={`grid-stack ${ready ? "" : "invisible"}`}>
               {widgets.map((item) => (
                 <div key={item.id} className="grid-stack-item" {...widgetAttrs(item)}>
-                  <div className="grid-stack-item-content">
+                  <div
+                    className={`grid-stack-item-content ${highlightId === item.id ? "rounded-box ring-2 ring-primary ring-offset-2 ring-offset-base-100 transition-shadow" : ""}`}
+                  >
                     <WidgetCard
                       widget={item}
                       connections={connections}

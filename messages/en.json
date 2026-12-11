@@ -85,11 +85,21 @@
     "pages": "Pages",
     "open": "Search",
     "openShort": "Search",
+    "groupLinks": "Links",
+    "groupWidgets": "Widgets",
+    "groupConnections": "Connections",
+    "groupHomeAssistant": "Home Assistant",
+    "groupFinApp": "FinApp · Transactions",
+    "groupCommands": "Commands",
+    "groupRecents": "Recent",
     "commands": {
       "dashboard": "Pages",
       "connections": "Connections",
       "profile": "Profile",
-      "settings": "Settings"
+      "settings": "Settings",
+      "addWidget": "Add a widget",
+      "toggleTheme": "Toggle theme",
+      "newPage": "New page"
     }
   },
   "validation": {

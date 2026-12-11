@@ -85,11 +85,21 @@
     "pages": "Страницы",
     "open": "Поиск",
     "openShort": "Поиск",
+    "groupLinks": "Ссылки",
+    "groupWidgets": "Виджеты",
+    "groupConnections": "Подключения",
+    "groupHomeAssistant": "Home Assistant",
+    "groupFinApp": "FinApp · Операции",
+    "groupCommands": "Команды",
+    "groupRecents": "Недавние",
     "commands": {
       "dashboard": "Страницы",
       "connections": "Подключения",
       "profile": "Профиль",
-      "settings": "Настройки"
+      "settings": "Настройки",
+      "addWidget": "Добавить виджет",
+      "toggleTheme": "Сменить тему",
+      "newPage": "Новая страница"
     }
   },
   "validation": {
