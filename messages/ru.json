@@ -478,7 +478,10 @@
     "noCategory": "Без категории",
     "note": "Заметка",
     "add": "Добавить",
-    "added": "Добавлено"
+    "added": "Добавлено",
+    "accountsCount": "{count, plural, one {# счёт} few {# счёта} other {# счетов}}",
+    "remaining": "Осталось {value}",
+    "overBy": "Превышено на {value}"
   },
   "github": {
     "star": "Поставить звезду на GitHub",

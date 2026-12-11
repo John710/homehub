@@ -112,13 +112,25 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
     case "finapp":
       return (
         <div className="flex w-full flex-col gap-1.5">
-          <Line className="w-8" />
-          <Line className="w-6" />
+          <span className="flex items-center gap-2">
+            <span className="size-4 shrink-0 rounded bg-base-content/25" />
+            <Line className="w-8" />
+          </span>
+          <span className="flex flex-col gap-1 rounded bg-base-content/15 p-1">
+            <Line className="w-6" />
+            <Line className="w-10" />
+          </span>
           <span className="flex gap-1">
-            {[0, 1, 2].map((row) => (
-              <span key={row} className="h-3 flex-1 rounded bg-base-content/15" />
+            {[0, 1].map((card) => (
+              <span
+                key={card}
+                className="flex h-4 flex-1 flex-col justify-center gap-1 rounded bg-base-content/15 p-1"
+              >
+                <Line className="w-5" />
+              </span>
             ))}
           </span>
+          <Row />
         </div>
       );
     case "system":

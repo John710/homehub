@@ -5,6 +5,18 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.3] — 2026-12-11
+
+### Changed
+
+- **The FinApp widget is redesigned**: the summary now opens with the finapp mark and a balance
+  hero card (with the account count), the month is two income/expense cards over a proportion bar
+  with the net below, categories carry a share bar under each row, budgets are cards with a percent
+  badge and what is left (or over), debts are two cards plus the nearest due debt, and upcoming
+  payments get a calendar date tile. The add-a-transaction form switches expense/income with a
+  segmented control and confirms a saved transaction in green. The settings, the data and the
+  finapp API calls are unchanged, so existing widgets keep working as they are.
+
 ## [0.6.2] — 2026-12-11
 
 ### Added

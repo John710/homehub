@@ -478,7 +478,10 @@
     "noCategory": "No category",
     "note": "Note",
     "add": "Add",
-    "added": "Added"
+    "added": "Added",
+    "accountsCount": "{count, plural, one {# account} other {# accounts}}",
+    "remaining": "{value} left",
+    "overBy": "Over by {value}"
   },
   "github": {
     "star": "Star on GitHub",

@@ -38,7 +38,8 @@
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints (1/6/12); pages switch from the top bar.
 - Widgets: link, note, clock, status (checks · service · response), container (Docker),
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (devices),
-  weather (Open-Meteo or Home Assistant), finapp (finances).
+  weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
+  debts, upcoming payments).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.
