@@ -1,0 +1,21 @@
+import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { user } from "./auth";
+
+/* ── Invite codes ── */
+
+export const invite = pgTable(
+  "invite",
+  {
+    id: text("id").primaryKey(),
+    code: text("code").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("user"),
+    expiresAt: timestamp("expires_at"),
+    usedBy: text("used_by").references(() => user.id),
+    usedAt: timestamp("used_at"),
+    createdAt: timestamp("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("invite_code_unique").on(t.code)],
+);

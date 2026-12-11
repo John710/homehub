@@ -15,9 +15,20 @@ import fs from "node:fs";
 import path from "node:path";
 
 const databaseUrl = process.env.DATABASE_URL ?? "file:./data/homehub.db";
-const dbFileRaw = databaseUrl.replace(/^file:/, "");
-const dbFile = path.isAbsolute(dbFileRaw) ? dbFileRaw : path.resolve(process.cwd(), dbFileRaw);
-const dataDir = path.dirname(dbFile);
+const isSqlite = !/^(postgres|postgresql|mysql):\/\//.test(databaseUrl);
+
+function resolveDbFile(url) {
+  const file = url.replace(/^file:/, "");
+  return path.isAbsolute(file) ? file : path.resolve(process.cwd(), file);
+}
+
+// The generated secrets live in the data directory whatever the database is: for
+// sqlite it is the database file's folder, for pg/mysql DATA_DIR or ./data.
+const dataDir = process.env.DATA_DIR
+  ? path.resolve(process.cwd(), process.env.DATA_DIR)
+  : isSqlite
+    ? path.dirname(resolveDbFile(databaseUrl))
+    : path.resolve(process.cwd(), "data");
 fs.mkdirSync(dataDir, { recursive: true });
 
 function ensureSecret(name, fileName) {
