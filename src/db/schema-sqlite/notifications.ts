@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth";
 
 /* ── Panel notifications (the header bell) ──
@@ -25,5 +25,25 @@ export const notification = sqliteTable(
   (t) => [
     index("notification_user_id_idx").on(t.userId),
     index("notification_user_dedupe_idx").on(t.userId, t.dedupeKey),
+  ],
+);
+
+/** A browser's web-push subscription (as in FinApp): one row per endpoint a user enabled. */
+export const pushSubscription = sqliteTable(
+  "push_subscription",
+  {
+    id: text("id").primaryKey(),
+    endpoint: text("endpoint").notNull(),
+    p256Dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    uniqueIndex("push_subscription_endpoint_unique").on(t.endpoint),
+    index("push_subscription_user_id_idx").on(t.userId),
+    uniqueIndex("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
   ],
 );

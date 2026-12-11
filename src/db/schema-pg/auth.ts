@@ -25,6 +25,12 @@ export const user = pgTable(
     banned: boolean("banned"),
     banReason: text("ban_reason"),
     banExpires: timestamp("ban_expires"),
+    /** Web-push VAPID keys (the private one encrypted), as in FinApp. */
+    vapidPublicKey: text("vapid_public_key"),
+    vapidPrivateKey: text("vapid_private_key"),
+    vapidSubject: text("vapid_subject"),
+    /** Encrypted shoutrrr service URL(s) for external notifications, as in FinApp. */
+    shoutrrrUrl: text("shoutrrr_url"),
   },
   (t) => [uniqueIndex("user_email_unique").on(t.email)],
 );

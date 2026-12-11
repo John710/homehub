@@ -30,6 +30,12 @@ export const user = mysqlTable(
     banned: boolean("banned"),
     banReason: text("ban_reason"),
     banExpires: datetime("ban_expires", { mode: "date" }),
+    /** Web-push VAPID keys (the private one encrypted), as in FinApp. */
+    vapidPublicKey: text("vapid_public_key"),
+    vapidPrivateKey: text("vapid_private_key"),
+    vapidSubject: varchar("vapid_subject", { length: 255 }),
+    /** Encrypted shoutrrr service URL(s) for external notifications, as in FinApp. */
+    shoutrrrUrl: text("shoutrrr_url"),
   },
   (t) => [uniqueIndex("user_email_unique").on(t.email)],
 );

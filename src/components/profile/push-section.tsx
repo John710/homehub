@@ -1,0 +1,380 @@
+"use client";
+
+/**
+ * HomeHub — push and shoutrrr settings of the profile, as in FinApp.
+ *
+ * Browser push: the VAPID keys are generated per user (the private one encrypted), this
+ * browser subscribes through the service worker, and the subscription is stored server-side.
+ * Shoutrrr: one encrypted multi-target URL field (webhooks and service URLs), shown back
+ * only as a mask. Test buttons send a push / a bell entry to prove the wiring.
+ */
+
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
+
+const MASK = "••••••••••";
+
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const base64Standard = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64Standard);
+  const output = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+  return output;
+}
+
+export function PushSection() {
+  const t = useTranslations();
+  const confirm = useConfirm();
+  const [supported, setSupported] = useState(false);
+  const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+  const [vapidKey, setVapidKey] = useState<string | null>(null);
+  const [vapidEmail, setVapidEmail] = useState("");
+  const [vapidSubjectEmail, setVapidSubjectEmail] = useState<string | null>(null);
+  const [shoutrrrUrl, setShoutrrrUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // The service worker is registered once, because pushManager needs it; the VAPID public key
+  // says whether the keys have been generated yet.
+  useEffect(() => {
+    const ok =
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      window.isSecureContext;
+    setSupported(ok);
+    if (!ok) return;
+    let active = true;
+    void (async () => {
+      try {
+        const registration = await navigator.serviceWorker.register("/sw.js");
+        const existing = await registration.pushManager.getSubscription();
+        if (active) setSubscription(existing);
+      } catch {
+        // Without a service worker the switch simply stays off.
+      }
+      try {
+        const res = await fetch("/api/push/vapid-public-key");
+        const data = (await res.json()) as { publicKey: string | null };
+        if (active) setVapidKey(data.publicKey);
+      } catch {
+        if (active) setVapidKey(null);
+      }
+      try {
+        const res = await fetch("/api/profile/notifications");
+        const data = (await res.json()) as {
+          shoutrrrUrl?: string | null;
+          vapidSubjectEmail?: string | null;
+        };
+        if (!active) return;
+        setShoutrrrUrl(data.shoutrrrUrl ?? "");
+        setVapidSubjectEmail(data.vapidSubjectEmail ?? null);
+        if (data.vapidSubjectEmail) setVapidEmail(data.vapidSubjectEmail);
+      } catch {
+        // The fields simply stay empty.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function enablePush() {
+    setError(null);
+    setMessage(null);
+    if (!supported) {
+      setError(t("notifications.pushRequireHttps"));
+      return;
+    }
+    if (!vapidKey) {
+      setError(t("notifications.pushNotConfigured"));
+      return;
+    }
+    if (Notification.permission === "denied") {
+      setError(t("notifications.pushDenied"));
+      return;
+    }
+    if (Notification.permission !== "granted") {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setError(t("notifications.pushNotGranted"));
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      const ready = registration.active ? registration : await navigator.serviceWorker.ready;
+      const created = await ready.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+      const res = await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subscription: created.toJSON() }),
+      });
+      if (!res.ok) throw new Error("subscribe failed");
+      setSubscription(created);
+      setMessage(t("notifications.pushEnabled"));
+    } catch {
+      setError(t("notifications.pushEnableFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disablePush() {
+    if (!subscription) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      // Tell the server first: a browser-only unsubscribe would leave a dead endpoint behind.
+      await fetch("/api/push/unsubscribe", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
+      await subscription.unsubscribe().catch(() => {});
+      setSubscription(null);
+      setMessage(t("notifications.pushDisabled"));
+    } catch {
+      setError(t("notifications.pushDisableFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTestPush() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/push/send-test", { method: "POST" });
+      if (!res.ok) throw new Error("send-test failed");
+      const data = (await res.json()) as { sent: number; failed: number };
+      setMessage(t("notifications.testPushResult", { sent: data.sent, failed: data.failed }));
+    } catch {
+      setError(t("notifications.testPushFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTestBell() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/push/send-test-bell", { method: "POST" });
+      if (!res.ok) throw new Error("send-test-bell failed");
+      setMessage(t("notifications.testBellSent"));
+    } catch {
+      setError(t("notifications.testBellFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function generateVapid() {
+    const email = vapidEmail.trim();
+    if (!email) return;
+    const confirmed = await confirm({
+      title: t("profile.vapidRegenerate"),
+      description: t("profile.vapidGenerateConfirm"),
+      confirmLabel: t("profile.vapidRegenerate"),
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/push/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subject: email }),
+      });
+      if (!res.ok) throw new Error("generate failed");
+      const data = (await res.json()) as { publicKey: string };
+      setVapidKey(data.publicKey);
+      setVapidSubjectEmail(email);
+      // The server dropped every subscription: this browser's one is tied to the old keys.
+      if (subscription) {
+        await subscription.unsubscribe().catch(() => {});
+        setSubscription(null);
+      }
+      setMessage(t("profile.vapidGeneratedSuccess"));
+    } catch {
+      setError(t("notifications.pushEnableFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteVapid() {
+    const confirmed = await confirm({
+      title: t("profile.vapidDelete"),
+      description: t("profile.vapidDeleteConfirm"),
+      confirmLabel: t("profile.vapidDelete"),
+      danger: true,
+    });
+    if (!confirmed) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/push/delete-vapid", { method: "POST" });
+      if (!res.ok) throw new Error("delete failed");
+      setVapidKey(null);
+      setVapidSubjectEmail(null);
+      if (subscription) {
+        await subscription.unsubscribe().catch(() => {});
+        setSubscription(null);
+      }
+      setMessage(t("profile.vapidDeletedSuccess"));
+    } catch {
+      setError(t("notifications.pushDisableFailed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveShoutrrr() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/profile/notifications", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ shoutrrrUrl: shoutrrrUrl.trim() || null }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      setMessage(t("common.saved"));
+    } catch {
+      setError(t("common.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-semibold text-lg">{t("profile.pushTitle")}</h2>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {subscription ? (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy}
+            onClick={() => void disablePush()}
+          >
+            {t("profile.pushDisable")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy || !supported}
+            onClick={() => void enablePush()}
+          >
+            {t("profile.pushEnable")}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy || !vapidKey}
+          onClick={() => void sendTestPush()}
+        >
+          {t("profile.pushTest")}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          onClick={() => void sendTestBell()}
+        >
+          {t("profile.bellTest")}
+        </button>
+      </div>
+      {!supported && (
+        <p className="text-base-content/60 text-xs">{t("notifications.pushRequireHttps")}</p>
+      )}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-base-content/60 text-sm">
+          {vapidKey
+            ? t("profile.vapidConfiguredFor", { email: vapidSubjectEmail || "-" })
+            : t("profile.vapidNotConfigured")}
+        </p>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-base-content/60">{t("profile.vapidEmail")}</span>
+          <input
+            className="input w-full max-w-sm"
+            type="email"
+            value={vapidEmail}
+            onChange={(event) => setVapidEmail(event.target.value)}
+            placeholder="name@example.com"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy || !vapidEmail.trim()}
+            onClick={() => void generateVapid()}
+          >
+            {vapidKey ? t("profile.vapidRegenerate") : t("profile.vapidGenerate")}
+          </button>
+          {vapidKey && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm text-error"
+              disabled={busy}
+              onClick={() => void deleteVapid()}
+            >
+              {t("profile.vapidDelete")}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <label className="flex flex-col gap-1.5 text-sm">
+        <span className="text-base-content/60">{t("profile.shoutrrr")}</span>
+        <input
+          className="input w-full max-w-xl font-mono text-xs"
+          value={shoutrrrUrl}
+          onChange={(event) => setShoutrrrUrl(event.target.value)}
+          placeholder={MASK}
+          autoComplete="off"
+        />
+        <span className="text-base-content/50 text-xs">{t("profile.shoutrrrHint")}</span>
+      </label>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm self-start"
+        disabled={busy}
+        onClick={() => void saveShoutrrr()}
+      >
+        {t("profile.shoutrrrSave")}
+      </button>
+
+      {message && (
+        <p role="status" className="text-success text-sm">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-error text-sm">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

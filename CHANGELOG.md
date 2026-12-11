@@ -5,6 +5,11 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Push and shoutrrr channels, as in FinApp**: notifications can now also be delivered as
+  browser web-push (per-user VAPID keys generated in the profile, subscriptions managed there,
+  service worker included) and to shoutrrr targets (webhooks and services, via the CLI baked
+  into the image with a pinned checksum). The image-update and status-down sources deliver to
+  all three channels; test push and test bell buttons live in the profile too.
 - **Real notifications, as in FinApp**: a notifications table (message keys + params, so the
   bell speaks the reader's language), `notifyUser` with unread-duplicate suppression, and a
   working header bell — unread badge polled every minute, list on open, mark-read on open with

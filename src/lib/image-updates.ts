@@ -89,6 +89,7 @@ export async function checkContainerUpdate(
       params: { image },
       href,
       dedupeKey: `image:${conn.id}:${containerId}`,
+      channels: ["bell", "push", "shoutrrr"],
     });
   }
 

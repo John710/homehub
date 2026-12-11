@@ -128,6 +128,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
           params: { label: item.label || item.url },
           href: `/p/${pageRow.slug}#w_${row.id}`,
           dedupeKey: `status:${row.id}:${item.url}`,
+          channels: ["bell", "push", "shoutrrr"],
         });
       }
     }

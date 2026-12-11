@@ -1,17 +1,21 @@
 /**
- * HomeHub — raising a panel notification (the header bell).
+ * HomeHub — raising a panel notification, as in FinApp: in-app bell, web-push and shoutrrr.
  *
- * Notifications store message keys plus their parameters, not rendered text, so the bell
- * speaks the reader's language whatever the server's was when the event happened. A
- * `dedupeKey` collapses repeats while a matching notification is still unread (a new image
- * every six hours must not become forty bells): the caller passes one per subject, and a
- * second identical raise is dropped until the first is read.
+ * The bell row stores message keys plus their parameters, so the list speaks the reader's
+ * language; the push and shoutrrr channels need finished text, rendered here from the base
+ * (Russian) catalog — a background job has no request locale to read. A `dedupeKey` collapses
+ * repeats while a matching notification is still unread, across every channel.
  */
 
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { notification } from "@/db/schema";
+import { notification, user } from "@/db/schema";
+import { sendPushToAll } from "@/lib/push";
+import { sendShoutrrr } from "@/lib/shoutrrr";
+import ruMessages from "../../messages/ru.json";
+
+export type NotificationChannel = "bell" | "push" | "shoutrrr";
 
 export interface NewNotification {
   /** What raised it ("image_update", "status_down", …) — picks the bell's icon. */
@@ -26,10 +30,36 @@ export interface NewNotification {
   href?: string;
   /** Repeat-collapse key per user (see the module note). */
   dedupeKey?: string;
+  /** Delivery channels; the caller picks (FinApp: bell + push + shoutrrr for important ones). */
+  channels?: NotificationChannel[];
 }
 
-/** Raises a notification for a user. Returns false when an unread twin already stands. */
-export async function notifyUser(userId: string, input: NewNotification): Promise<boolean> {
+/** Renders a message key from the base catalog with `{param}` substitution (push/shoutrrr text). */
+function renderText(key: string, params?: Record<string, string | number>): string {
+  let node: unknown = ruMessages;
+  for (const part of key.split(".")) {
+    node =
+      node !== null && typeof node === "object"
+        ? (node as Record<string, unknown>)[part]
+        : undefined;
+  }
+  const template = typeof node === "string" ? node : key;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    params && name in params ? String(params[name]) : match,
+  );
+}
+
+/**
+ * Raises a notification for a user across the channels asked for.
+ * Returns which channels delivered (false for all when an unread twin already stands).
+ */
+export async function notifyUser(
+  userId: string,
+  input: NewNotification,
+): Promise<{ bell: boolean; push: boolean; shoutrrr: boolean }> {
+  const result = { bell: false, push: false, shoutrrr: false };
+  const channels = input.channels ?? ["bell"];
+
   if (input.dedupeKey) {
     const [existing] = await db
       .select({ id: notification.id })
@@ -42,20 +72,62 @@ export async function notifyUser(userId: string, input: NewNotification): Promis
         ),
       )
       .limit(1);
-    if (existing) return false;
+    if (existing) return result;
   }
 
-  await db.insert(notification).values({
-    id: randomUUID(),
-    userId,
-    type: input.type,
-    titleKey: input.titleKey,
-    paramsJson: JSON.stringify(input.params ?? {}),
-    bodyKey: input.bodyKey ?? null,
-    href: input.href ?? null,
-    dedupeKey: input.dedupeKey ?? null,
-    readAt: null,
-    createdAt: new Date(),
-  });
-  return true;
+  const title = renderText(input.titleKey, input.params);
+  const text = input.bodyKey ? renderText(input.bodyKey, input.params) : title;
+
+  try {
+    if (channels.includes("bell")) {
+      await db.insert(notification).values({
+        id: randomUUID(),
+        userId,
+        type: input.type,
+        titleKey: input.titleKey,
+        paramsJson: JSON.stringify(input.params ?? {}),
+        bodyKey: input.bodyKey ?? null,
+        href: input.href ?? null,
+        dedupeKey: input.dedupeKey ?? null,
+        readAt: null,
+        createdAt: new Date(),
+      });
+      result.bell = true;
+    }
+  } catch (err) {
+    console.warn(err, "Bell notification failed");
+  }
+
+  try {
+    if (channels.includes("push")) {
+      const payload = JSON.stringify({
+        title,
+        body: text,
+        tag: `${input.type}-${input.dedupeKey ?? Date.now()}`,
+        data: { url: input.href ?? "/" },
+      });
+      await sendPushToAll(userId, payload);
+      result.push = true;
+    }
+  } catch (err) {
+    console.warn(err, "Push notification failed");
+  }
+
+  try {
+    if (channels.includes("shoutrrr")) {
+      const [row] = await db
+        .select({ shoutrrrUrl: user.shoutrrrUrl })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1);
+      if (row?.shoutrrrUrl) {
+        await sendShoutrrr(row.shoutrrrUrl, { title: `HomeHub: ${title}`, message: text });
+        result.shoutrrr = true;
+      }
+    }
+  } catch (err) {
+    console.warn(err, "Shoutrrr notification failed");
+  }
+
+  return result;
 }
