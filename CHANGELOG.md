@@ -5,6 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Proxmox token shorthand tolerated**: a secret pasted as `user@realm!id=secret` (the
+  value Proxmox shows, without the `PVEAPIToken=` prefix) now gets the prefix added by
+  the client instead of a 401.
 - **Second 3x-ui widget, and grouped pickers**: the picker now shows one 3x-ui card
   opening into the panel widget and a new traffic widget (total-speed chart with
   sent/received rates, period average and cumulative totals, plus a connections chart

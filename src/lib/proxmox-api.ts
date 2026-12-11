@@ -3,18 +3,33 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
-import { connectionJson } from "@/lib/connection-http";
-import { normalizeProxmoxResources, type ProxmoxResource } from "@/lib/proxmox";
+import { decryptSecret } from "@/lib/crypto";
+import { httpRequest } from "@/lib/http";
+import {
+  normalizeProxmoxResources,
+  type ProxmoxResource,
+  proxmoxAuthorization,
+} from "@/lib/proxmox";
+import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
 /** Node and guest list of the cluster behind a Proxmox connection. */
 export async function fetchProxmoxResources(conn: ConnectionRow): Promise<ProxmoxResource[]> {
-  const answer = await connectionJson<{ data?: unknown }>(
-    conn,
-    "/api2/json/cluster/resources",
-    "GET",
-    1024 * 1024,
-  );
-  return normalizeProxmoxResources(answer?.data);
+  const extra = safeJson(conn.extraJson);
+  const headerName =
+    typeof extra.headerName === "string" && extra.headerName ? extra.headerName : "Authorization";
+  const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
+  const target = new URL("/api2/json/cluster/resources", conn.baseUrl).toString();
+  const res = await httpRequest(target, {
+    headers: { [headerName]: proxmoxAuthorization(secret) },
+    timeoutMs: 12_000,
+    maxBytes: 1024 * 1024,
+    insecureTls: extra.allowInsecureTls === true,
+  });
+  if (res.status >= 400) {
+    throw new Error(`Proxmox HTTP ${res.status}`);
+  }
+  const parsed = JSON.parse(res.text || "{}") as { data?: unknown };
+  return normalizeProxmoxResources(parsed.data);
 }

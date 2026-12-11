@@ -6,7 +6,7 @@ import {
   normalizeImmichPeople,
 } from "@/lib/immich";
 import { normalizeOpenwrtBoard } from "@/lib/openwrt";
-import { normalizeProxmoxResources } from "@/lib/proxmox";
+import { normalizeProxmoxResources, proxmoxAuthorization } from "@/lib/proxmox";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
 
 /**
@@ -37,6 +37,18 @@ describe("normalizeProxmoxResources", () => {
     assert.equal(out[1].mem, 5);
     assert.deepEqual(normalizeProxmoxResources({ data: [] }), []);
     assert.deepEqual(normalizeProxmoxResources(undefined), []);
+  });
+
+  it("adds the PVEAPIToken= prefix when the paste lacks it", () => {
+    assert.equal(
+      proxmoxAuthorization("PVEAPIToken=root@pam!homehub=secret"),
+      "PVEAPIToken=root@pam!homehub=secret",
+    );
+    assert.equal(
+      proxmoxAuthorization("root@pam!homehub=secret"),
+      "PVEAPIToken=root@pam!homehub=secret",
+    );
+    assert.equal(proxmoxAuthorization("bare-secret-uuid"), "bare-secret-uuid");
   });
 });
 
