@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The database is a choice, not a lock-in**: SQLite stays the default (zero-config), and
+  `postgres://…` or `mysql://…` in `DATABASE_URL` run the same app on PostgreSQL or MariaDB —
+  schema copies and migration sets per dialect, chosen by the URL scheme.
+
 ## [0.5.0] — 2026-12-11
 
 ### Changed

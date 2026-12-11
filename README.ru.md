@@ -74,7 +74,8 @@ docker compose up -d --build
 контейнер генерирует их при первом запуске и сохраняет в `./data` (переживают
 перезапуск). Файл `.env` необязателен; при необходимости скопируйте
 `.env.example` → `.env` и настройте `BASE_URL`, `HOST_PORT`,
-OIDC и SSRF-allowlist.
+OIDC и SSRF-allowlist. База данных по умолчанию — SQLite; укажите в
+`DATABASE_URL` PostgreSQL или MySQL/MariaDB, чтобы работать на одной из них.
 
 > `BASE_URL` должен совпадать с адресом, по которому открывают панель:
 > better-auth сверяет origin запросов.

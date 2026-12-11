@@ -74,7 +74,8 @@ that they create invite links for others (Settings) and connect services
 Secrets (`AUTH_SECRET`, `APP_ENCRYPTION_KEY`) are optional: if unset, the
 container generates them on first start and keeps them in `./data` (they survive
 restarts). `.env` is optional; if needed, copy `.env.example` → `.env` and set
-`BASE_URL`, `HOST_PORT`, OIDC and the SSRF allowlist.
+`BASE_URL`, `HOST_PORT`, OIDC and the SSRF allowlist. The database is SQLite by
+default; point `DATABASE_URL` at PostgreSQL or MySQL/MariaDB to run on either instead.
 
 > `BASE_URL` must match the address the dashboard is opened at: better-auth
 > checks the request origin.
