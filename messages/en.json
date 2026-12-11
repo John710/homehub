@@ -100,6 +100,9 @@
       "system": "System"
     }
   },
+  "locale": {
+    "name": "English"
+  },
   "profile": {
     "title": "Profile",
     "subtitle": "Your account details",

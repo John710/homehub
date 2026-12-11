@@ -1,6 +1,7 @@
 import { LayoutGrid } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { localeNames } from "@/i18n/locale-names";
 import { Link } from "@/i18n/navigation";
 import type { PageSummary } from "@/lib/pages";
 import { CommandPalette, CommandPaletteButton } from "./command-palette";
@@ -19,6 +20,7 @@ export async function SiteHeader({
   pages?: PageSummary[];
 }) {
   const t = await getTranslations();
+  const names = await localeNames();
 
   return (
     <header className="sticky top-0 z-20 border-base-300 border-b bg-base-100/85 backdrop-blur">
@@ -36,7 +38,7 @@ export async function SiteHeader({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <CommandPaletteButton />
           <NotificationBell />
-          <ProfileMenu name={name} image={image} />
+          <ProfileMenu name={name} image={image} names={names} />
           <ThemeToggle />
         </div>
       </div>

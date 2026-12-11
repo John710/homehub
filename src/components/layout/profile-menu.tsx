@@ -21,7 +21,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Tooltip } from "@/components/tooltip";
-import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/remember-locale";
 import { routing } from "@/i18n/routing";
@@ -29,7 +28,16 @@ import { ISSUES_URL, REPOSITORY_URL } from "@/lib/app-version";
 import { useDismissable } from "@/lib/use-dismissable";
 import { cn } from "@/lib/utils";
 
-export function ProfileMenu({ name, image }: { name: string; image?: string | null }) {
+export function ProfileMenu({
+  name,
+  image,
+  names,
+}: {
+  name: string;
+  image?: string | null;
+  /** Language names in their own language, from the server (i18n/locale-names). */
+  names?: Record<string, string>;
+}) {
   const t = useTranslations();
   const activeLocale = useLocale();
   const router = useRouter();
@@ -158,7 +166,7 @@ export function ProfileMenu({ name, image }: { name: string; image?: string | nu
                         )}
                         aria-current={code === activeLocale ? "true" : undefined}
                       >
-                        {LOCALE_NAMES[code] ?? code}
+                        {names?.[code] ?? code}
                         {code === activeLocale && <Check className="size-4" aria-hidden="true" />}
                       </button>
                     </li>
