@@ -8,9 +8,11 @@
  * migrations in drizzle/, drizzle-pg/, drizzle-mysql/).
  */
 
+import { env } from "@/lib/env";
+
 export type Dialect = "sqlite" | "pg" | "mysql";
 
-export const databaseUrl = process.env.DATABASE_URL ?? "file:./data/homehub.db";
+export const databaseUrl = env.DATABASE_URL;
 
 export function dialectOf(url: string | undefined): Dialect {
   if (!url) return "sqlite";
@@ -19,4 +21,4 @@ export function dialectOf(url: string | undefined): Dialect {
   return "sqlite";
 }
 
-export const dialect: Dialect = dialectOf(process.env.DATABASE_URL);
+export const dialect: Dialect = dialectOf(env.DATABASE_URL);
