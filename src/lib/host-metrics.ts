@@ -11,6 +11,7 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { connectionJson } from "@/lib/connection-http";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
+import { checkAgentHost } from "@/lib/notify-sources";
 import type { DiskUsage } from "@/lib/system-metrics";
 import { recordSystemStat } from "@/lib/system-stats";
 
@@ -88,8 +89,9 @@ export async function sampleHostStats(): Promise<void> {
     .where(eq(integrationConnection.providerId, AGENT_PROVIDER_ID));
 
   for (const conn of connections) {
+    let metrics: HostMetrics | null = null;
     try {
-      const metrics = await fetchHostMetrics(conn);
+      metrics = await fetchHostMetrics(conn);
       await recordSystemStat(conn.id, {
         cpuPercent: metrics.cpuPercent,
         memPercent: metrics.memPercent,
@@ -97,6 +99,10 @@ export async function sampleHostStats(): Promise<void> {
       });
     } catch {
       // The host is unavailable right now; the next tick will retry.
+      metrics = null;
     }
+    // The watcher counts consecutive failures (a host rings only once truly gone)
+    // and latches full disks; it never throws into the sampler.
+    await checkAgentHost(conn, metrics).catch(() => {});
   }
 }

@@ -29,3 +29,4 @@ export const statusSample = schema.statusSample;
 export const imageUpdate = schema.imageUpdate;
 export const notification = schema.notification;
 export const pushSubscription = schema.pushSubscription;
+export const notificationState = schema.notificationState;

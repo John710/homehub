@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  budgetLevel,
+  certStage,
+  certStageWorsened,
+  daysUntil,
+  describeUserAgent,
+  type HaWatchEntity,
+  haBatteryLevel,
+  isHaBatteryLow,
+  isHaCritical,
+  isHaUnavailable,
+  latchStep,
+  loginFingerprint,
+  parseDhcpLeases,
+} from "@/lib/notify-rules";
+import {
+  isNotificationEnabled,
+  isNotificationType,
+  NOTIFICATION_SOURCES,
+  parseNotificationPrefs,
+  resolveNotificationPrefs,
+} from "@/lib/notify-types";
+
+/**
+ * The notification watchers' decision rules: thresholds, latches and the preferences
+ * catalogue the profile switches are built from. Pure logic — the fetching stays in
+ * lib/notify-sources.ts and is exercised by the watchers themselves.
+ */
+
+function entity(partial: Partial<HaWatchEntity>): HaWatchEntity {
+  return {
+    entityId: "sensor.room_battery",
+    name: "Room battery",
+    state: "50",
+    domain: "sensor",
+    deviceClass: null,
+    attributes: {},
+    ...partial,
+  };
+}
+
+describe("notification prefs catalogue", () => {
+  it("has unique types in known groups", () => {
+    const types = NOTIFICATION_SOURCES.map((entry) => entry.type);
+    assert.equal(new Set(types).size, types.length);
+    assert.ok(isNotificationType("disk_full"));
+    assert.equal(isNotificationType("test"), false);
+  });
+
+  it("defaults every switch on and honors an explicit off", () => {
+    const resolved = resolveNotificationPrefs({});
+    assert.equal(resolved.disk_full, true);
+    const prefs = parseNotificationPrefs('{"disk_full":false,"image_update":true}');
+    assert.equal(isNotificationEnabled(prefs, "disk_full"), false);
+    assert.equal(isNotificationEnabled(prefs, "image_update"), true);
+    assert.equal(isNotificationEnabled(prefs, "something_new"), true);
+    assert.equal(isNotificationEnabled(prefs, "test"), true);
+  });
+
+  it("survives garbage in the stored JSON", () => {
+    assert.deepEqual(parseNotificationPrefs("not json"), {});
+    assert.deepEqual(parseNotificationPrefs(null), {});
+    assert.deepEqual(parseNotificationPrefs("[1,2]"), {});
+    assert.deepEqual(parseNotificationPrefs('{"disk_full":"yes"}'), {});
+  });
+});
+
+describe("latchStep", () => {
+  it("fires once on the rising edge and re-arms when the condition clears", () => {
+    assert.deepEqual(latchStep(false, true), { fire: true, alerted: true });
+    assert.deepEqual(latchStep(true, true), { fire: false, alerted: true });
+    assert.deepEqual(latchStep(true, false), { fire: false, alerted: false });
+    assert.deepEqual(latchStep(false, false), { fire: false, alerted: false });
+  });
+});
+
+describe("certStage", () => {
+  it("stages by days left and only worsens upward", () => {
+    assert.equal(certStage(30), "ok");
+    assert.equal(certStage(14), "warn");
+    assert.equal(certStage(3), "critical");
+    assert.equal(certStage(0), "expired");
+    assert.equal(certStage(null), "ok");
+    assert.equal(certStageWorsened("warn", "critical"), true);
+    assert.equal(certStageWorsened("critical", "warn"), false);
+    assert.equal(certStageWorsened("warn", "warn"), false);
+  });
+});
+
+describe("home assistant entity rules", () => {
+  it("flags critical binary sensors only when tripped", () => {
+    const leak = entity({
+      domain: "binary_sensor",
+      deviceClass: "moisture",
+      state: "on",
+    });
+    assert.equal(isHaCritical(leak), true);
+    assert.equal(isHaCritical({ ...leak, state: "off" }), false);
+    assert.equal(isHaCritical({ ...leak, deviceClass: "opening" }), false);
+  });
+
+  it("reads the battery from the state or the attribute", () => {
+    const sensor = entity({ deviceClass: "battery", state: "12" });
+    assert.equal(haBatteryLevel(sensor), 12);
+    assert.equal(isHaBatteryLow(sensor), true);
+    const tracker = entity({
+      domain: "device_tracker",
+      state: "home",
+      attributes: { battery_level: 9 },
+    });
+    assert.equal(haBatteryLevel(tracker), 9);
+    assert.equal(isHaBatteryLow(entity({ deviceClass: "battery", state: "unknown" })), false);
+    assert.equal(isHaBatteryLow(entity({ deviceClass: "battery", state: "80" })), false);
+  });
+
+  it("treats unavailable and unknown alike", () => {
+    assert.equal(isHaUnavailable(entity({ state: "unavailable" })), true);
+    assert.equal(isHaUnavailable(entity({ state: "unknown" })), true);
+    assert.equal(isHaUnavailable(entity({ state: "21.5" })), false);
+  });
+});
+
+describe("finapp budget and due-date rules", () => {
+  it("crosses warn at 80 and over at 100", () => {
+    assert.equal(budgetLevel(79.9), "ok");
+    assert.equal(budgetLevel(80), "warn");
+    assert.equal(budgetLevel(100), "over");
+    assert.equal(budgetLevel(140), "over");
+  });
+
+  it("counts whole calendar days until a due date", () => {
+    const now = new Date(2026, 11, 11, 18, 30);
+    assert.equal(daysUntil("2026-12-11", now), 0);
+    assert.equal(daysUntil("2026-12-12", now), 1);
+    assert.equal(daysUntil("2026-12-20", now), 9);
+    assert.equal(daysUntil("2026-12-10", now), -1);
+    assert.equal(daysUntil("20.12.2026", now), null);
+  });
+});
+
+describe("login fingerprints", () => {
+  it("are stable for the same sign-in and differ across devices", () => {
+    const ua = "Mozilla/5.0 Chrome/120 Windows";
+    assert.equal(loginFingerprint("192.168.1.5", ua), loginFingerprint("192.168.1.5", ua));
+    assert.notEqual(loginFingerprint("192.168.1.5", ua), loginFingerprint("192.168.1.6", ua));
+    assert.match(describeUserAgent(ua), /Chrome/);
+    assert.equal(describeUserAgent(""), "—");
+  });
+});
+
+describe("parseDhcpLeases", () => {
+  it("normalizes mac/hostname spellings and drops junk", () => {
+    const leases = parseDhcpLeases([
+      { mac: "AA:BB:CC:DD:EE:FF", ip: "192.168.1.50", hostname: "phone" },
+      { mac: "aa:bb:cc:dd:ee:00", ip: "192.168.1.51", host: "laptop" },
+      { ip: "192.168.1.52" },
+      "junk",
+    ]);
+    assert.equal(leases.length, 2);
+    assert.equal(leases[0].mac, "aa:bb:cc:dd:ee:ff");
+    assert.equal(leases[1].hostname, "laptop");
+  });
+});

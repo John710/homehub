@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { systemStat } from "@/db/schema";
+import { checkLocalDisks } from "@/lib/notify-sources";
 import { type DiskUsage, readSystemMetrics } from "@/lib/system-metrics";
 
 /** At most one write per this interval (dedup between the widget and the scheduler). */
@@ -93,4 +94,6 @@ export async function sampleSystemStat(): Promise<void> {
     memPercent: metrics.memPercent,
     disks: metrics.disks,
   });
+  // A full local disk rings the administrators (latched in lib/notify-sources.ts).
+  await checkLocalDisks(metrics.disks).catch(() => {});
 }

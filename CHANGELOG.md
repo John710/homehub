@@ -5,6 +5,17 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Every notification source, with per-source switches**: the watchers now also ring on a
+  container that stopped, a status check recovering or turning slow, a certificate expiring
+  (14 days, again at 3 and on expiry), a HomeBro host going silent or a disk filling past
+  90% (local host included), Home Assistant sensors going unavailable, running low on
+  battery, tripping leak/gas/smoke, and trackers arriving/leaving home, FinApp budgets at
+  80% and over 100%, negative accounts and debts due today/tomorrow, Familee birthdays a
+  day ahead, account-security events (new-device sign-in, new user, password change, 2FA
+  off), Proxmox nodes and guests stopping, a new MAC in the OpenWrt DHCP leases, and a new
+  HomeHub release. Sources ring on the transition and re-arm when the condition clears
+  (a new `notification_state` table remembers the edges across restarts), and the profile
+  gained a grouped switchboard to mute any of them.
 - **Push and shoutrrr channels, as in FinApp**: notifications can now also be delivered as
   browser web-push (per-user VAPID keys generated in the profile, subscriptions managed there,
   service worker included) and to shoutrrr targets (webhooks and services, via the CLI baked

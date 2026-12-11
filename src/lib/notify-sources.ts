@@ -1,0 +1,1033 @@
+/**
+ * HomeHub — the background notification watchers.
+ *
+ * One tick runs every source that has no poll of its own yet: Home Assistant entities,
+ * containers stopping, FinApp budgets/debts, Familee birthdays, Proxmox, OpenWrt DHCP,
+ * account security, and a new HomeHub release. The status/widget services ring their own
+ * sources where they already poll (uptime-service, host-metrics, image-updates).
+ *
+ * Every source follows the same discipline: ring on the transition (or the rising edge of
+ * a level), stay quiet while the condition holds, and re-arm when it clears. The memory
+ * lives in notification_state (lib/notify-state.ts) so a restart does not re-ring or lose
+ * the edge; the pure thresholds live in lib/notify-rules.ts. A source that cannot be read
+ * (service down, shape changed) is skipped silently — the next tick retries.
+ */
+
+import { and, eq, gt, inArray, or } from "drizzle-orm";
+import { db } from "@/db";
+import { account, integrationConnection, page, session, user, widget } from "@/db/schema";
+import { APP_VERSION, isNewer } from "@/lib/app-version";
+import { connectionJson } from "@/lib/connection-http";
+import { decryptSecret } from "@/lib/crypto";
+import { listContainers } from "@/lib/docker-api";
+import type { HostMetrics } from "@/lib/host-metrics";
+import { AGENT_PROVIDER_ID } from "@/lib/infra";
+import { type NewNotification, notifyUser } from "@/lib/notify";
+import {
+  budgetLevel,
+  type CertStage,
+  certStage,
+  certStageWorsened,
+  type DhcpLease,
+  DISK_ALERT_PERCENT,
+  daysUntil,
+  describeUserAgent,
+  HA_UNAVAILABLE_AFTER_MS,
+  type HaWatchEntity,
+  HOST_DOWN_AFTER_FAILURES,
+  haBatteryLevel,
+  isHaBatteryLow,
+  isHaCritical,
+  isHaUnavailable,
+  latchStep,
+  loginFingerprint,
+  parseDhcpLeases,
+} from "@/lib/notify-rules";
+import { getNotifyState, setNotifyState } from "@/lib/notify-state";
+import { fetchLatestReleaseVersion } from "@/lib/release-check";
+import type { DiskUsage } from "@/lib/system-metrics";
+import { safeJson } from "@/lib/tenant";
+
+type ConnectionRow = typeof integrationConnection.$inferSelect;
+
+/** Every real source delivers to all three channels (bell + web-push + shoutrrr). */
+const ALL_CHANNELS: NewNotification["channels"] = ["bell", "push", "shoutrrr"];
+
+const FINAPP_POLL_MS = 15 * 60_000;
+const FAMILEE_POLL_MS = 6 * 60 * 60_000;
+const PROXMOX_POLL_MS = 5 * 60_000;
+const OPENWRT_POLL_MS = 15 * 60_000;
+
+// ── Shared helpers ─────────────────────────────────────────────────────────────────────────────
+
+/** The host part of a connection's base URL — connections carry no display name. */
+function hostLabel(conn: ConnectionRow): string {
+  try {
+    return new URL(conn.baseUrl).host;
+  } catch {
+    return conn.providerId;
+  }
+}
+
+/** Formats a money amount the way the finapp widgets do, for notification params. */
+function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("ru-RU", { style: "currency", currency }).format(value);
+  } catch {
+    return `${value} ${currency}`;
+  }
+}
+
+/** The administrators — the audience of instance-wide events (a new user, a new release). */
+async function adminIds(): Promise<string[]> {
+  const rows = await db.select({ id: user.id }).from(user).where(eq(user.role, "admin"));
+  return rows.map((row) => row.id);
+}
+
+/** Raises one notification for every administrator, best-effort per recipient. */
+async function notifyAdmins(input: NewNotification): Promise<void> {
+  for (const id of await adminIds()) {
+    await notifyUser(id, input);
+  }
+}
+
+/** True (and re-stamps) when this watcher's throttle window has passed. */
+async function due(key: string, intervalMs: number): Promise<boolean> {
+  const state = await getNotifyState<{ at?: number }>(key);
+  const now = Date.now();
+  if (state?.at && now - state.at < intervalMs) return false;
+  await setNotifyState(key, { at: now });
+  return true;
+}
+
+/**
+ * A deep link to the first widget of `types` (optionally matching its config) on the user's
+ * pages — where a notification about that thing can be opened. Null when there is none.
+ */
+async function widgetHref(
+  userId: string,
+  types: string[],
+  match?: (config: Record<string, unknown>) => boolean,
+): Promise<string | null> {
+  const rows = await db
+    .select({ widget, slug: page.slug })
+    .from(widget)
+    .innerJoin(page, eq(widget.pageId, page.id))
+    .where(and(eq(page.userId, userId), inArray(widget.type, types)));
+  for (const row of rows) {
+    if (!match || match(safeJson(row.widget.configJson))) {
+      return `/p/${row.slug}#w_${row.widget.id}`;
+    }
+  }
+  return rows[0] ? `/p/${rows[0].slug}#w_${rows[0].widget.id}` : null;
+}
+
+/** Runs one watcher, swallowing its failure so the others (and the tick) carry on. */
+async function guard(run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch {
+    // A source that cannot be read right now is retried on the next tick.
+  }
+}
+
+// ── Hosts: agent down and disks full (called from the metrics samplers) ─────────────────────
+
+/** Disks of one host over the alert percent, latched per mount. */
+async function checkDisks(
+  scope: string,
+  host: string,
+  disks: DiskUsage[],
+  notify: (input: NewNotification) => Promise<unknown>,
+): Promise<void> {
+  for (const disk of disks) {
+    const key = `disk:${scope}:${disk.mount}`;
+    const prev = await getNotifyState<{ alerted?: boolean }>(key);
+    const step = latchStep(prev?.alerted ?? false, disk.percent >= DISK_ALERT_PERCENT);
+    if (step.fire) {
+      await notify({
+        type: "disk_full",
+        titleKey: "notifications.items.diskFull",
+        bodyKey: "notifications.items.diskFullBody",
+        params: { host, mount: disk.mount, percent: Math.round(disk.percent) },
+        dedupeKey: key,
+        channels: ALL_CHANNELS,
+      });
+    }
+    if (prev?.alerted !== step.alerted) await setNotifyState(key, { alerted: step.alerted });
+  }
+}
+
+/**
+ * One agent poll result: metrics present (the host is alive — check its disks, forget the
+ * failures) or null (the poll failed — count it, and ring once it is really gone).
+ */
+export async function checkAgentHost(
+  conn: ConnectionRow,
+  metrics: HostMetrics | null,
+): Promise<void> {
+  const key = `host:${conn.id}`;
+  if (metrics) {
+    await setNotifyState(key, { failures: 0, alerted: false });
+    await checkDisks(conn.id, hostLabel(conn), metrics.disks, (input) =>
+      notifyUser(conn.userId, input),
+    );
+    return;
+  }
+  const prev = await getNotifyState<{ failures?: number; alerted?: boolean }>(key);
+  const failures = (prev?.failures ?? 0) + 1;
+  const alerted = prev?.alerted ?? false;
+  if (!alerted && failures >= HOST_DOWN_AFTER_FAILURES) {
+    await notifyUser(conn.userId, {
+      type: "host_down",
+      titleKey: "notifications.items.hostDown",
+      bodyKey: "notifications.items.hostDownBody",
+      params: { host: hostLabel(conn) },
+      dedupeKey: key,
+      channels: ALL_CHANNELS,
+    });
+    await setNotifyState(key, { failures, alerted: true });
+  } else if (prev?.failures !== failures || prev?.alerted !== alerted) {
+    await setNotifyState(key, { failures, alerted });
+  }
+}
+
+/** The local host's disks (its owner is the panel, so the administrators ring). */
+export async function checkLocalDisks(disks: DiskUsage[]): Promise<void> {
+  await checkDisks("", "HomeHub", disks, notifyAdmins);
+}
+
+// ── Status widgets: recovery, slowness, certificates (called from uptime-service) ───────────
+
+/** A status check that just came back from down. */
+export async function notifyStatusUp(input: {
+  userId: string;
+  widgetId: string;
+  url: string;
+  label: string;
+  href: string;
+}): Promise<void> {
+  await notifyUser(input.userId, {
+    type: "status_up",
+    titleKey: "notifications.items.statusUp",
+    bodyKey: "notifications.items.statusUpBody",
+    params: { label: input.label },
+    href: input.href,
+    dedupeKey: `status-up:${input.widgetId}:${input.url}`,
+    channels: ALL_CHANNELS,
+  });
+}
+
+/** A status check whose latency just crossed into the degraded zone. */
+export async function notifyStatusSlow(input: {
+  userId: string;
+  widgetId: string;
+  url: string;
+  label: string;
+  href: string;
+  latencyMs: number;
+}): Promise<void> {
+  await notifyUser(input.userId, {
+    type: "status_slow",
+    titleKey: "notifications.items.statusSlow",
+    bodyKey: "notifications.items.statusSlowBody",
+    params: { label: input.label, latency: input.latencyMs },
+    href: input.href,
+    dedupeKey: `status-slow:${input.widgetId}:${input.url}`,
+    channels: ALL_CHANNELS,
+  });
+}
+
+/** A certificate that just entered a worse stage (warn at 14 days, critical at 3, expired). */
+export async function checkStatusCert(input: {
+  userId: string;
+  widgetId: string;
+  index: number;
+  label: string;
+  href: string;
+  days: number | null;
+}): Promise<void> {
+  const key = `cert:${input.widgetId}:${input.index}`;
+  const prev = await getNotifyState<{ stage?: CertStage }>(key);
+  const stage = certStage(input.days);
+  if (certStageWorsened(prev?.stage ?? "ok", stage) && input.days !== null) {
+    await notifyUser(input.userId, {
+      type: "cert_expiring",
+      titleKey:
+        stage === "expired"
+          ? "notifications.items.certExpired"
+          : "notifications.items.certExpiring",
+      bodyKey:
+        stage === "expired"
+          ? "notifications.items.certExpiredBody"
+          : "notifications.items.certExpiringBody",
+      params: { label: input.label, days: input.days },
+      href: input.href,
+      dedupeKey: `${key}:${stage}`,
+      channels: ALL_CHANNELS,
+    });
+  }
+  if (prev?.stage !== stage) await setNotifyState(key, { stage });
+}
+
+// ── Containers that stopped ──────────────────────────────────────────────────────────────────
+
+async function watchContainers(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(
+      or(
+        eq(integrationConnection.providerId, "docker"),
+        eq(integrationConnection.providerId, AGENT_PROVIDER_ID),
+      ),
+    );
+  if (connections.length === 0) return;
+
+  const widgets = await db.select().from(widget).where(eq(widget.type, "container"));
+
+  for (const conn of connections) {
+    const targets = new Set<string>();
+    for (const row of widgets) {
+      const config = safeJson(row.configJson);
+      if (config.connectionId !== conn.id) continue;
+      const items = Array.isArray(config.items) ? config.items : [];
+      for (const item of items) {
+        const id = (item as { id?: unknown } | null)?.id;
+        if (typeof id === "string" && id) targets.add(id);
+      }
+    }
+    if (targets.size === 0) continue;
+
+    let containers: Awaited<ReturnType<typeof listContainers>>;
+    try {
+      containers = await listContainers(conn);
+    } catch {
+      continue;
+    }
+
+    const key = `containers:${conn.id}`;
+    const prev = await getNotifyState<{ states?: Record<string, string> }>(key);
+    const current: Record<string, string> = {};
+    for (const container of containers) {
+      if (!targets.has(container.id)) continue;
+      current[container.id] = container.state;
+      // Was running last tick, is not now: it stopped under us (not a deploy we watched).
+      if (
+        prev?.states?.[container.id] === "running" &&
+        container.state !== "running" &&
+        container.state !== "unknown"
+      ) {
+        const href = await widgetHref(conn.userId, ["container"], (config) => {
+          const items = Array.isArray(config.items) ? config.items : [];
+          return items.some((item) => (item as { id?: unknown } | null)?.id === container.id);
+        });
+        await notifyUser(conn.userId, {
+          type: "container_down",
+          titleKey: "notifications.items.containerDown",
+          bodyKey: "notifications.items.containerDownBody",
+          params: { name: container.name || container.id.slice(0, 12), state: container.state },
+          href: href ?? undefined,
+          dedupeKey: `container-down:${conn.id}:${container.id}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+    }
+    await setNotifyState(key, { states: current });
+  }
+}
+
+// ── Home Assistant ────────────────────────────────────────────────────────────────────────────
+
+interface RawHaState {
+  entity_id?: string;
+  state?: string;
+  attributes?: Record<string, unknown> & {
+    friendly_name?: string;
+    device_class?: string;
+  };
+}
+
+function toWatchEntity(raw: RawHaState): HaWatchEntity | null {
+  const entityId = typeof raw.entity_id === "string" ? raw.entity_id : "";
+  if (!entityId) return null;
+  const attributes: Record<string, unknown> = {};
+  if (typeof raw.attributes?.battery_level === "number") {
+    attributes.battery_level = raw.attributes.battery_level;
+  }
+  return {
+    entityId,
+    name: raw.attributes?.friendly_name?.trim() || entityId,
+    state: typeof raw.state === "string" ? raw.state : "",
+    domain: entityId.split(".")[0] ?? "",
+    deviceClass:
+      typeof raw.attributes?.device_class === "string" && raw.attributes.device_class
+        ? raw.attributes.device_class
+        : null,
+    attributes,
+  };
+}
+
+interface HaEntityState {
+  since?: number | null;
+  unavailableAlerted?: boolean;
+  batteryAlerted?: boolean;
+  criticalAlerted?: boolean;
+  prevState?: string | null;
+}
+
+const HA_WIDGET_TYPES = [
+  "homeassistant-switch",
+  "homeassistant-sensor",
+  "homeassistant-list",
+  "homeassistant-icons",
+  "homeassistant-camera",
+];
+
+async function watchHomeAssistant(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "homeassistant"));
+  const now = Date.now();
+
+  for (const conn of connections) {
+    let raw: RawHaState[];
+    try {
+      raw = await connectionJson<RawHaState[]>(conn, "/api/states", "GET", 4 * 1024 * 1024);
+    } catch {
+      continue;
+    }
+    const href = await widgetHref(conn.userId, HA_WIDGET_TYPES);
+    const entities = (Array.isArray(raw) ? raw : [])
+      .map(toWatchEntity)
+      .filter((entity): entity is HaWatchEntity => entity !== null);
+
+    for (const entity of entities) {
+      if (
+        entity.domain !== "sensor" &&
+        entity.domain !== "binary_sensor" &&
+        entity.domain !== "device_tracker"
+      ) {
+        continue;
+      }
+      const key = `ha:${conn.id}:${entity.entityId}`;
+      const prev = (await getNotifyState<HaEntityState>(key)) ?? {};
+      const next: HaEntityState = { ...prev };
+
+      // Unavailable for a quarter of an hour: the device (or its integration) is gone.
+      if (isHaUnavailable(entity)) {
+        next.since = prev.since ?? now;
+        if (!prev.unavailableAlerted && now - next.since >= HA_UNAVAILABLE_AFTER_MS) {
+          await notifyUser(conn.userId, {
+            type: "ha_unavailable",
+            titleKey: "notifications.items.haUnavailable",
+            bodyKey: "notifications.items.haUnavailableBody",
+            params: { name: entity.name },
+            href: href ?? undefined,
+            dedupeKey: `ha-unavailable:${conn.id}:${entity.entityId}`,
+            channels: ALL_CHANNELS,
+          });
+          next.unavailableAlerted = true;
+        }
+      } else {
+        next.since = null;
+        next.unavailableAlerted = false;
+      }
+
+      // A dying battery (state of a battery sensor, or a tracker's battery_level).
+      const low = isHaBatteryLow(entity);
+      const batteryStep = latchStep(prev.batteryAlerted ?? false, low);
+      if (batteryStep.fire) {
+        await notifyUser(conn.userId, {
+          type: "ha_battery",
+          titleKey: "notifications.items.haBattery",
+          bodyKey: "notifications.items.haBatteryBody",
+          params: { name: entity.name, percent: Math.round(haBatteryLevel(entity) ?? 0) },
+          href: href ?? undefined,
+          dedupeKey: `ha-battery:${conn.id}:${entity.entityId}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+      next.batteryAlerted = batteryStep.alerted;
+
+      // Water, gas, smoke, carbon monoxide: never wait for a second opinion.
+      const criticalStep = latchStep(prev.criticalAlerted ?? false, isHaCritical(entity));
+      if (criticalStep.fire) {
+        await notifyUser(conn.userId, {
+          type: "ha_critical",
+          titleKey: "notifications.items.haCritical",
+          bodyKey: "notifications.items.haCriticalBody",
+          params: { name: entity.name },
+          href: href ?? undefined,
+          dedupeKey: `ha-critical:${conn.id}:${entity.entityId}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+      next.criticalAlerted = criticalStep.alerted;
+
+      // Someone came home or left (device_tracker transitions only).
+      if (entity.domain === "device_tracker") {
+        if (prev.prevState && prev.prevState !== entity.state) {
+          if (entity.state === "home") {
+            await notifyUser(conn.userId, {
+              type: "ha_presence",
+              titleKey: "notifications.items.haPresenceHome",
+              bodyKey: "notifications.items.haPresenceHomeBody",
+              params: { name: entity.name },
+              href: href ?? undefined,
+              dedupeKey: `ha-presence:${conn.id}:${entity.entityId}:${entity.state}`,
+              channels: ALL_CHANNELS,
+            });
+          } else if (prev.prevState === "home") {
+            await notifyUser(conn.userId, {
+              type: "ha_presence",
+              titleKey: "notifications.items.haPresenceAway",
+              bodyKey: "notifications.items.haPresenceAwayBody",
+              params: { name: entity.name },
+              href: href ?? undefined,
+              dedupeKey: `ha-presence:${conn.id}:${entity.entityId}:away`,
+              channels: ALL_CHANNELS,
+            });
+          }
+        }
+        next.prevState = entity.state;
+      }
+
+      if (JSON.stringify(prev) !== JSON.stringify(next)) await setNotifyState(key, next);
+    }
+  }
+}
+
+// ── FinApp finances ───────────────────────────────────────────────────────────────────────────
+
+interface FinappWatchSummary {
+  base_currency?: string;
+  accounts?: Array<{ id: number; name: string; currency: string; balance: number }>;
+  budgets?: Array<{
+    id: number;
+    name: string | null;
+    limit: number;
+    spent: number;
+    percent: number;
+  }>;
+  debts?: {
+    next?: Array<{ id: number; name: string; type: string; date: string; amount: number }>;
+  };
+}
+
+async function watchFinappConnection(conn: ConnectionRow): Promise<void> {
+  const summary = await connectionJson<FinappWatchSummary>(
+    conn,
+    "/api/v1/integrations/summary",
+    "GET",
+    1024 * 1024,
+  );
+  if (!summary || typeof summary !== "object") return;
+  const href = await widgetHref(conn.userId, ["finapp-budgets", "finapp-balance", "finapp-debts"]);
+
+  for (const budget of summary.budgets ?? []) {
+    const level = budgetLevel(budget.percent);
+    const name = budget.name ?? `#${budget.id}`;
+    const params = { name, percent: Math.round(budget.percent) };
+    const warnKey = `finapp-budget-warn:${conn.id}:${budget.id}`;
+    const overKey = `finapp-budget-over:${conn.id}:${budget.id}`;
+    const warnPrev = await getNotifyState<{ alerted?: boolean }>(warnKey);
+    const warnStep = latchStep(warnPrev?.alerted ?? false, level !== "ok");
+    if (warnStep.fire && level === "warn") {
+      await notifyUser(conn.userId, {
+        type: "finapp_budget_warn",
+        titleKey: "notifications.items.finappBudgetWarn",
+        bodyKey: "notifications.items.finappBudgetWarnBody",
+        params,
+        href: href ?? undefined,
+        dedupeKey: warnKey,
+        channels: ALL_CHANNELS,
+      });
+    }
+    if (warnPrev?.alerted !== warnStep.alerted)
+      await setNotifyState(warnKey, { alerted: warnStep.alerted });
+
+    const overPrev = await getNotifyState<{ alerted?: boolean }>(overKey);
+    const overStep = latchStep(overPrev?.alerted ?? false, level === "over");
+    if (overStep.fire) {
+      await notifyUser(conn.userId, {
+        type: "finapp_budget_over",
+        titleKey: "notifications.items.finappBudgetOver",
+        bodyKey: "notifications.items.finappBudgetOverBody",
+        params,
+        href: href ?? undefined,
+        dedupeKey: overKey,
+        channels: ALL_CHANNELS,
+      });
+    }
+    if (overPrev?.alerted !== overStep.alerted)
+      await setNotifyState(overKey, { alerted: overStep.alerted });
+  }
+
+  for (const account of summary.accounts ?? []) {
+    const key = `finapp-neg:${conn.id}:${account.id}`;
+    const prev = await getNotifyState<{ alerted?: boolean }>(key);
+    const step = latchStep(prev?.alerted ?? false, account.balance < 0);
+    if (step.fire) {
+      await notifyUser(conn.userId, {
+        type: "finapp_negative",
+        titleKey: "notifications.items.finappNegative",
+        bodyKey: "notifications.items.finappNegativeBody",
+        params: {
+          account: account.name,
+          balance: formatMoney(account.balance, account.currency),
+        },
+        href: href ?? undefined,
+        dedupeKey: key,
+        channels: ALL_CHANNELS,
+      });
+    }
+    if (prev?.alerted !== step.alerted) await setNotifyState(key, { alerted: step.alerted });
+  }
+
+  const nextDebt = summary.debts?.next?.[0];
+  if (nextDebt) {
+    const days = daysUntil(nextDebt.date);
+    if (days === 0 || days === 1) {
+      const key = `finapp-debt:${conn.id}:${nextDebt.id}:${nextDebt.date}`;
+      const prev = await getNotifyState<{ alerted?: boolean }>(key);
+      const step = latchStep(prev?.alerted ?? false, true);
+      if (step.fire) {
+        const variant = days === 0 ? "Today" : "Tomorrow";
+        await notifyUser(conn.userId, {
+          type: "finapp_debt_due",
+          titleKey: `notifications.items.finappDebt${variant}`,
+          bodyKey: `notifications.items.finappDebt${variant}Body`,
+          params: {
+            name: nextDebt.name,
+            amount: formatMoney(nextDebt.amount, summary.base_currency ?? ""),
+            date: nextDebt.date,
+          },
+          href: href ?? undefined,
+          dedupeKey: key,
+          channels: ALL_CHANNELS,
+        });
+      }
+      if (prev?.alerted !== step.alerted) await setNotifyState(key, { alerted: step.alerted });
+    }
+  }
+}
+
+async function watchFinapp(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "finapp"));
+  for (const conn of connections) {
+    if (!(await due(`finapp-poll:${conn.id}`, FINAPP_POLL_MS))) continue;
+    await guard(() => watchFinappConnection(conn));
+  }
+}
+
+// ── Familee birthdays ─────────────────────────────────────────────────────────────────────────
+
+async function watchFamilee(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "familee"));
+  for (const conn of connections) {
+    if (!(await due(`familee-poll:${conn.id}`, FAMILEE_POLL_MS))) continue;
+    await guard(async () => {
+      const answer = await connectionJson<{
+        items?: Array<{ id: string; name: string; date: string; inDays: number; turns: number }>;
+      }>(conn, "/api/integrations/birthdays?days=2", "GET", 256 * 1024);
+      const href = await widgetHref(conn.userId, ["familee"]);
+      for (const item of answer?.items ?? []) {
+        if (item.inDays > 1) continue;
+        const key = `familee-bday:${conn.id}:${item.id}:${item.date}`;
+        const prev = await getNotifyState<{ alerted?: boolean }>(key);
+        const step = latchStep(prev?.alerted ?? false, true);
+        if (step.fire) {
+          const variant = item.inDays <= 0 ? "Today" : "Tomorrow";
+          await notifyUser(conn.userId, {
+            type: "familee_birthday",
+            titleKey: `notifications.items.famileeBirthday${variant}`,
+            bodyKey: `notifications.items.famileeBirthday${variant}Body`,
+            params: { name: item.name, turns: item.turns },
+            href: href ?? undefined,
+            dedupeKey: key,
+            channels: ALL_CHANNELS,
+          });
+        }
+        if (prev?.alerted !== step.alerted) await setNotifyState(key, { alerted: step.alerted });
+      }
+    });
+  }
+}
+
+// ── Proxmox nodes and guests ──────────────────────────────────────────────────────────────────
+
+interface ProxmoxResource {
+  type?: string;
+  id?: string;
+  status?: string;
+  name?: string;
+  node?: string;
+}
+
+async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
+  const answer = await connectionJson<{ data?: ProxmoxResource[] }>(
+    conn,
+    "/api2/json/cluster/resources",
+    "GET",
+    1024 * 1024,
+  );
+  const resources = Array.isArray(answer?.data) ? answer.data : [];
+  const key = `proxmox:${conn.id}`;
+  const prev = await getNotifyState<{
+    nodes?: Record<string, string>;
+    guests?: Record<string, string>;
+  }>(key);
+
+  const nodes: Record<string, string> = {};
+  const guests: Record<string, string> = {};
+  const guestNames = new Map<string, { name: string; node: string }>();
+  for (const resource of resources) {
+    if (resource.type === "node" && resource.name) {
+      nodes[resource.name] = resource.status ?? "";
+    } else if ((resource.type === "vm" || resource.type === "lxc") && resource.id) {
+      guests[resource.id] = resource.status ?? "";
+      guestNames.set(resource.id, {
+        name: resource.name ?? resource.id,
+        node: resource.node ?? "",
+      });
+    }
+  }
+
+  // First sighting only seeds the map — a guest already stopped is not news.
+  if (prev) {
+    for (const [name, status] of Object.entries(nodes)) {
+      if (prev.nodes?.[name] === "running" && status !== "running") {
+        await notifyUser(conn.userId, {
+          type: "proxmox_node",
+          titleKey: "notifications.items.proxmoxNode",
+          bodyKey: "notifications.items.proxmoxNodeBody",
+          params: { node: name },
+          dedupeKey: `proxmox-node:${conn.id}:${name}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+    }
+    for (const [name, was] of Object.entries(prev.nodes ?? {})) {
+      if (was === "running" && !(name in nodes)) {
+        await notifyUser(conn.userId, {
+          type: "proxmox_node",
+          titleKey: "notifications.items.proxmoxNode",
+          bodyKey: "notifications.items.proxmoxNodeBody",
+          params: { node: name },
+          dedupeKey: `proxmox-node:${conn.id}:${name}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+    }
+    for (const [id, status] of Object.entries(guests)) {
+      if (prev.guests?.[id] === "running" && status !== "running") {
+        const guest = guestNames.get(id);
+        await notifyUser(conn.userId, {
+          type: "proxmox_vm",
+          titleKey: "notifications.items.proxmoxVm",
+          bodyKey: "notifications.items.proxmoxVmBody",
+          params: { name: guest?.name ?? id, node: guest?.node ?? "" },
+          dedupeKey: `proxmox-vm:${conn.id}:${id}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+    }
+  }
+  await setNotifyState(key, { nodes, guests });
+}
+
+async function watchProxmox(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "proxmox"));
+  for (const conn of connections) {
+    if (!(await due(`proxmox-poll:${conn.id}`, PROXMOX_POLL_MS))) continue;
+    await guard(() => watchProxmoxConnection(conn));
+  }
+}
+
+// ── OpenWrt: a new device joining the home network ────────────────────────────────────────────
+
+/**
+ * The DHCP leases of an OpenWrt router, through its ubus JSON-RPC (the LuCI session login
+ * first — the connection's basic-auth username and encrypted password are the credentials).
+ */
+async function fetchOpenwrtLeases(conn: ConnectionRow): Promise<DhcpLease[]> {
+  if (!conn.secretBlob) throw new Error("OpenWrt connection has no password");
+  const password = decryptSecret(conn.secretBlob);
+  const extra = safeJson(conn.extraJson);
+  const username = typeof extra.username === "string" && extra.username ? extra.username : "root";
+
+  const login = await connectionJson<{ result?: [number, { ubus_rpc_session?: string }] }>(
+    conn,
+    "/ubus",
+    "POST",
+    256 * 1024,
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "call",
+      params: [null, "session", "login", { username, password }],
+    }),
+  );
+  const rpcSession = login?.result?.[1]?.ubus_rpc_session;
+  if (!rpcSession) throw new Error("OpenWrt login refused");
+
+  const leases = await connectionJson<{
+    result?: [number, { dhcp_leases?: unknown }];
+  }>(
+    conn,
+    "/ubus",
+    "POST",
+    256 * 1024,
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "call",
+      params: [rpcSession, "luci-rpc", "getDHCPLeases", {}],
+    }),
+  );
+  return parseDhcpLeases(leases?.result?.[1]?.dhcp_leases);
+}
+
+async function watchOpenwrt(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "openwrt"));
+  for (const conn of connections) {
+    if (!(await due(`openwrt-poll:${conn.id}`, OPENWRT_POLL_MS))) continue;
+    await guard(async () => {
+      const leases = await fetchOpenwrtLeases(conn);
+      const key = `openwrt:${conn.id}`;
+      const prev = await getNotifyState<{ macs?: string[] }>(key);
+      // First successful read only learns the household — nobody "joined" just now.
+      if (!prev) {
+        await setNotifyState(key, { macs: leases.map((lease) => lease.mac) });
+        return;
+      }
+      const seen = new Set(prev.macs ?? []);
+      for (const lease of leases) {
+        if (seen.has(lease.mac)) continue;
+        seen.add(lease.mac);
+        await notifyUser(conn.userId, {
+          type: "network_new_device",
+          titleKey: "notifications.items.networkNewDevice",
+          bodyKey: "notifications.items.networkNewDeviceBody",
+          params: {
+            name: lease.hostname || lease.mac,
+            address: lease.ip,
+            mac: lease.mac,
+          },
+          dedupeKey: `openwrt-device:${conn.id}:${lease.mac}`,
+          channels: ALL_CHANNELS,
+        });
+      }
+      await setNotifyState(key, { macs: [...seen].slice(-1000) });
+    });
+  }
+}
+
+// ── Account security ──────────────────────────────────────────────────────────────────────────
+
+/** New accounts since the watermark ring the administrators; the first tick only seeds it. */
+async function watchNewUsers(): Promise<void> {
+  const key = "security:users";
+  const prev = await getNotifyState<{ at?: number }>(key);
+  const now = Date.now();
+  if (!prev?.at) {
+    await setNotifyState(key, { at: now });
+    return;
+  }
+  const fresh = await db
+    .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
+    .from(user)
+    .where(gt(user.createdAt, new Date(prev.at)))
+    .limit(20);
+  for (const created of fresh) {
+    await notifyAdmins({
+      type: "security_new_user",
+      titleKey: "notifications.items.securityNewUser",
+      bodyKey: "notifications.items.securityNewUserBody",
+      params: { name: created.name, email: created.email },
+      dedupeKey: `user:${created.id}`,
+      channels: ALL_CHANNELS,
+    });
+  }
+  if (fresh.length > 0) {
+    await setNotifyState(key, { at: Math.max(...fresh.map((row) => row.createdAt.getTime())) });
+  }
+}
+
+/** A sign-in from an ip/device the user has never signed in with. */
+async function watchNewLogins(): Promise<void> {
+  const key = "security:logins";
+  const prev = await getNotifyState<{
+    at?: number;
+    seen?: Record<string, string[]>;
+  }>(key);
+  const now = Date.now();
+  if (!prev?.at) {
+    // Seed with every fingerprint the existing sessions carry: they are history, not news.
+    const existing = await db
+      .select({
+        userId: session.userId,
+        ipAddress: session.ipAddress,
+        userAgent: session.userAgent,
+      })
+      .from(session)
+      .limit(500);
+    const seen: Record<string, string[]> = {};
+    for (const row of existing) {
+      let list = seen[row.userId];
+      if (!list) {
+        list = [];
+        seen[row.userId] = list;
+      }
+      const fingerprint = loginFingerprint(row.ipAddress, row.userAgent);
+      if (!list.includes(fingerprint)) list.push(fingerprint);
+    }
+    await setNotifyState(key, { at: now, seen });
+    return;
+  }
+
+  const fresh = await db
+    .select({
+      userId: session.userId,
+      ipAddress: session.ipAddress,
+      userAgent: session.userAgent,
+      createdAt: session.createdAt,
+    })
+    .from(session)
+    .where(gt(session.createdAt, new Date(prev.at)))
+    .limit(50);
+  const seen: Record<string, string[]> = prev.seen ?? {};
+  let changed = false;
+  for (const login of fresh) {
+    const fingerprint = loginFingerprint(login.ipAddress, login.userAgent);
+    let list = seen[login.userId];
+    if (!list) {
+      list = [];
+      seen[login.userId] = list;
+    }
+    if (list.includes(fingerprint)) continue;
+    list.push(fingerprint);
+    changed = true;
+    await notifyUser(login.userId, {
+      type: "security_new_login",
+      titleKey: "notifications.items.securityNewLogin",
+      bodyKey: "notifications.items.securityNewLoginBody",
+      params: {
+        device: describeUserAgent(login.userAgent),
+        ip: login.ipAddress || "—",
+      },
+      dedupeKey: `login:${login.userId}:${fingerprint}`,
+      channels: ALL_CHANNELS,
+    });
+  }
+  const watermark =
+    fresh.length > 0 ? Math.max(prev.at, ...fresh.map((row) => row.createdAt.getTime())) : prev.at;
+  if (changed || watermark !== prev.at) await setNotifyState(key, { at: watermark, seen });
+}
+
+/** A credential account whose password was set again (its updatedAt moved). */
+async function watchPasswordChanges(): Promise<void> {
+  const key = "security:passwords";
+  const prev = await getNotifyState<{ stamps?: Record<string, number> }>(key);
+  const rows = await db
+    .select({ id: account.id, userId: account.userId, updatedAt: account.updatedAt })
+    .from(account)
+    .where(eq(account.providerId, "credential"));
+  const stamps: Record<string, number> = {};
+  for (const row of rows) stamps[row.id] = row.updatedAt.getTime();
+
+  if (!prev?.stamps) {
+    await setNotifyState(key, { stamps });
+    return;
+  }
+  for (const row of rows) {
+    const before = prev.stamps[row.id];
+    if (before === undefined || before === stamps[row.id]) continue;
+    await notifyUser(row.userId, {
+      type: "security_password",
+      titleKey: "notifications.items.securityPassword",
+      bodyKey: "notifications.items.securityPasswordBody",
+      params: {},
+      dedupeKey: `password:${row.id}:${stamps[row.id]}`,
+      channels: ALL_CHANNELS,
+    });
+  }
+  await setNotifyState(key, { stamps });
+}
+
+/** Two-factor authentication switched off (the on→off edge; turning it on is the user's own doing). */
+async function watchTwoFactor(): Promise<void> {
+  const key = "security:2fa";
+  const prev = await getNotifyState<{ enabled?: Record<string, boolean> }>(key);
+  const rows = await db.select({ id: user.id, twoFactorEnabled: user.twoFactorEnabled }).from(user);
+  const enabled: Record<string, boolean> = {};
+  for (const row of rows) enabled[row.id] = row.twoFactorEnabled ?? false;
+
+  if (!prev?.enabled) {
+    await setNotifyState(key, { enabled });
+    return;
+  }
+  for (const row of rows) {
+    if (prev.enabled[row.id] === true && enabled[row.id] === false) {
+      await notifyUser(row.id, {
+        type: "security_2fa",
+        titleKey: "notifications.items.security2fa",
+        bodyKey: "notifications.items.security2faBody",
+        params: {},
+        dedupeKey: `2fa-off:${row.id}:${Date.now()}`,
+        channels: ALL_CHANNELS,
+      });
+    }
+  }
+  await setNotifyState(key, { enabled });
+}
+
+// ── A new HomeHub release ─────────────────────────────────────────────────────────────────────
+
+async function watchAppUpdate(): Promise<void> {
+  const latest = await fetchLatestReleaseVersion();
+  if (!latest || !isNewer(latest, APP_VERSION)) return;
+  const key = "app-update";
+  const prev = await getNotifyState<{ version?: string | null }>(key);
+  if (prev?.version === latest) return;
+  await notifyAdmins({
+    type: "app_update",
+    titleKey: "notifications.items.appUpdate",
+    bodyKey: "notifications.items.appUpdateBody",
+    params: { version: latest, current: APP_VERSION },
+    dedupeKey: `app-update:${latest}`,
+    channels: ALL_CHANNELS,
+  });
+  await setNotifyState(key, { version: latest });
+}
+
+// ── The tick ──────────────────────────────────────────────────────────────────────────────────
+
+/** One pass over every watcher (the scheduler calls this once a minute; throttles inside). */
+export async function runNotificationWatchers(): Promise<void> {
+  await guard(watchContainers);
+  await guard(watchHomeAssistant);
+  await guard(watchFinapp);
+  await guard(watchFamilee);
+  await guard(watchProxmox);
+  await guard(watchOpenwrt);
+  await guard(watchNewUsers);
+  await guard(watchNewLogins);
+  await guard(watchPasswordChanges);
+  await guard(watchTwoFactor);
+  await guard(watchAppUpdate);
+}

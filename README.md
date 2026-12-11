@@ -47,8 +47,14 @@
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration packs (finapp, familee) on a single contract.
 - Connections with encrypted secrets (AES-256-GCM) and a server-side proxy
   guarded against SSRF.
-- Profile, search (Ctrl/Cmd+K), notifications; admin area with invites and
-  settings.
+- Profile, search (Ctrl/Cmd+K); admin area with invites and settings.
+- Notifications: a header bell, browser push and shoutrrr, raised by background watchers —
+  new container images and stopped containers, status checks going down/recovering/slowing,
+  expiring certificates, a silent or full host, Home Assistant sensors (unavailable, low
+  battery, leak/gas/smoke, who came home), FinApp budgets/accounts/debts, Familee birthdays,
+  account-security events (new sign-in, new user, password or 2FA change), Proxmox nodes and
+  guests, new devices on the OpenWrt LAN, and a new HomeHub release. Every source can be
+  muted separately in the profile.
 - RU/EN localization: every user-facing string, from widget labels to proxy
   error messages, comes from `messages/*.json`.
 

@@ -47,3 +47,18 @@ export const pushSubscription = sqliteTable(
     uniqueIndex("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
   ],
 );
+
+/**
+ * A watcher's memory: the last seen snapshot (or latch) under a key, so a source rings on the
+ * transition and re-arms when the condition clears — across restarts, not just in-process.
+ */
+export const notificationState = sqliteTable(
+  "notification_state",
+  {
+    id: text("id").primaryKey(),
+    stateKey: text("state_key").notNull(),
+    valueJson: text("value_json").notNull().default("{}"),
+    updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [uniqueIndex("notification_state_key_unique").on(t.stateKey)],
+);

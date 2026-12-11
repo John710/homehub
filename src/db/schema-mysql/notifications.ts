@@ -47,3 +47,19 @@ export const pushSubscription = mysqlTable(
     uniqueIndex("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
   ],
 );
+
+/**
+ * A watcher's memory: the last seen snapshot (or latch) under a key, so a source rings on the
+ * transition and re-arms when the condition clears — across restarts, not just in-process.
+ * The key is an indexed string, so it stays short (ids and entity ids, never raw URLs).
+ */
+export const notificationState = mysqlTable(
+  "notification_state",
+  {
+    id: varchar("id", { length: 64 }).primaryKey(),
+    stateKey: varchar("state_key", { length: 191 }).notNull(),
+    valueJson: text("value_json").notNull(),
+    updatedAt: datetime("updated_at", { mode: "date" }).notNull(),
+  },
+  (t) => [uniqueIndex("notification_state_key_unique").on(t.stateKey)],
+);

@@ -36,6 +36,8 @@ export const user = mysqlTable(
     vapidSubject: varchar("vapid_subject", { length: 255 }),
     /** Encrypted shoutrrr service URL(s) for external notifications, as in FinApp. */
     shoutrrrUrl: text("shoutrrr_url"),
+    /** Per-source notification switches (JSON type→bool; absent means on — lib/notify-types). */
+    notificationPrefsJson: text("notification_prefs_json"),
   },
   (t) => [uniqueIndex("user_email_unique").on(t.email)],
 );

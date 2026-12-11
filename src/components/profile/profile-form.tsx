@@ -14,6 +14,7 @@ import { type FormEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { LinkedAccountSection } from "./linked-account";
+import { NotificationPrefsSection } from "./notification-prefs-section";
 import { PushSection } from "./push-section";
 import { TwoFactorSection } from "./two-factor-section";
 
@@ -210,6 +211,8 @@ export function ProfileForm({
       <TwoFactorSection enabled={twoFactorEnabled} hasPassword={hasPassword} />
 
       <PushSection />
+
+      <NotificationPrefsSection />
 
       {message && (
         <p role="status" className="flex items-center gap-1 text-success text-sm">

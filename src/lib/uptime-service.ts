@@ -6,6 +6,8 @@ import { db } from "@/db";
 import { page, statusSample, widget } from "@/db/schema";
 import { httpRequest } from "@/lib/http";
 import { notifyUser } from "@/lib/notify";
+import { SLOW_LATENCY_MS } from "@/lib/notify-rules";
+import { checkStatusCert, notifyStatusSlow, notifyStatusUp } from "@/lib/notify-sources";
 import { assertAddressAllowed } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
 import {
@@ -83,9 +85,13 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
   const method = isUptimeMethod(config.method) ? config.method : "GET";
   const expect = expectOf(config);
 
-  for (const item of items) {
+  for (const [index, item] of items.entries()) {
     const [last] = await db
-      .select({ at: statusSample.checkedAt, ok: statusSample.ok })
+      .select({
+        at: statusSample.checkedAt,
+        ok: statusSample.ok,
+        latencyMs: statusSample.latencyMs,
+      })
       .from(statusSample)
       .where(and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url)))
       .orderBy(desc(statusSample.checkedAt))
@@ -102,6 +108,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
     }
     // "Available" for the percent means everything except an explicit failure (down): warn counts as alive.
     const state = classifyStatus(status, expect);
+    const latencyMs = Date.now() - started;
 
     await db.insert(statusSample).values({
       id: randomUUID(),
@@ -109,7 +116,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
       url: item.url,
       ok: state !== "down",
       statusCode: status,
-      latencyMs: Date.now() - started,
+      latencyMs,
       checkedAt: new Date(),
     });
 
@@ -130,6 +137,55 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
           dedupeKey: `status:${row.id}:${item.url}`,
           channels: ["bell", "push", "shoutrrr"],
         });
+      }
+    }
+
+    // Recovery, sustained slowness and a dying certificate ring from the same poll.
+    const backUp = state !== "down" && last !== undefined && !last.ok;
+    const slowed =
+      latencyMs >= SLOW_LATENCY_MS &&
+      last !== undefined &&
+      last.latencyMs !== null &&
+      last.latencyMs < SLOW_LATENCY_MS;
+    const certDays = await certDaysLeft(item.url);
+    if (backUp || slowed || certDays !== null) {
+      const [pageRow] = await db
+        .select({ slug: page.slug, userId: page.userId })
+        .from(page)
+        .where(eq(page.id, row.pageId))
+        .limit(1);
+      if (pageRow) {
+        const label = item.label || item.url;
+        const href = `/p/${pageRow.slug}#w_${row.id}`;
+        if (backUp) {
+          await notifyStatusUp({
+            userId: pageRow.userId,
+            widgetId: row.id,
+            url: item.url,
+            label,
+            href,
+          });
+        }
+        if (slowed) {
+          await notifyStatusSlow({
+            userId: pageRow.userId,
+            widgetId: row.id,
+            url: item.url,
+            label,
+            href,
+            latencyMs,
+          });
+        }
+        if (certDays !== null) {
+          await checkStatusCert({
+            userId: pageRow.userId,
+            widgetId: row.id,
+            index,
+            label,
+            href,
+            days: certDays,
+          });
+        }
       }
     }
   }

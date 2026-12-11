@@ -31,6 +31,8 @@ export const user = pgTable(
     vapidSubject: text("vapid_subject"),
     /** Encrypted shoutrrr service URL(s) for external notifications, as in FinApp. */
     shoutrrrUrl: text("shoutrrr_url"),
+    /** Per-source notification switches (JSON type→bool; absent means on — lib/notify-types). */
+    notificationPrefsJson: text("notification_prefs_json"),
   },
   (t) => [uniqueIndex("user_email_unique").on(t.email)],
 );

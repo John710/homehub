@@ -1,12 +1,14 @@
 import { runContainerStatsChecks } from "@/lib/container-stats";
 import { sampleHostStats } from "@/lib/host-metrics";
 import { runImageChecks } from "@/lib/image-updates";
+import { runNotificationWatchers } from "@/lib/notify-sources";
 import { sampleSystemStat } from "@/lib/system-stats";
 import { runAllChecks } from "@/lib/uptime-service";
 
 /**
- * Background schedulers: uptime checks and container consumption capture (once a minute),
- * image update checks (once every 5 minutes; the actual interval is set by the connection).
+ * Background schedulers: uptime checks, container consumption capture and the notification
+ * watchers (once a minute; each watcher throttles itself inside), image update checks
+ * (once every 5 minutes; the actual interval is set by the connection).
  * Started once on server start (see src/instrumentation.ts).
  */
 
@@ -54,6 +56,7 @@ export function startUptimeScheduler(): void {
       await runContainerStatsChecks();
       await sampleSystemStat();
       await sampleHostStats();
+      await runNotificationWatchers();
     } catch {
       // silently: the next tick will retry
     } finally {

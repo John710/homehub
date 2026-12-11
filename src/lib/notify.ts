@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { notification, user } from "@/db/schema";
+import { isNotificationEnabled, parseNotificationPrefs } from "@/lib/notify-types";
 import { sendPushToAll } from "@/lib/push";
 import { sendShoutrrr } from "@/lib/shoutrrr";
 import ruMessages from "../../messages/ru.json";
@@ -51,7 +52,8 @@ function renderText(key: string, params?: Record<string, string | number>): stri
 
 /**
  * Raises a notification for a user across the channels asked for.
- * Returns which channels delivered (false for all when an unread twin already stands).
+ * Returns which channels delivered (false for all when an unread twin already stands,
+ * or when the user switched this source off in the profile).
  */
 export async function notifyUser(
   userId: string,
@@ -59,6 +61,21 @@ export async function notifyUser(
 ): Promise<{ bell: boolean; push: boolean; shoutrrr: boolean }> {
   const result = { bell: false, push: false, shoutrrr: false };
   const channels = input.channels ?? ["bell"];
+
+  const [userRow] = await db
+    .select({
+      notificationPrefsJson: user.notificationPrefsJson,
+      shoutrrrUrl: user.shoutrrrUrl,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (
+    userRow &&
+    !isNotificationEnabled(parseNotificationPrefs(userRow.notificationPrefsJson), input.type)
+  ) {
+    return result;
+  }
 
   if (input.dedupeKey) {
     const [existing] = await db
@@ -114,16 +131,9 @@ export async function notifyUser(
   }
 
   try {
-    if (channels.includes("shoutrrr")) {
-      const [row] = await db
-        .select({ shoutrrrUrl: user.shoutrrrUrl })
-        .from(user)
-        .where(eq(user.id, userId))
-        .limit(1);
-      if (row?.shoutrrrUrl) {
-        await sendShoutrrr(row.shoutrrrUrl, { title: `HomeHub: ${title}`, message: text });
-        result.shoutrrr = true;
-      }
+    if (channels.includes("shoutrrr") && userRow?.shoutrrrUrl) {
+      await sendShoutrrr(userRow.shoutrrrUrl, { title: `HomeHub: ${title}`, message: text });
+      result.shoutrrr = true;
     }
   } catch (err) {
     console.warn(err, "Shoutrrr notification failed");
