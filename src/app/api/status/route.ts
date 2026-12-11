@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     return NextResponse.json(await apiErrorBody("WRONG_TYPE"), { status: 400 });
 
   await checkWidget(widget);
-  return NextResponse.json({ items: widgetHistory(widget) });
+  return NextResponse.json({ items: await widgetHistory(widget) });
 }
 
 /** GET /api/status?widgetId=… — history without a check. */
@@ -41,5 +41,5 @@ export async function GET(request: Request) {
   const widget = await getOwnedWidget(session.user.id, widgetId);
   if (!widget) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
 
-  return NextResponse.json({ items: widgetHistory(widget) });
+  return NextResponse.json({ items: await widgetHistory(widget) });
 }

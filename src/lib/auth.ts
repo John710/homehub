@@ -4,7 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth } from "better-auth/plugins";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
-import { db } from "@/db";
+import { db, dialect } from "@/db";
 import { invite, user as userTable, verification } from "@/db/schema";
 import { env } from "@/lib/env";
 
@@ -46,13 +46,13 @@ async function putPendingInvite(email: string, code: string): Promise<void> {
 }
 
 async function getPendingInvite(email: string): Promise<string | undefined> {
-  const row = await db
+  const [row] = await db
     .select({ value: verification.value })
     .from(verification)
     .where(
       and(eq(verification.identifier, pendingKey(email)), gt(verification.expiresAt, new Date())),
     )
-    .get();
+    .limit(1);
   return row?.value;
 }
 
@@ -64,7 +64,7 @@ async function clearPendingInvite(email: string): Promise<void> {
 async function findUsableInvite(code: string) {
   const trimmed = code.trim();
   if (!trimmed) return null;
-  const inv = await db.select().from(invite).where(eq(invite.code, trimmed)).get();
+  const [inv] = await db.select().from(invite).where(eq(invite.code, trimmed)).limit(1);
   if (!inv || inv.usedAt) return null;
   if (inv.expiresAt && inv.expiresAt.getTime() < Date.now()) return null;
   return inv;
@@ -147,7 +147,7 @@ export const auth = betterAuth({
   baseURL: env.BASE_URL,
   trustedOrigins,
   secret: env.AUTH_SECRET,
-  database: drizzleAdapter(db, { provider: "sqlite", usePlural: false }),
+  database: drizzleAdapter(db, { provider: dialect, usePlural: false }),
   emailAndPassword: {
     enabled: true,
   },

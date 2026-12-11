@@ -17,7 +17,7 @@ export default async function InvitePage({ params }: { params: Promise<Params> }
   const { code } = await params;
   const t = await getTranslations();
 
-  const row = await db.select().from(invite).where(eq(invite.code, code)).get();
+  const [row] = await db.select().from(invite).where(eq(invite.code, code)).limit(1);
 
   if (!row) return <Notice title={t("invite.title")} message={t("invite.invalid")} />;
   if (row.usedAt) return <Notice title={t("invite.title")} message={t("invite.used")} />;

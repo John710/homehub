@@ -45,7 +45,7 @@ export default async function SettingsPage() {
 
   const invites = admin ? await db.select().from(invite).orderBy(desc(invite.createdAt)) : [];
 
-  const usage = uploadUsage();
+  const usage = await uploadUsage();
   const icons = listUploads().map((file) => ({
     ...file,
     usedBy: usage.get(file.name) ?? [],

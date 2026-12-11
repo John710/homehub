@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const connectionId = new URL(request.url).searchParams.get("connectionId") ?? "";
 
   if (connectionId) {
-    const conn = db
+    const [conn] = await db
       .select()
       .from(integrationConnection)
       .where(
@@ -27,30 +27,30 @@ export async function GET(request: Request) {
           eq(integrationConnection.userId, session.user.id),
         ),
       )
-      .get();
+      .limit(1);
     if (!conn || conn.providerId !== AGENT_PROVIDER_ID) {
       return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
     }
 
     try {
       const metrics = await fetchHostMetrics(conn);
-      recordSystemStat(connectionId, {
+      await recordSystemStat(connectionId, {
         cpuPercent: metrics.cpuPercent,
         memPercent: metrics.memPercent,
         disks: metrics.disks,
       });
-      return NextResponse.json({ ...metrics, history: loadSystemHistory(connectionId) });
+      return NextResponse.json({ ...metrics, history: await loadSystemHistory(connectionId) });
     } catch {
       return NextResponse.json(await apiErrorBody("HOST_UNREACHABLE"), { status: 502 });
     }
   }
 
   const metrics = readSystemMetrics();
-  recordSystemStat("", {
+  await recordSystemStat("", {
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,
     disks: metrics.disks,
   });
 
-  return NextResponse.json({ ...metrics, history: loadSystemHistory("") });
+  return NextResponse.json({ ...metrics, history: await loadSystemHistory("") });
 }

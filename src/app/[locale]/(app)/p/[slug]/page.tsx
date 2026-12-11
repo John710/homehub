@@ -12,11 +12,11 @@ export default async function PageView({ params }: { params: Promise<{ slug: str
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/sign-in");
 
-  const row = await db
+  const [row] = await db
     .select()
     .from(page)
     .where(and(eq(page.userId, session.user.id), eq(page.slug, slug)))
-    .get();
+    .limit(1);
   if (!row) notFound();
 
   const widgets = await db

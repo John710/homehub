@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { insertReturning } from "@/db/helpers";
 import { page, widget } from "@/db/schema";
 import { apiErrorBody, translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -49,9 +50,9 @@ export async function POST(request: Request) {
   const slug = uniqueSlug(slugify(parsed.data.title), new Set(existing.map((r) => r.slug)));
 
   const now = new Date();
-  const [created] = await db
-    .insert(page)
-    .values({
+  const created = await insertReturning(
+    page,
+    {
       id: randomUUID(),
       userId: session.user.id,
       title: parsed.data.title,
@@ -60,8 +61,9 @@ export async function POST(request: Request) {
       position: existing.length,
       createdAt: now,
       updatedAt: now,
-    })
-    .returning();
+    },
+    page.id,
+  );
 
   const template = parsed.data.template ? findTemplate(parsed.data.template) : undefined;
   if (template && template.widgets.length > 0) {

@@ -24,7 +24,7 @@ export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
-  const usage = uploadUsage();
+  const usage = await uploadUsage();
   const files = listUploads().map((file) => ({
     ...file,
     usedBy: usage.get(file.name) ?? [],

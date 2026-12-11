@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   }
   const hours = Math.min(168, Math.max(1, Number(url.searchParams.get("hours") ?? 24) || 24));
 
-  const conn = db
+  const [conn] = await db
     .select()
     .from(integrationConnection)
     .where(
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
         eq(integrationConnection.userId, session.user.id),
       ),
     )
-    .get();
+    .limit(1);
   if (!conn || conn.providerId !== HA_PROVIDER_ID) {
     return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
   }

@@ -46,7 +46,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
 
-  const usedBy = uploadUsage().get(file) ?? [];
+  const usedBy = (await uploadUsage()).get(file) ?? [];
   if (usedBy.length > 0) {
     return NextResponse.json(await apiErrorBody("IN_USE", { usedBy }), { status: 409 });
   }

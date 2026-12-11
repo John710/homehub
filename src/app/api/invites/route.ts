@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
+import { deleteReturning, insertReturning } from "@/db/helpers";
 import { invite } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { getSession, isAdmin } from "@/lib/guard";
@@ -39,17 +40,18 @@ export async function POST(request: Request) {
   const days = parsed.data.expiresInDays ?? 0;
   const expiresAt = days > 0 ? new Date(Date.now() + days * 86_400_000) : null;
 
-  const [created] = await db
-    .insert(invite)
-    .values({
+  const created = await insertReturning(
+    invite,
+    {
       id: randomUUID(),
       code: randomBytes(16).toString("base64url"),
       createdBy: session.user.id,
       role: parsed.data.role,
       expiresAt,
       createdAt: new Date(),
-    })
-    .returning();
+    },
+    invite.id,
+  );
 
   return NextResponse.json({ invite: toInviteSummary(created) }, { status: 201 });
 }
@@ -63,7 +65,7 @@ export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
 
-  const [deleted] = await db.delete(invite).where(eq(invite.id, id)).returning({ id: invite.id });
+  const deleted = await deleteReturning(invite, invite.id, id);
   if (!deleted) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   return NextResponse.json({ ok: true });
 }

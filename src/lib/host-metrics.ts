@@ -70,16 +70,15 @@ export async function fetchHostMetrics(conn: ConnectionRow): Promise<HostMetrics
 
 /** Background-captures every agent host's metrics for history. */
 export async function sampleHostStats(): Promise<void> {
-  const connections = db
+  const connections = await db
     .select()
     .from(integrationConnection)
-    .where(eq(integrationConnection.providerId, AGENT_PROVIDER_ID))
-    .all();
+    .where(eq(integrationConnection.providerId, AGENT_PROVIDER_ID));
 
   for (const conn of connections) {
     try {
       const metrics = await fetchHostMetrics(conn);
-      recordSystemStat(conn.id, {
+      await recordSystemStat(conn.id, {
         cpuPercent: metrics.cpuPercent,
         memPercent: metrics.memPercent,
         disks: metrics.disks,

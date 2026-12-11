@@ -38,11 +38,11 @@ export async function checkContainerUpdate(
   const result = await checkUpdate(image, repoDigests);
 
   const now = new Date();
-  const existing = db
+  const [existing] = await db
     .select({ id: imageUpdate.id })
     .from(imageUpdate)
     .where(and(eq(imageUpdate.connectionId, conn.id), eq(imageUpdate.containerId, containerId)))
-    .get();
+    .limit(1);
   const values = {
     connectionId: conn.id,
     containerId,
@@ -53,11 +53,9 @@ export async function checkContainerUpdate(
     checkedAt: now,
   };
   if (existing) {
-    db.update(imageUpdate).set(values).where(eq(imageUpdate.id, existing.id)).run();
+    await db.update(imageUpdate).set(values).where(eq(imageUpdate.id, existing.id));
   } else {
-    db.insert(imageUpdate)
-      .values({ id: randomUUID(), ...values })
-      .run();
+    await db.insert(imageUpdate).values({ id: randomUUID(), ...values });
   }
   return result;
 }
@@ -70,14 +68,17 @@ export interface StoredUpdate {
 }
 
 /** Stored results for a connection's container list. */
-export function loadUpdates(connectionId: string, containerIds: string[]): StoredUpdate[] {
+export async function loadUpdates(
+  connectionId: string,
+  containerIds: string[],
+): Promise<StoredUpdate[]> {
   if (containerIds.length === 0) return [];
   const wanted = new Set(containerIds);
-  return db
+  const rows = await db
     .select()
     .from(imageUpdate)
-    .where(eq(imageUpdate.connectionId, connectionId))
-    .all()
+    .where(eq(imageUpdate.connectionId, connectionId));
+  return rows
     .filter((row) => wanted.has(row.containerId))
     .map((row) => ({
       containerId: row.containerId,
@@ -99,7 +100,7 @@ function itemIds(config: Record<string, unknown>): string[] {
  * Only containers referenced by "Container" widgets are checked.
  */
 export async function runImageChecks(): Promise<void> {
-  const connections = db
+  const connections = await db
     .select()
     .from(integrationConnection)
     .where(
@@ -107,11 +108,10 @@ export async function runImageChecks(): Promise<void> {
         eq(integrationConnection.providerId, "docker"),
         eq(integrationConnection.providerId, AGENT_PROVIDER_ID),
       ),
-    )
-    .all();
+    );
   if (connections.length === 0) return;
 
-  const widgets = db.select().from(widget).where(eq(widget.type, "container")).all();
+  const widgets = await db.select().from(widget).where(eq(widget.type, "container"));
 
   for (const conn of connections) {
     const interval = updateIntervalMin(conn);
@@ -124,11 +124,10 @@ export async function runImageChecks(): Promise<void> {
       for (const id of itemIds(config)) targets.add(id);
     }
 
-    const existing = db
+    const existing = await db
       .select()
       .from(imageUpdate)
-      .where(eq(imageUpdate.connectionId, conn.id))
-      .all();
+      .where(eq(imageUpdate.connectionId, conn.id));
     const lastChecked = new Map(existing.map((row) => [row.containerId, row.checkedAt.getTime()]));
 
     for (const id of targets) {

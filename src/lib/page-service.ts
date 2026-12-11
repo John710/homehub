@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { insertReturning } from "@/db/helpers";
 import { page } from "@/db/schema";
 import { type PageSummary, START_SLUG } from "@/lib/pages";
 
@@ -9,17 +10,17 @@ import { type PageSummary, START_SLUG } from "@/lib/pages";
  * Created on first access if it does not exist yet.
  */
 export async function ensureStartPage(userId: string, title: string) {
-  const existing = await db
+  const [existing] = await db
     .select()
     .from(page)
     .where(and(eq(page.userId, userId), eq(page.slug, START_SLUG)))
-    .get();
+    .limit(1);
   if (existing) return existing;
 
   const now = new Date();
-  const [created] = await db
-    .insert(page)
-    .values({
+  return insertReturning(
+    page,
+    {
       id: randomUUID(),
       userId,
       title,
@@ -28,9 +29,9 @@ export async function ensureStartPage(userId: string, title: string) {
       position: 0,
       createdAt: now,
       updatedAt: now,
-    })
-    .returning();
-  return created;
+    },
+    page.id,
+  );
 }
 
 /** The user's pages in the order they are shown (the header and the settings list). */

@@ -42,58 +42,53 @@ function parseDisks(json: string, fallbackPercent: number): DiskPoint[] {
 }
 
 /** Writes a system metrics point if the previous one for this host is not too fresh. */
-export function recordSystemStat(connectionId: string, sample: SystemSample): void {
-  const last = db
+export async function recordSystemStat(connectionId: string, sample: SystemSample): Promise<void> {
+  const [last] = await db
     .select({ at: systemStat.sampledAt })
     .from(systemStat)
     .where(eq(systemStat.connectionId, connectionId))
     .orderBy(desc(systemStat.sampledAt))
-    .limit(1)
-    .get();
+    .limit(1);
   if (last && Date.now() - last.at.getTime() < MIN_INTERVAL_MS) return;
 
   const root = sample.disks.find((disk) => disk.mount === "/") ?? sample.disks[0];
-  db.insert(systemStat)
-    .values({
-      id: randomUUID(),
-      connectionId,
-      cpuPercent: sample.cpuPercent,
-      memPercent: sample.memPercent,
-      diskPercent: root?.percent ?? 0,
-      disksJson: JSON.stringify(
-        sample.disks.map((disk) => ({
-          device: disk.device,
-          mount: disk.mount,
-          percent: disk.percent,
-        })),
-      ),
-      sampledAt: new Date(),
-    })
-    .run();
+  await db.insert(systemStat).values({
+    id: randomUUID(),
+    connectionId,
+    cpuPercent: sample.cpuPercent,
+    memPercent: sample.memPercent,
+    diskPercent: root?.percent ?? 0,
+    disksJson: JSON.stringify(
+      sample.disks.map((disk) => ({
+        device: disk.device,
+        mount: disk.mount,
+        percent: disk.percent,
+      })),
+    ),
+    sampledAt: new Date(),
+  });
 }
 
 /** Latest points for a host's chart (old → new). */
-export function loadSystemHistory(connectionId = ""): SystemPoint[] {
-  return db
+export async function loadSystemHistory(connectionId = ""): Promise<SystemPoint[]> {
+  const rows = await db
     .select()
     .from(systemStat)
     .where(eq(systemStat.connectionId, connectionId))
     .orderBy(desc(systemStat.sampledAt))
-    .limit(HISTORY_LIMIT)
-    .all()
-    .reverse()
-    .map((row) => ({
-      cpuPercent: row.cpuPercent,
-      memPercent: row.memPercent,
-      disks: parseDisks(row.disksJson, row.diskPercent),
-      at: row.sampledAt.getTime(),
-    }));
+    .limit(HISTORY_LIMIT);
+  return rows.reverse().map((row) => ({
+    cpuPercent: row.cpuPercent,
+    memPercent: row.memPercent,
+    disks: parseDisks(row.disksJson, row.diskPercent),
+    at: row.sampledAt.getTime(),
+  }));
 }
 
 /** Background-captures the local host's metrics for history. */
-export function sampleSystemStat(): void {
+export async function sampleSystemStat(): Promise<void> {
   const metrics = readSystemMetrics();
-  recordSystemStat("", {
+  await recordSystemStat("", {
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,
     disks: metrics.disks,

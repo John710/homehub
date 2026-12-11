@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   let authHeaders: Record<string, string> = {};
 
   if (parsed.data.connectionId) {
-    const conn = await db
+    const [conn] = await db
       .select()
       .from(integrationConnection)
       .where(
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
           eq(integrationConnection.userId, session.user.id),
         ),
       )
-      .get();
+      .limit(1);
     if (!conn) {
       return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
     }

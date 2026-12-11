@@ -32,13 +32,12 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
   const expect = expectOf(config);
 
   for (const item of items) {
-    const last = db
+    const [last] = await db
       .select({ at: statusSample.checkedAt })
       .from(statusSample)
       .where(and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url)))
       .orderBy(desc(statusSample.checkedAt))
-      .limit(1)
-      .get();
+      .limit(1);
     if (last && Date.now() - last.at.getTime() < MIN_SAMPLE_INTERVAL_MS) continue;
 
     const started = Date.now();
@@ -52,28 +51,27 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
     // "Available" for the percent means everything except an explicit failure (down): warn counts as alive.
     const state = classifyStatus(status, expect);
 
-    db.insert(statusSample)
-      .values({
-        id: randomUUID(),
-        widgetId: row.id,
-        url: item.url,
-        ok: state !== "down",
-        statusCode: status,
-        latencyMs: Date.now() - started,
-        checkedAt: new Date(),
-      })
-      .run();
+    await db.insert(statusSample).values({
+      id: randomUUID(),
+      widgetId: row.id,
+      url: item.url,
+      ok: state !== "down",
+      statusCode: status,
+      latencyMs: Date.now() - started,
+      checkedAt: new Date(),
+    });
   }
 }
 
 /** History by the widget's addresses: the bar of latest checks and availability over all time. */
-export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
+export async function widgetHistory(row: WidgetRow): Promise<UptimeHistoryItem[]> {
   const config = safeJson(row.configJson);
   const items = parseUptimeItems(config);
   const expect = expectOf(config);
-  return items.map((item) => {
+  const out: UptimeHistoryItem[] = [];
+  for (const item of items) {
     const where = and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url));
-    const recent = db
+    const recent = await db
       .select({
         ok: statusSample.ok,
         statusCode: statusSample.statusCode,
@@ -82,16 +80,16 @@ export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
       .from(statusSample)
       .where(where)
       .orderBy(desc(statusSample.checkedAt))
-      .limit(BAR_SAMPLES)
-      .all();
-    const total = db.select({ n: count() }).from(statusSample).where(where).get()?.n ?? 0;
-    const up =
-      db
-        .select({ n: count() })
-        .from(statusSample)
-        .where(and(where, eq(statusSample.ok, true)))
-        .get()?.n ?? 0;
-    return {
+      .limit(BAR_SAMPLES);
+    const [totalRow] = await db.select({ n: count() }).from(statusSample).where(where).limit(1);
+    const total = totalRow?.n ?? 0;
+    const [upRow] = await db
+      .select({ n: count() })
+      .from(statusSample)
+      .where(and(where, eq(statusSample.ok, true)))
+      .limit(1);
+    const up = upRow?.n ?? 0;
+    out.push({
       url: item.url,
       label: item.label,
       percent: uptimePercent(total, up),
@@ -103,13 +101,14 @@ export function widgetHistory(row: WidgetRow): UptimeHistoryItem[] {
         status: r.statusCode,
         at: r.at.getTime(),
       })),
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /** One check of all "Uptime" widgets (for the background scheduler). */
 export async function runAllChecks(): Promise<void> {
-  const rows = db.select().from(widget).where(eq(widget.type, "status")).all();
+  const rows = await db.select().from(widget).where(eq(widget.type, "status"));
   for (const row of rows) {
     try {
       await checkWidget(row);

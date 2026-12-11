@@ -151,7 +151,7 @@ export async function GET(request: Request) {
       if (!connectionId || !entityId) {
         return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
       }
-      const conn = db
+      const [conn] = await db
         .select()
         .from(integrationConnection)
         .where(
@@ -160,7 +160,7 @@ export async function GET(request: Request) {
             eq(integrationConnection.userId, session.user.id),
           ),
         )
-        .get();
+        .limit(1);
       if (!conn || conn.providerId !== HA_PROVIDER_ID) {
         return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
       }

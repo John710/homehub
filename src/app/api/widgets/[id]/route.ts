@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { updateReturning } from "@/db/helpers";
 import { widget } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -47,7 +48,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (l.h !== undefined) patch.layoutH = l.h;
   }
 
-  const [updated] = await db.update(widget).set(patch).where(eq(widget.id, id)).returning();
+  const updated = await updateReturning(widget, widget.id, id, patch);
+  if (!updated) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
 
   return NextResponse.json({ widget: toWidgetData(updated) });
 }

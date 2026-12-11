@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { updateReturning } from "@/db/helpers";
 import { page } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -25,11 +26,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     });
   }
 
-  const [updated] = await db
-    .update(page)
-    .set({ ...parsed.data, updatedAt: new Date() })
-    .where(and(eq(page.id, id), eq(page.userId, session.user.id)))
-    .returning();
+  const updated = await updateReturning(
+    page,
+    page.id,
+    id,
+    { ...parsed.data, updatedAt: new Date() },
+    eq(page.userId, session.user.id),
+  );
 
   if (!updated) {
     return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
@@ -46,11 +49,11 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
   const { id } = await params;
 
-  const row = await db
+  const [row] = await db
     .select({ slug: page.slug })
     .from(page)
     .where(and(eq(page.id, id), eq(page.userId, session.user.id)))
-    .get();
+    .limit(1);
   if (!row) {
     return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   }

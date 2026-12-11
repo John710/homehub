@@ -8,11 +8,12 @@ export type WidgetRow = typeof widget.$inferSelect;
 
 /** A page owned by the user, or undefined. */
 export async function getOwnedPage(userId: string, pageId: string): Promise<PageRow | undefined> {
-  return db
+  const [row] = await db
     .select()
     .from(page)
     .where(and(eq(page.id, pageId), eq(page.userId, userId)))
-    .get();
+    .limit(1);
+  return row;
 }
 
 /** A widget whose page is owned by the user, or undefined. */
@@ -21,12 +22,13 @@ export async function getOwnedWidget(
   widgetId: string,
 ): Promise<WidgetRow | undefined> {
   if (!widgetId) return undefined;
-  return db
+  const [row] = await db
     .select(getTableColumns(widget))
     .from(widget)
     .innerJoin(page, eq(widget.pageId, page.id))
     .where(and(eq(widget.id, widgetId), eq(page.userId, userId)))
-    .get();
+    .limit(1);
+  return row;
 }
 
 export function safeJson(value: string): Record<string, unknown> {

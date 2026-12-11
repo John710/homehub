@@ -19,7 +19,7 @@ export function findUploadNames(text: string): string[] {
 }
 
 /** Upload name → the places that use it ("widget:link", "page:home", "connection:agent"). */
-export function uploadUsage(): Map<string, string[]> {
+export async function uploadUsage(): Promise<Map<string, string[]>> {
   const usage = new Map<string, string[]>();
   const add = (text: string, where: string) => {
     for (const name of findUploadNames(text)) {
@@ -29,22 +29,20 @@ export function uploadUsage(): Map<string, string[]> {
     }
   };
 
-  for (const row of db
+  for (const row of await db
     .select({ type: widget.type, configJson: widget.configJson })
-    .from(widget)
-    .all()) {
+    .from(widget)) {
     add(row.configJson, `widget:${row.type}`);
   }
-  for (const row of db
+  for (const row of await db
     .select({
       providerId: integrationConnection.providerId,
       extraJson: integrationConnection.extraJson,
     })
-    .from(integrationConnection)
-    .all()) {
+    .from(integrationConnection)) {
     add(row.extraJson, `connection:${row.providerId}`);
   }
-  for (const row of db.select({ title: page.title, icon: page.icon }).from(page).all()) {
+  for (const row of await db.select({ title: page.title, icon: page.icon }).from(page)) {
     if (row.icon) add(row.icon, `page:${row.title}`);
   }
 

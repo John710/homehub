@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { insertReturning } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     });
   }
 
-  const existing = await db
+  const [existing] = await db
     .select({ id: integrationConnection.id })
     .from(integrationConnection)
     .where(
@@ -60,15 +61,15 @@ export async function POST(request: Request) {
         eq(integrationConnection.providerId, parsed.data.providerId),
       ),
     )
-    .get();
+    .limit(1);
   if (existing) {
     return NextResponse.json(await apiErrorBody("ALREADY_EXISTS"), { status: 409 });
   }
 
   const now = new Date();
-  const [created] = await db
-    .insert(integrationConnection)
-    .values({
+  const created = await insertReturning(
+    integrationConnection,
+    {
       id: randomUUID(),
       userId: session.user.id,
       providerKind: parsed.data.providerKind,
@@ -79,8 +80,9 @@ export async function POST(request: Request) {
       extraJson: JSON.stringify(parsed.data.extra ?? {}),
       createdAt: now,
       updatedAt: now,
-    })
-    .returning();
+    },
+    integrationConnection.id,
+  );
 
   return NextResponse.json({ connection: toSummary(created) }, { status: 201 });
 }

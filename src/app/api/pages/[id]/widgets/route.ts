@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { insertReturning } from "@/db/helpers";
 import { widget } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -61,9 +62,9 @@ export async function POST(request: Request, { params }: RouteContext) {
   const bottom = existing.reduce((max, r) => Math.max(max, r.y + r.h), 0);
 
   const now = new Date();
-  const [created] = await db
-    .insert(widget)
-    .values({
+  const created = await insertReturning(
+    widget,
+    {
       id: randomUUID(),
       pageId: id,
       type: parsed.data.type,
@@ -74,8 +75,9 @@ export async function POST(request: Request, { params }: RouteContext) {
       layoutH: parsed.data.layout?.h ?? 2,
       createdAt: now,
       updatedAt: now,
-    })
-    .returning();
+    },
+    widget.id,
+  );
 
   return NextResponse.json({ widget: toWidgetData(created) }, { status: 201 });
 }

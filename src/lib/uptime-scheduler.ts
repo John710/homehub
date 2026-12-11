@@ -52,7 +52,7 @@ export function startUptimeScheduler(): void {
     runningStats = true;
     try {
       await runContainerStatsChecks();
-      sampleSystemStat();
+      await sampleSystemStat();
       await sampleHostStats();
     } catch {
       // silently: the next tick will retry

@@ -64,14 +64,14 @@ function normalize(raw: RawState): HaEntity | null {
 }
 
 /** The user's Home Assistant connection, or null. */
-function loadConnection(connectionId: string, userId: string) {
-  const conn = db
+async function loadConnection(connectionId: string, userId: string) {
+  const [conn] = await db
     .select()
     .from(integrationConnection)
     .where(
       and(eq(integrationConnection.id, connectionId), eq(integrationConnection.userId, userId)),
     )
-    .get();
+    .limit(1);
   if (!conn || conn.providerId !== HA_PROVIDER_ID) return null;
   return conn;
 }
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
       .filter(Boolean),
   );
 
-  const conn = loadConnection(connectionId, session.user.id);
+  const conn = await loadConnection(connectionId, session.user.id);
   if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
 
   try {
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
     return NextResponse.json(await apiErrorBody("NOT_ALLOWED"), { status: 400 });
   }
 
-  const conn = loadConnection(parsed.data.connectionId, session.user.id);
+  const conn = await loadConnection(parsed.data.connectionId, session.user.id);
   if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
 
   try {

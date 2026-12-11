@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   }
   const { op, id, action } = parsed.data;
 
-  const conn = await db
+  const [conn] = await db
     .select()
     .from(integrationConnection)
     .where(
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
         eq(integrationConnection.userId, session.user.id),
       ),
     )
-    .get();
+    .limit(1);
   if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
   // A plain Docker connection or a HomeBro agent (it forwards the Docker API too).
   if (conn.providerId !== "docker" && conn.providerId !== AGENT_PROVIDER_ID) {
@@ -96,8 +96,8 @@ export async function POST(request: Request) {
       case "stats": {
         const containerId = id as string;
         const stats = await containerStats(conn, containerId);
-        recordStat(conn.id, containerId, stats);
-        return NextResponse.json({ stats, history: loadHistory(conn.id, containerId) });
+        await recordStat(conn.id, containerId, stats);
+        return NextResponse.json({ stats, history: await loadHistory(conn.id, containerId) });
       }
       case "action": {
         await containerAction(conn, id as string, action as "start" | "stop" | "restart");
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       }
       case "updates": {
         const ids = parsed.data.ids ?? (id ? [id] : []);
-        return NextResponse.json({ updates: loadUpdates(conn.id, ids) });
+        return NextResponse.json({ updates: await loadUpdates(conn.id, ids) });
       }
     }
   } catch (err) {
