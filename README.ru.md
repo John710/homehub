@@ -17,6 +17,15 @@
 </div>
 ---
 
+## Скриншоты
+
+<p align="center">
+  <img src="docs/images/dashboard.png" width="45%" />
+  <img src="docs/images/builder.png" width="45%" />
+</p>
+
+---
+
 ## Возможности
 
 - Панель изначально пустая — пользователь собирает её сам.
