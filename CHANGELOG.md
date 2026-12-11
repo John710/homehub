@@ -5,6 +5,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Infra widgets restyled like System**: Proxmox node/guest cards use System-style
+  metric tiles, storages became bordered cards with full-width bars, the RRD charts
+  match the System chart height, the 3x-ui panel snapshot uses the same metric tiles,
+  and the OpenWrt widget gained the router uptime line and a devices heading.
 - **Proxmox node-name and RRD path fixes**: widget configs saved with the old
   `node/<name>` node value are normalized in the client, and guest RRD now uses the
   `qemu` path segment.

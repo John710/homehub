@@ -26,6 +26,17 @@ interface OpenwrtData {
 
 const POLL_MS = 60_000;
 
+type Translator = (key: string, values?: Record<string, string | number>) => string;
+
+function formatUptime(seconds: number, t: Translator): string {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return t("system.uptimeDaysHours", { days, hours });
+  if (hours > 0) return t("system.uptimeHours", { hours, minutes });
+  return t("system.uptimeMinutes", { minutes });
+}
+
 export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
@@ -96,7 +107,13 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  const subtitle = [data.board.hostname, data.board.model].filter(Boolean).join(" · ");
+  const subtitle = [
+    data.board.hostname,
+    data.board.model,
+    data.board.uptime !== null ? formatUptime(data.board.uptime, t) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
@@ -107,28 +124,35 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
           {t("openwrt.empty")}
         </p>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-          {data.leases.map((lease) => (
-            <li
-              key={lease.mac || lease.ip}
-              className="flex items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200/60"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm">{lease.hostname || lease.mac || lease.ip}</span>
-                {lease.hostname && (
-                  <span className="truncate font-mono text-[10px] text-base-content/45">
-                    {lease.mac}
+        <>
+          <p className="px-1 pt-0.5 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
+            {t("openwrt.devices")} · {data.leases.length}
+          </p>
+          <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
+            {data.leases.map((lease) => (
+              <li
+                key={lease.mac || lease.ip}
+                className="flex items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200/60"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium text-sm">
+                    {lease.hostname || lease.mac || lease.ip}
+                  </span>
+                  {lease.hostname && (
+                    <span className="truncate font-mono text-[10px] text-base-content/45">
+                      {lease.mac}
+                    </span>
+                  )}
+                </span>
+                {lease.ip && (
+                  <span className="shrink-0 rounded bg-base-200 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
+                    {lease.ip}
                   </span>
                 )}
-              </span>
-              {lease.ip && (
-                <span className="shrink-0 font-mono text-xs text-base-content/70 tabular-nums">
-                  {lease.ip}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

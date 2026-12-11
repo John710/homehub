@@ -48,14 +48,34 @@ interface XuiData {
 
 const POLL_MS = 30_000;
 
-function RatioBar({ percent }: { percent: number }) {
+/** A metric card in the System widget's numbers style: label, value, optional sub and bar. */
+function StatCard({
+  label,
+  value,
+  sub,
+  percent,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  percent?: number | null;
+}) {
   return (
-    <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-base-300">
-      <span
-        className={`block h-full ${percent >= 90 ? "bg-error" : percent >= 70 ? "bg-warning" : "bg-success"}`}
-        style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-      />
-    </span>
+    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+      <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
+        {label}
+      </span>
+      <span className="truncate font-medium text-sm tabular-nums">{value}</span>
+      {sub && <span className="truncate text-[10px] text-base-content/50 tabular-nums">{sub}</span>}
+      {percent !== null && percent !== undefined && (
+        <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-base-300">
+          <span
+            className={`block h-full ${percent >= 90 ? "bg-error" : percent >= 70 ? "bg-warning" : "bg-success"}`}
+            style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+          />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -156,27 +176,39 @@ export function ThreeXuiWidget({ config }: { config: Record<string, unknown> }) 
             {status.xrayState ? ` · ${status.xrayState}` : ""}
           </span>
         </p>
-        {status.cpuPercent !== null && (
-          <p className="flex items-center gap-2 text-[11px] text-base-content/60">
-            <span className="w-14 shrink-0">CPU</span>
-            <RatioBar percent={status.cpuPercent} />
-            <span className="tabular-nums">{Math.round(status.cpuPercent)}%</span>
-          </p>
-        )}
-        {memPercent !== null && (
-          <p className="flex items-center gap-2 text-[11px] text-base-content/60">
-            <span className="w-14 shrink-0">{t("xui.memory")}</span>
-            <RatioBar percent={memPercent} />
-            <span className="tabular-nums">{Math.round(memPercent)}%</span>
-          </p>
-        )}
-        {diskPercent !== null && (
-          <p className="flex items-center gap-2 text-[11px] text-base-content/60">
-            <span className="w-14 shrink-0">{t("xui.disk")}</span>
-            <RatioBar percent={diskPercent} />
-            <span className="tabular-nums">{Math.round(diskPercent)}%</span>
-          </p>
-        )}
+        <div className="grid grid-cols-3 gap-1.5">
+          {status.cpuPercent !== null && (
+            <StatCard
+              label="CPU"
+              value={`${Math.round(status.cpuPercent)}%`}
+              percent={status.cpuPercent}
+            />
+          )}
+          {memPercent !== null && (
+            <StatCard
+              label={t("xui.memory")}
+              value={`${Math.round(memPercent)}%`}
+              sub={
+                status.memUsed !== null && status.memTotal !== null
+                  ? `${formatBytes(status.memUsed, locale)} / ${formatBytes(status.memTotal, locale)}`
+                  : undefined
+              }
+              percent={memPercent}
+            />
+          )}
+          {diskPercent !== null && (
+            <StatCard
+              label={t("xui.disk")}
+              value={`${Math.round(diskPercent)}%`}
+              sub={
+                status.diskUsed !== null && status.diskTotal !== null
+                  ? `${formatBytes(status.diskUsed, locale)} / ${formatBytes(status.diskTotal, locale)}`
+                  : undefined
+              }
+              percent={diskPercent}
+            />
+          )}
+        </div>
       </div>
       {showInbounds &&
         (inbounds.length === 0 ? (
@@ -205,7 +237,7 @@ export function ThreeXuiWidget({ config }: { config: Record<string, unknown> }) 
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-[11px] text-base-content/55">
+                <span className="shrink-0 rounded bg-base-200 px-1.5 py-0.5 font-mono text-[10px] text-base-content/70">
                   {[inbound.protocol, inbound.port ? `:${inbound.port}` : ""]
                     .filter(Boolean)
                     .join(" ")}

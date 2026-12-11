@@ -154,7 +154,7 @@ export function ProxmoxWidget({ config }: { config: Record<string, unknown> }) {
             const mine = guestsOf(node.name);
             return (
               <div key={node.id || node.name} className="mb-1.5">
-                <p className="flex items-center gap-2 px-1 py-0.5">
+                <p className="flex items-center gap-2 rounded-field bg-base-200/50 px-1.5 py-1">
                   <StatusDot running={node.status === "running"} />
                   <span className="min-w-0 flex-1 truncate font-medium text-sm">{node.name}</span>
                   {showGuests && mine.length > 0 && (

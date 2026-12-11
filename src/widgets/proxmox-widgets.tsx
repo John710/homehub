@@ -156,6 +156,37 @@ function RatioBar({ percent }: { percent: number }) {
   );
 }
 
+/** A metric card in the System widget's numbers style: label, value, optional sub and bar. */
+function StatCard({
+  label,
+  value,
+  sub,
+  percent,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  percent?: number | null;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+      <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
+        {label}
+      </span>
+      <span className="truncate font-medium text-sm tabular-nums">{value}</span>
+      {sub && <span className="truncate text-[10px] text-base-content/50 tabular-nums">{sub}</span>}
+      {percent !== null && percent !== undefined && (
+        <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-base-300">
+          <span
+            className={`block h-full ${barClass(percent)}`}
+            style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
+
 function formatUptime(seconds: number, t: Translator): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
@@ -213,35 +244,41 @@ export function ProxmoxNodeWidget({ config }: { config: Record<string, unknown> 
   const pct = (used: number | null, total: number | null) =>
     used !== null && total !== null && total > 0 ? (used / total) * 100 : null;
 
-  const rows: Array<{ label: string; value: string; percent: number | null }> = status
+  const cards: Array<{
+    label: string;
+    value: string;
+    sub?: string;
+    percent: number | null;
+  }> = status
     ? [
         {
           label: "CPU",
           value: status.cpuPercent !== null ? `${Math.round(status.cpuPercent)}%` : "—",
+          sub:
+            status.load1 !== null
+              ? `load ${status.load1.toFixed(2)} · ${status.load5?.toFixed(2) ?? "—"} · ${status.load15?.toFixed(2) ?? "—"}`
+              : undefined,
           percent: status.cpuPercent,
         },
         {
           label: t("xui.memory"),
-          value:
-            status.memUsed !== null && status.memTotal !== null
-              ? `${formatBytes(status.memUsed, locale)} / ${formatBytes(status.memTotal, locale)}`
-              : "—",
+          value: status.memUsed !== null ? formatBytes(status.memUsed, locale) : "—",
+          sub: status.memTotal !== null ? `/ ${formatBytes(status.memTotal, locale)}` : undefined,
           percent: pct(status.memUsed, status.memTotal),
         },
         {
           label: t("proxmox.swap"),
-          value:
-            status.swapUsed !== null && status.swapTotal !== null && status.swapTotal > 0
-              ? `${formatBytes(status.swapUsed, locale)} / ${formatBytes(status.swapTotal, locale)}`
-              : "—",
+          value: status.swapUsed !== null ? formatBytes(status.swapUsed, locale) : "—",
+          sub:
+            status.swapTotal !== null && status.swapTotal > 0
+              ? `/ ${formatBytes(status.swapTotal, locale)}`
+              : undefined,
           percent: pct(status.swapUsed, status.swapTotal),
         },
         {
           label: t("proxmox.rootDisk"),
-          value:
-            status.rootUsed !== null && status.rootTotal !== null
-              ? `${formatBytes(status.rootUsed, locale)} / ${formatBytes(status.rootTotal, locale)}`
-              : "—",
+          value: status.rootUsed !== null ? formatBytes(status.rootUsed, locale) : "—",
+          sub: status.rootTotal !== null ? `/ ${formatBytes(status.rootTotal, locale)}` : undefined,
           percent: pct(status.rootUsed, status.rootTotal),
         },
       ]
@@ -262,26 +299,12 @@ export function ProxmoxNodeWidget({ config }: { config: Record<string, unknown> 
           <p className="px-1 pb-1 text-xs text-base-content/60">
             {cfg.node}
             {status.uptime !== null && ` · ${formatUptime(status.uptime, t)}`}
-            {(status.load1 !== null || status.load5 !== null || status.load15 !== null) && (
-              <>
-                {" · "}load {status.load1?.toFixed(2) ?? "—"} · {status.load5?.toFixed(2) ?? "—"} ·{" "}
-                {status.load15?.toFixed(2) ?? "—"}
-              </>
-            )}
           </p>
-          <ul className="flex flex-col gap-1.5 px-1">
-            {rows.map((row) => (
-              <li key={row.label} className="flex items-center gap-2 text-xs">
-                <span className="w-16 shrink-0 text-base-content/60">{row.label}</span>
-                {row.percent !== null ? (
-                  <RatioBar percent={row.percent} />
-                ) : (
-                  <span className="w-14 shrink-0" />
-                )}
-                <span className="min-w-0 flex-1 truncate tabular-nums">{row.value}</span>
-              </li>
+          <div className="grid grid-cols-2 gap-1.5 px-0.5">
+            {cards.map((card) => (
+              <StatCard key={card.label} {...card} />
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </Frame>
@@ -399,21 +422,16 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
               {status.uptime !== null && running ? ` · ${formatUptime(status.uptime, t)}` : ""}
             </span>
           </p>
-          <ul className="flex flex-col gap-1 px-1">
+          <div className="grid grid-cols-3 gap-1.5 px-0.5">
             {bars.map((bar) => (
-              <li key={bar.label} className="flex items-center gap-2 text-xs">
-                <span className="w-16 shrink-0 text-base-content/60">{bar.label}</span>
-                {bar.percent !== null ? (
-                  <>
-                    <RatioBar percent={bar.percent} />
-                    <span className="tabular-nums">{Math.round(bar.percent)}%</span>
-                  </>
-                ) : (
-                  <span className="tabular-nums">—</span>
-                )}
-              </li>
+              <StatCard
+                key={bar.label}
+                label={bar.label}
+                value={bar.percent !== null ? `${Math.round(bar.percent)}%` : "—"}
+                percent={bar.percent}
+              />
             ))}
-          </ul>
+          </div>
           <div className="flex flex-wrap gap-1.5 px-1">
             {!running && (
               <button
@@ -506,6 +524,7 @@ interface ResourcesData {
 
 export function ProxmoxStorageWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
+  const locale = useLocale();
   const cfg = configOf(config);
   const title = cfg.title || t("widgetType.proxmox-storage");
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, {}) : null;
@@ -531,7 +550,7 @@ export function ProxmoxStorageWidget({ config }: { config: Record<string, unknow
       errorText={error}
       emptyText={t("proxmox.storageEmpty")}
     >
-      <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
+      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto pr-0.5">
         {storages.map((s) => {
           const percent =
             s.disk !== null && s.maxdisk !== null && s.maxdisk > 0
@@ -540,25 +559,41 @@ export function ProxmoxStorageWidget({ config }: { config: Record<string, unknow
           return (
             <li
               key={s.id || s.name}
-              className="flex items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200/60"
+              className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
             >
-              <span
-                className={`size-2 shrink-0 rounded-full ${s.status === "available" || s.status === "active" ? "bg-success" : "bg-error"}`}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`size-2 shrink-0 rounded-full ${s.status === "available" || s.status === "active" ? "bg-success" : "bg-error"}`}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {s.name}
-                  <span className="text-base-content/45"> · {s.node}</span>
+                  <span className="font-normal text-base-content/45"> · {s.node}</span>
                 </span>
-                <span className="truncate text-[10px] text-base-content/45">{s.content}</span>
-              </span>
+                {percent !== null && (
+                  <span className="shrink-0 font-medium text-sm tabular-nums">
+                    {Math.round(percent)}%
+                  </span>
+                )}
+              </div>
               {percent !== null && (
-                <span className="flex shrink-0 items-center gap-1.5">
-                  <RatioBar percent={percent} />
-                  <span className="text-[11px] tabular-nums">{Math.round(percent)}%</span>
+                <span className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-base-300">
+                  <span
+                    className={`block h-full ${barClass(percent)}`}
+                    style={{ width: `${Math.min(100, percent)}%` }}
+                  />
                 </span>
               )}
+              <p className="truncate pt-0.5 text-[10px] text-base-content/45">
+                {[
+                  s.content,
+                  s.disk !== null && s.maxdisk !== null
+                    ? `${formatBytes(s.disk, locale)} / ${formatBytes(s.maxdisk, locale)}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </li>
           );
         })}
@@ -861,25 +896,25 @@ export function ProxmoxRrdWidget({ config }: { config: Record<string, unknown> }
           label={t("proxmox.rrdCpu")}
           value={last?.cpuPercent != null ? `${Math.round(last.cpuPercent)}%` : "—"}
           points={series("cpuPercent")}
-          svgClassName="block h-9 w-full"
+          svgClassName="block h-3 w-full"
         />
         <Sparkline
           label={t("proxmox.rrdMem")}
           value={last?.memPercent != null ? `${Math.round(last.memPercent)}%` : "—"}
           points={series("memPercent")}
-          svgClassName="block h-9 w-full"
+          svgClassName="block h-3 w-full"
         />
         <Sparkline
           label={t("proxmox.rrdNet")}
           value={last?.netTotal != null ? `${formatBytes(last.netTotal, locale)}/s` : "—"}
           points={series("netTotal")}
-          svgClassName="block h-9 w-full"
+          svgClassName="block h-3 w-full"
         />
         <Sparkline
           label={t("proxmox.rrdDisk")}
           value={last?.diskTotal != null ? `${formatBytes(last.diskTotal, locale)}/s` : "—"}
           points={series("diskTotal")}
-          svgClassName="block h-9 w-full"
+          svgClassName="block h-3 w-full"
         />
       </div>
     </Frame>

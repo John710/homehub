@@ -129,7 +129,7 @@ export function ThreeXuiStatsWidget({ config }: { config: Record<string, unknown
         value={hasTraffic ? rate((status.netUp ?? 0) + (status.netDown ?? 0)) : "—"}
         sub={average !== null ? t("xui.average", { value: rate(average) }) : undefined}
         points={speeds}
-        svgClassName="block h-9 w-full"
+        svgClassName="block h-6 w-full"
       />
       <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-xs">
         <span>
@@ -162,7 +162,7 @@ export function ThreeXuiStatsWidget({ config }: { config: Record<string, unknown
             : undefined
         }
         points={samples.map((s) => s.connections)}
-        svgClassName="block h-9 w-full"
+        svgClassName="block h-6 w-full"
       />
       {!hasTraffic && samples.length === 0 && (
         <p className="px-1 text-center text-base-content/50 text-xs">{t("xui.noTrafficData")}</p>

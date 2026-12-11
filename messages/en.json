@@ -954,7 +954,8 @@
   "openwrt": {
     "noConnection": "Add an OpenWrt connection under Settings → Connections.",
     "addConnectionHint": "No OpenWrt connection yet — add one in the connection settings.",
-    "empty": "The DHCP lease table is empty: no addressed devices found."
+    "empty": "The DHCP lease table is empty: no addressed devices found.",
+    "devices": "Devices on the network"
   },
   "xui": {
     "noConnection": "Add a 3x-ui connection under Settings → Connections.",
