@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-11
+
 ### Changed
 
 - **One API error envelope**: every error response now carries a stable `error` code and a
