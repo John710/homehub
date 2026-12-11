@@ -22,14 +22,6 @@ const labelTextClass = "text-base-content/60";
 const buttonClass = "btn btn-primary";
 const ghostButtonClass = "btn btn-ghost btn-sm";
 
-const AUTH_TYPE_LABELS: Record<AuthType, string> = {
-  none: "нет",
-  bearer: "Bearer",
-  apikey_header: "API-key (header)",
-  basic: "Basic",
-  token_query: "token (query)",
-};
-
 const CUSTOM = "__custom__";
 
 /** Image update auto-check interval options (minutes; 0 — manually). */
@@ -109,6 +101,13 @@ export function ConnectionsManager({
   initialConnections: ConnectionSummary[];
 }) {
   const t = useTranslations();
+  const authTypeLabels: Record<AuthType, string> = {
+    none: t("connections.authTypeNone"),
+    bearer: "Bearer",
+    apikey_header: "API-key (header)",
+    basic: "Basic",
+    token_query: "token (query)",
+  };
   const confirm = useConfirm();
   const [connections, setConnections] = useState(initialConnections);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -294,7 +293,7 @@ export function ConnectionsManager({
                   <option value="">—</option>
                   {INFRA_PROVIDERS.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.nameKey ? t(p.nameKey) : p.name}
                     </option>
                   ))}
                 </select>
@@ -407,7 +406,7 @@ export function ConnectionsManager({
 
         {selectedPreset ? (
           <p className="text-base-content/60 text-sm">
-            {t("connections.authPreset")}: {AUTH_TYPE_LABELS[selectedPreset.authType]}
+            {t("connections.authPreset")}: {authTypeLabels[selectedPreset.authType]}
           </p>
         ) : (
           <label className={labelClass}>
@@ -417,9 +416,9 @@ export function ConnectionsManager({
               value={form.authType}
               onChange={(e) => set("authType", e.target.value as AuthType)}
             >
-              {(Object.keys(AUTH_TYPE_LABELS) as AuthType[]).map((type) => (
+              {(Object.keys(authTypeLabels) as AuthType[]).map((type) => (
                 <option key={type} value={type}>
-                  {AUTH_TYPE_LABELS[type]}
+                  {authTypeLabels[type]}
                 </option>
               ))}
             </select>
@@ -463,7 +462,9 @@ export function ConnectionsManager({
         {form.authType !== "none" && (
           <label className={labelClass}>
             <span className={labelTextClass}>
-              {selectedPreset?.secretLabel ?? t("connections.secret")}
+              {selectedPreset?.secretLabelKey
+                ? t(selectedPreset.secretLabelKey)
+                : t("connections.secret")}
               {editingId ? ` (${t("connections.secretKeep")})` : ""}
             </span>
             <input
@@ -471,10 +472,16 @@ export function ConnectionsManager({
               type="password"
               value={form.secret}
               onChange={(e) => set("secret", e.target.value)}
-              placeholder={selectedPreset?.secretPlaceholder}
+              placeholder={
+                selectedPreset?.secretPlaceholderKey
+                  ? t(selectedPreset.secretPlaceholderKey)
+                  : selectedPreset?.secretPlaceholder
+              }
             />
-            {selectedPreset?.secretHelp && (
-              <span className="text-base-content/60 text-xs">{selectedPreset.secretHelp}</span>
+            {selectedPreset?.secretHelpKey && (
+              <span className="text-base-content/60 text-xs">
+                {t(selectedPreset.secretHelpKey)}
+              </span>
             )}
           </label>
         )}
@@ -526,7 +533,7 @@ export function ConnectionsManager({
                     {c.providerKind === "infra"
                       ? t("connections.kind.infra")
                       : t("connections.kind.app")}{" "}
-                    · {c.providerId} · {c.authType} · {c.baseUrl}
+                    · {c.providerId} · {authTypeLabels[c.authType] ?? c.authType} · {c.baseUrl}
                   </span>
                 </div>
               </div>

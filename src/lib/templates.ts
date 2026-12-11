@@ -8,26 +8,39 @@ export interface TemplateWidget {
 
 export interface PageTemplate {
   id: string;
-  name: string;
-  description: string;
+  /** Message key (see messages/*.json) for the template name. */
+  nameKey: string;
+  /** Message key for the template description. */
+  descriptionKey: string;
   widgets: TemplateWidget[];
 }
 
-/** Built-in page templates. Extensible: a new template is an entry in the list. */
+/**
+ * Built-in page templates. Extensible: a new template is an entry in the list.
+ *
+ * Seeded link titles are message keys with an index: the pages route translates
+ * them into the creator's language when the template is materialized, so the
+ * stored widget config never carries a language.
+ */
 export const PAGE_TEMPLATES: PageTemplate[] = [
-  { id: "blank", name: "Пустая", description: "Без виджетов", widgets: [] },
+  {
+    id: "blank",
+    nameKey: "templates.blank.name",
+    descriptionKey: "templates.blank.description",
+    widgets: [],
+  },
   {
     id: "links",
-    name: "Быстрые ссылки",
-    description: "Ряд ссылок-плиток",
+    nameKey: "templates.links.name",
+    descriptionKey: "templates.links.description",
     widgets: [
       {
         type: "link",
         config: {
           links: [
-            { url: "https://example.com", title: "Ссылка 1" },
-            { url: "https://example.com", title: "Ссылка 2" },
-            { url: "https://example.com", title: "Ссылка 3" },
+            { url: "https://example.com", titleKey: "templates.links.linkTitle", titleIndex: 1 },
+            { url: "https://example.com", titleKey: "templates.links.linkTitle", titleIndex: 2 },
+            { url: "https://example.com", titleKey: "templates.links.linkTitle", titleIndex: 3 },
           ],
           view: "cards",
         },

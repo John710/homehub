@@ -39,9 +39,15 @@ async function loadMessages(locale: Locale): Promise<MessageTree> {
   return imported.default;
 }
 
-export default getRequestConfig(async ({ requestLocale }) => {
+export default getRequestConfig(async ({ requestLocale, locale: explicitLocale }) => {
   const requested = await requestLocale;
-  const locale = hasLocale(routing.locales, requested) ? requested : defaultLocale;
+  // An explicit locale (a route handler asking in the reader's language) wins over the path.
+  const locale =
+    explicitLocale && hasLocale(routing.locales, explicitLocale)
+      ? explicitLocale
+      : hasLocale(routing.locales, requested)
+        ? requested
+        : defaultLocale;
 
   const fallback = await loadMessages(defaultLocale);
   const messages =

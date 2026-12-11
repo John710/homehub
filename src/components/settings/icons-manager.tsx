@@ -7,7 +7,7 @@
  * something still uses it; only free icons can be deleted, so a live widget never loses its icon.
  */
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Gallery, type GalleryItem } from "@/components/gallery";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -17,12 +17,13 @@ export interface IconFile {
   name: string;
   url: string;
   size: number;
-  /** Where the icon is used ("widget:link", "page:Старт", ...); empty when it is free. */
+  /** Where the icon is used ("widget:link", "page:home", ...); empty when it is free. */
   usedBy: string[];
 }
 
 export function IconsManager({ initialFiles }: { initialFiles: IconFile[] }) {
   const t = useTranslations();
+  const locale = useLocale();
   const confirm = useConfirm();
   const [files, setFiles] = useState(initialFiles);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function IconsManager({ initialFiles }: { initialFiles: IconFile[] }) {
   const items: GalleryItem[] = files.map((file) => ({
     id: file.name,
     url: file.url,
-    meta: formatBytes(file.size),
+    meta: formatBytes(file.size, locale),
     inUse: file.usedBy.length > 0,
     usedBy: file.usedBy,
   }));

@@ -13,8 +13,8 @@ const envSchema = z.object({
   // Without a value the app must not start: a default would mean
   // a publicly known session signing secret in production.
   AUTH_SECRET: z
-    .string({ error: "AUTH_SECRET обязателен: openssl rand -base64 32" })
-    .min(32, "AUTH_SECRET должен быть не короче 32 символов: openssl rand -base64 32"),
+    .string({ error: "AUTH_SECRET is required: openssl rand -base64 32" })
+    .min(32, "AUTH_SECRET must be at least 32 characters: openssl rand -base64 32"),
   ALLOW_PRIVATE_NETWORKS: z
     .enum(["true", "false"])
     .default("false")
@@ -33,7 +33,7 @@ if (!parsed.success) {
   // We print only the first error, so as not to expose variable values.
   const issue = parsed.error.issues[0];
   throw new Error(
-    `[env] Некорректная переменная окружения: ${issue?.path.join(".")} — ${issue?.message}`,
+    `[env] Invalid environment variable: ${issue?.path.join(".")} — ${issue?.message}`,
   );
 }
 

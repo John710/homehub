@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { localizedErrorMessage, translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { loadHistory, recordStat } from "@/lib/container-stats";
 import {
@@ -61,10 +62,16 @@ export async function POST(request: Request) {
 
   const needsId = op === "inspect" || op === "stats" || op === "action" || op === "update";
   if (needsId && (!id || !ID_RE.test(id))) {
-    return NextResponse.json({ error: "VALIDATION", message: "Некорректный id" }, { status: 400 });
+    return NextResponse.json(
+      { error: "VALIDATION", message: await translateServerMessage("errors.invalidId") },
+      { status: 400 },
+    );
   }
   if (op === "action" && !action) {
-    return NextResponse.json({ error: "VALIDATION", message: "Нужно действие" }, { status: 400 });
+    return NextResponse.json(
+      { error: "VALIDATION", message: await translateServerMessage("errors.actionRequired") },
+      { status: 400 },
+    );
   }
 
   try {
@@ -108,10 +115,16 @@ export async function POST(request: Request) {
     }
   } catch (err) {
     if (err instanceof SsrfError) {
-      return NextResponse.json({ error: "SSRF", message: err.message }, { status: 400 });
+      return NextResponse.json(
+        { error: "SSRF", message: await localizedErrorMessage(err) },
+        { status: 400 },
+      );
     }
     if (err instanceof HttpError) {
-      return NextResponse.json({ error: "HTTP", message: err.message }, { status: err.status });
+      return NextResponse.json(
+        { error: "HTTP", message: await localizedErrorMessage(err) },
+        { status: err.status },
+      );
     }
     return NextResponse.json({ error: "DOCKER", message: String(err) }, { status: 502 });
   }

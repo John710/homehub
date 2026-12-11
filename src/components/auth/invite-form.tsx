@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
+import { authErrorMessage } from "@/lib/auth-errors";
 
 const inputClass = "input w-full";
 const buttonClass = "btn btn-primary w-full";
@@ -40,7 +41,7 @@ export function InviteForm({ code }: { code: string }) {
     // field — the registration gate reads it from ctx.body before validation.
     const payload = { name, email, password, inviteCode: code };
     const { error: authError } = await authClient.signUp.email(payload, {
-      onError: (ctx) => setError(ctx.error.message || t("common.genericError")),
+      onError: (ctx) => setError(authErrorMessage(ctx.error, t)),
     });
     setPending(false);
     if (!authError) {

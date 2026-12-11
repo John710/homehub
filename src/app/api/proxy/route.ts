@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { type AuthType, buildAuth } from "@/lib/connections";
 import { decryptSecret } from "@/lib/crypto";
@@ -13,7 +14,7 @@ import { SsrfError } from "@/lib/ssrf";
 const proxyBodySchema = z
   .object({
     /** Absolute target URL. Either this is given, or connectionId (+path). */
-    url: z.string().url("Некорректный URL").optional(),
+    url: z.string().url("Invalid URL").optional(),
     /** Relative path from the connection's baseUrl. */
     path: z.string().trim().max(400).optional(),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).optional(),
@@ -25,7 +26,7 @@ const proxyBodySchema = z
     connectionId: z.string().min(1).optional(),
   })
   .refine((data) => Boolean(data.url || data.connectionId), {
-    message: "Нужен url или connectionId",
+    message: "url or connectionId is required",
   });
 
 /**
@@ -94,10 +95,16 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     if (err instanceof SsrfError) {
-      return NextResponse.json({ error: "SSRF", message: err.message }, { status: 400 });
+      return NextResponse.json(
+        { error: "SSRF", message: await localizedErrorMessage(err) },
+        { status: 400 },
+      );
     }
     if (err instanceof HttpError) {
-      return NextResponse.json({ error: "HTTP", message: err.message }, { status: err.status });
+      return NextResponse.json(
+        { error: "HTTP", message: await localizedErrorMessage(err) },
+        { status: err.status },
+      );
     }
     throw err;
   }

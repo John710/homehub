@@ -8,6 +8,7 @@
  * locally (works offline), so the config gets a relative URL.
  */
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ImageField } from "@/components/image-field";
 import { type IconVariant, type SelfhstIcon, selfhstIconUrl } from "@/lib/selfhst";
@@ -25,6 +26,7 @@ export function IconPicker({
   /** Prefill the search (for example with a guessed image name). */
   query?: string;
 }) {
+  const t = useTranslations();
   const [q, setQ] = useState(query ?? "");
   const [results, setResults] = useState<SelfhstIcon[]>([]);
   const [pending, setPending] = useState(false);
@@ -57,7 +59,7 @@ export function IconPicker({
       if (!res.ok || !data.url) throw new Error("not found");
       onChange(data.url);
     } catch {
-      setError("Иконка недоступна");
+      setError(t("iconPicker.unavailable"));
     } finally {
       setPending(false);
     }
@@ -67,7 +69,7 @@ export function IconPicker({
     <div className="flex flex-col gap-2">
       <input
         className={inputClass}
-        placeholder="Поиск иконки (selfh.st)"
+        placeholder={t("iconPicker.searchPlaceholder")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -85,7 +87,7 @@ export function IconPicker({
                   disabled={pending}
                   onClick={() => void install(icon.ref, "default")}
                 >
-                  Обычная
+                  {t("iconPicker.variantDefault")}
                 </button>
                 {icon.light && (
                   <button
@@ -94,7 +96,7 @@ export function IconPicker({
                     disabled={pending}
                     onClick={() => void install(icon.ref, "light")}
                   >
-                    Светлая
+                    {t("iconPicker.variantLight")}
                   </button>
                 )}
                 {icon.dark && (
@@ -104,7 +106,7 @@ export function IconPicker({
                     disabled={pending}
                     onClick={() => void install(icon.ref, "dark")}
                   >
-                    Тёмная
+                    {t("iconPicker.variantDark")}
                   </button>
                 )}
               </span>

@@ -11,6 +11,7 @@
  */
 
 import { Link2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Tooltip } from "@/components/tooltip";
 
 interface LinkItem {
@@ -49,6 +50,7 @@ function LinkMark({ link, className }: { link: LinkItem; className: string }) {
 }
 
 export function LinkWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
   const links = readLinks(config);
   const view = config.view === "list" || config.view === "icons" ? config.view : "cards";
   const title = typeof config.title === "string" ? config.title : "";
@@ -57,7 +59,7 @@ export function LinkWidget({ config }: { config: Record<string, unknown> }) {
   if (links.length === 0) {
     return (
       <div className="flex h-full items-center justify-center text-base-content/60 text-sm">
-        Нет ссылок
+        {t("link.empty")}
       </div>
     );
   }

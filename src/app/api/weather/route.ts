@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionJson } from "@/lib/connection-http";
 import { HttpError, httpRequest } from "@/lib/http";
@@ -40,7 +41,11 @@ async function openMeteo(lat: number, lon: number, place: string): Promise<Weath
   url.searchParams.set("forecast_days", String(FORECAST_DAYS));
 
   const res = await httpRequest(url.toString(), { timeoutMs: 10_000, maxBytes: 512 * 1024 });
-  if (res.status >= 400) throw new HttpError(502, `Open-Meteo: HTTP ${res.status}`);
+  if (res.status >= 400)
+    throw new HttpError(502, `Open-Meteo: HTTP ${res.status}`, "upstreamStatus", {
+      source: "Open-Meteo",
+      status: res.status,
+    });
 
   const data = JSON.parse(res.text) as {
     current?: Record<string, unknown>;
@@ -171,7 +176,10 @@ export async function GET(request: Request) {
     return NextResponse.json(await openMeteo(lat, lon, place));
   } catch (err) {
     if (err instanceof HttpError) {
-      return NextResponse.json({ error: "UNAVAILABLE", message: err.message }, { status: 502 });
+      return NextResponse.json(
+        { error: "UNAVAILABLE", message: await localizedErrorMessage(err) },
+        { status: 502 },
+      );
     }
     return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
   }

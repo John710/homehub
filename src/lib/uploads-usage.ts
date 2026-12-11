@@ -18,7 +18,7 @@ export function findUploadNames(text: string): string[] {
   return names;
 }
 
-/** Upload name → the places that use it ("widget:link", "page:Старт", "connection:agent"). */
+/** Upload name → the places that use it ("widget:link", "page:home", "connection:agent"). */
 export function uploadUsage(): Map<string, string[]> {
   const usage = new Map<string, string[]>();
   const add = (text: string, where: string) => {

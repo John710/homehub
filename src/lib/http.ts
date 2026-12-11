@@ -61,7 +61,7 @@ const guardedLookup: GuardedLookup = (hostname, options, callback) => {
     }
     const first = addresses[0];
     if (!first) {
-      callback(new Error(`Хост ${hostname} не разрешается в адрес`), []);
+      callback(new Error(`Host ${hostname} does not resolve to an address`), []);
       return;
     }
     callback(null, first.address, first.family);
@@ -70,10 +70,20 @@ const guardedLookup: GuardedLookup = (hostname, options, callback) => {
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Message key under `errors.*`, translated by the route handler for the response. */
+  code?: string;
+  params?: Record<string, string | number>;
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    params?: Record<string, string | number>,
+  ) {
     super(message);
     this.name = "HttpError";
     this.status = status;
+    this.code = code;
+    this.params = params;
   }
 }
 
@@ -125,7 +135,9 @@ async function readBody(
   const contentLength = Number(response.headers.get("content-length") ?? "0");
   if (contentLength > maxBytes) {
     await response.body?.cancel();
-    throw new HttpError(502, `Ответ превышает лимит (${maxBytes} байт)`);
+    throw new HttpError(502, `Response exceeds the limit (${maxBytes} bytes)`, "responseTooLarge", {
+      maxBytes,
+    });
   }
 
   if (!response.body) {
@@ -147,7 +159,12 @@ async function readBody(
     total += value.byteLength;
     if (total > maxBytes) {
       await reader.cancel();
-      throw new HttpError(502, `Ответ превышает лимит (${maxBytes} байт)`);
+      throw new HttpError(
+        502,
+        `Response exceeds the limit (${maxBytes} bytes)`,
+        "responseTooLarge",
+        { maxBytes },
+      );
     }
     chunks.push(value);
   }
@@ -198,15 +215,17 @@ export async function httpRequest(
       });
     } catch (err) {
       if (err instanceof Error && err.name === "TimeoutError") {
-        throw new HttpError(504, `Таймаут запроса (${timeoutMs} мс)`);
+        throw new HttpError(504, `Request timed out (${timeoutMs} ms)`, "requestTimeout", {
+          timeoutMs,
+        });
       }
       if (err instanceof SsrfError) throw err;
       const cause = err instanceof Error ? (err as { cause?: unknown }).cause : undefined;
       if (cause instanceof SsrfError) throw cause;
-      throw new HttpError(
-        502,
-        `Ошибка запроса: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      const failure = err instanceof Error ? err.message : String(err);
+      throw new HttpError(502, `Request failed: ${failure}`, "requestFailed", {
+        message: failure,
+      });
     }
 
     const location = response.headers.get("location");
@@ -227,14 +246,18 @@ export async function httpRequest(
 
     await response.body?.cancel();
     if (hop >= maxRedirects) {
-      throw new HttpError(502, `Превышено число редиректов (${maxRedirects})`);
+      throw new HttpError(502, `Too many redirects (${maxRedirects})`, "tooManyRedirects", {
+        maxRedirects,
+      });
     }
 
     let next: URL;
     try {
       next = new URL(location, currentUrl);
     } catch {
-      throw new HttpError(502, `Некорректный адрес редиректа: ${location}`);
+      throw new HttpError(502, `Invalid redirect address: ${location}`, "invalidRedirect", {
+        location,
+      });
     }
 
     // 303 and POST redirects 301/302 become a GET without a body (as in a browser).
@@ -260,6 +283,6 @@ export async function httpGetJson(url: string, options: HttpRequestOptions = {})
   try {
     return JSON.parse(res.text);
   } catch {
-    throw new HttpError(502, "Ответ не является валидным JSON");
+    throw new HttpError(502, "Response is not valid JSON", "invalidJson");
   }
 }

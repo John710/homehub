@@ -1,8 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { formatBytes } from "@/lib/format";
 import { useDismissable } from "@/lib/use-dismissable";
 import { Sparkline } from "@/widgets/sparkline";
 
@@ -66,13 +67,6 @@ function stateColor(state: string): string {
   }
 }
 
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes < 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
 async function dockerOp(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const res = await fetch("/api/docker", {
     method: "POST",
@@ -112,6 +106,7 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
 /** "Containers" widget: one container as a card or several as icons. */
 export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
+  const locale = useLocale();
   const connectionId =
     typeof config.connectionId === "string" && config.connectionId ? config.connectionId : "";
   const mode = config.mode === "grid" ? "grid" : "single";
@@ -383,8 +378,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           <Sparkline
             points={history.map((point) => point.memPercent)}
             label={t("container.memory")}
-            value={running && stats ? formatBytes(stats.memUsed) : "—"}
-            sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
+            value={running && stats ? formatBytes(stats.memUsed, locale) : "—"}
+            sub={running && stats ? `/ ${formatBytes(stats.memLimit, locale)}` : undefined}
           />
         </div>
       ) : (
@@ -395,8 +390,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           />
           <StatCard
             label={t("container.memory")}
-            value={running && stats ? formatBytes(stats.memUsed) : "—"}
-            sub={running && stats ? `/ ${formatBytes(stats.memLimit)}` : undefined}
+            value={running && stats ? formatBytes(stats.memUsed, locale) : "—"}
+            sub={running && stats ? `/ ${formatBytes(stats.memLimit, locale)}` : undefined}
           />
         </div>
       )}

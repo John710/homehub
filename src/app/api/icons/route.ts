@@ -4,6 +4,7 @@ import path from "node:path";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { HttpError, httpRequest } from "@/lib/http";
 import {
@@ -75,7 +76,7 @@ const installSchema = z
     image: z.string().trim().max(300).optional(),
     variant: z.enum(["default", "light", "dark"]).optional(),
   })
-  .refine((d) => Boolean(d.ref || d.image), { message: "Нужен ref или image" });
+  .refine((d) => Boolean(d.ref || d.image), { message: "ref or image is required" });
 
 const REF_RE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -110,10 +111,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ url: `/api/uploads/${filename}`, ref });
   } catch (err) {
     if (err instanceof SsrfError) {
-      return NextResponse.json({ error: "SSRF", message: err.message }, { status: 400 });
+      return NextResponse.json(
+        { error: "SSRF", message: await localizedErrorMessage(err) },
+        { status: 400 },
+      );
     }
     if (err instanceof HttpError) {
-      return NextResponse.json({ error: "HTTP", message: err.message }, { status: err.status });
+      return NextResponse.json(
+        { error: "HTTP", message: await localizedErrorMessage(err) },
+        { status: err.status },
+      );
     }
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }

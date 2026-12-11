@@ -1,10 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { ConnectionOption } from "@/components/grid/grid-board";
 import { HostIcon } from "@/components/host-icon";
 import { Tooltip } from "@/components/tooltip";
+import { formatBytes } from "@/lib/format";
 import { isHostType } from "@/lib/infra";
 import { SYSTEM_METRICS, type SystemMetric } from "@/lib/widgets";
 import { Sparkline } from "@/widgets/sparkline";
@@ -43,20 +44,15 @@ interface SystemPoint {
   at: number;
 }
 
-function formatBytes(bytes: number): string {
-  if (!bytes || bytes < 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${(bytes / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
+type Translator = (key: string, values?: Record<string, string | number>) => string;
 
-function formatUptime(seconds: number): string {
+function formatUptime(seconds: number, t: Translator): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days}д ${hours}ч`;
-  if (hours > 0) return `${hours}ч ${minutes}м`;
-  return `${minutes}м`;
+  if (days > 0) return t("system.uptimeDaysHours", { days, hours });
+  if (hours > 0) return t("system.uptimeHours", { hours, minutes });
+  return t("system.uptimeMinutes", { minutes });
 }
 
 /** A number card with a usage bar: CPU, memory, one disk. */
@@ -97,6 +93,7 @@ export function SystemWidget({
   connections?: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const resources = config.resources === "charts" ? "charts" : "numbers";
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const [stats, setStats] = useState<SystemStats | null>(null);
@@ -197,8 +194,8 @@ export function SystemWidget({
       <Stat
         key="memory"
         label={t("system.memory")}
-        value={formatBytes(stats.memUsed)}
-        sub={`/ ${formatBytes(stats.memTotal)}`}
+        value={formatBytes(stats.memUsed, locale)}
+        sub={`/ ${formatBytes(stats.memTotal, locale)}`}
         ratio={stats.memPercent}
       />,
     );
@@ -209,8 +206,8 @@ export function SystemWidget({
         <Stat
           key={`disk:${disk.mount}`}
           label={disk.mount}
-          value={formatBytes(disk.used)}
-          sub={`/ ${formatBytes(disk.total)}`}
+          value={formatBytes(disk.used, locale)}
+          sub={`/ ${formatBytes(disk.total, locale)}`}
           ratio={disk.percent}
         />,
       );
@@ -235,8 +232,8 @@ export function SystemWidget({
         key="memory"
         points={history.map((point) => point.memPercent)}
         label={t("system.memory")}
-        value={formatBytes(stats.memUsed)}
-        sub={`/ ${formatBytes(stats.memTotal)}`}
+        value={formatBytes(stats.memUsed, locale)}
+        sub={`/ ${formatBytes(stats.memTotal, locale)}`}
       />,
     );
   }
@@ -247,8 +244,8 @@ export function SystemWidget({
           key={`disk:${disk.mount}`}
           points={diskSeries(disk.mount)}
           label={disk.mount}
-          value={formatBytes(disk.used)}
-          sub={`/ ${formatBytes(disk.total)}`}
+          value={formatBytes(disk.used, locale)}
+          sub={`/ ${formatBytes(disk.total, locale)}`}
         />,
       );
     }
@@ -273,7 +270,7 @@ export function SystemWidget({
       <Tooltip key="uptime" label={t("system.uptimeHint")} className="min-w-0">
         <div className="flex w-full min-w-0 items-center justify-center rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
           <span className="truncate font-medium text-sm tabular-nums">
-            {formatUptime(stats.uptime)}
+            {formatUptime(stats.uptime, t)}
           </span>
         </div>
       </Tooltip>,

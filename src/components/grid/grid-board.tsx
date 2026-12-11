@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
 import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
-import { WIDGET_LABELS } from "@/widgets/registry";
 import { WidgetCard } from "./widget-card";
 import { WidgetEditor } from "./widget-editor";
 import { WidgetPreview } from "./widget-preview";
@@ -392,7 +391,9 @@ export function GridBoard({
                   <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
                     <WidgetPreview type={type} />
                   </span>
-                  <span className="w-full truncate text-xs font-medium">{WIDGET_LABELS[type]}</span>
+                  <span className="w-full truncate text-xs font-medium">
+                    {t(`widgetType.${type}`)}
+                  </span>
                 </button>
               ))}
             </div>

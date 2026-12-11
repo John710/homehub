@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { page, widget } from "@/db/schema";
+import { translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { pageCreateSchema } from "@/lib/pages";
 import { slugify, uniqueSlug } from "@/lib/slug";
@@ -66,11 +67,29 @@ export async function POST(request: Request) {
     for (const tw of template.widgets) {
       const valid = validateWidgetConfig(tw.type, tw.config);
       if (!valid.ok) continue;
+      const config = { ...valid.config };
+      // Seeded link titles are message keys: store them in the creator's language.
+      const rawLinks = Array.isArray(tw.config.links) ? tw.config.links : [];
+      if (Array.isArray(config.links)) {
+        const links = config.links as Record<string, unknown>[];
+        config.links = await Promise.all(
+          links.map(async (link, index) => {
+            const raw = rawLinks[index] as Record<string, unknown> | undefined;
+            const titleKey = typeof raw?.titleKey === "string" ? raw.titleKey : undefined;
+            if (!titleKey) return link;
+            const titleIndex = typeof raw?.titleIndex === "number" ? raw.titleIndex : index + 1;
+            return {
+              ...link,
+              title: await translateServerMessage(titleKey, { index: titleIndex }),
+            };
+          }),
+        );
+      }
       rows.push({
         id: randomUUID(),
         pageId: created.id,
         type: tw.type,
-        configJson: JSON.stringify(valid.config),
+        configJson: JSON.stringify(config),
         layoutX: tw.layout.x,
         layoutY: tw.layout.y,
         layoutW: tw.layout.w,

@@ -11,11 +11,13 @@ const TAG_LENGTH = 16;
 function getKey(): Buffer {
   const raw = process.env.APP_ENCRYPTION_KEY;
   if (!raw) {
-    throw new Error("[crypto] APP_ENCRYPTION_KEY не задан. Сгенерируйте: openssl rand -base64 32");
+    throw new Error(
+      "[crypto] APP_ENCRYPTION_KEY is not set. Generate one: openssl rand -base64 32",
+    );
   }
   const key = Buffer.from(raw, "base64");
   if (key.length !== 32) {
-    throw new Error("[crypto] APP_ENCRYPTION_KEY должен быть 32-байтовым ключом в base64");
+    throw new Error("[crypto] APP_ENCRYPTION_KEY must be a 32-byte base64 key");
   }
   return key;
 }
@@ -31,7 +33,7 @@ export function encryptSecret(plaintext: string): string {
 export function decryptSecret(blob: string): string {
   const buf = Buffer.from(blob, "base64");
   if (buf.length < IV_LENGTH + TAG_LENGTH) {
-    throw new Error("[crypto] Некорректный secret blob");
+    throw new Error("[crypto] Invalid secret blob");
   }
   const iv = buf.subarray(0, IV_LENGTH);
   const tag = buf.subarray(buf.length - TAG_LENGTH);

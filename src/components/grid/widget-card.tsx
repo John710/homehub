@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
 import type { WidgetData } from "@/lib/widgets";
-import { WIDGET_LABELS, WidgetView } from "@/widgets/registry";
+import { WidgetView } from "@/widgets/registry";
 import type { ConnectionOption } from "./grid-board";
 import { WidgetEditor } from "./widget-editor";
 
@@ -55,7 +55,7 @@ export function WidgetCard({
       {editing && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-1 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
           <span className="widget-handle cursor-grab truncate rounded bg-base-100/90 px-2 py-0.5 font-medium text-xs shadow-sm backdrop-blur-sm">
-            {WIDGET_LABELS[widget.type]}
+            {t(`widgetType.${widget.type}`)}
           </span>
           <span className="widget-no-drag flex shrink-0 gap-1">
             <Tooltip label={t("builder.edit")}>

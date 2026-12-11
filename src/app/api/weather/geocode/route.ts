@@ -7,7 +7,7 @@ import { HttpError, httpRequest } from "@/lib/http";
  * GET /api/weather/geocode?q=<city> — a city search for the weather widget's editor.
  *
  * Open-Meteo's geocoding API turns a name into coordinates, which is what the widget stores: the
- * owner types "Москва", picks the right row, and the config gets the latitude and longitude.
+ * owner types "Moscow", picks the right row, and the config gets the latitude and longitude.
  */
 
 const GEOCODE = "https://geocoding-api.open-meteo.com/v1/search";

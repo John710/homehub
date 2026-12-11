@@ -29,19 +29,16 @@ describe("crypto: AES-256-GCM", () => {
   });
 
   it("rejects a truncated blob", () => {
-    assert.throws(
-      () => decryptSecret(Buffer.alloc(8).toString("base64")),
-      /Некорректный secret blob/,
-    );
+    assert.throws(() => decryptSecret(Buffer.alloc(8).toString("base64")), /Invalid secret blob/);
   });
 
   it("throws if the key is not set", () => {
     process.env.APP_ENCRYPTION_KEY = "";
-    assert.throws(() => encryptSecret("x"), /APP_ENCRYPTION_KEY не задан/);
+    assert.throws(() => encryptSecret("x"), /APP_ENCRYPTION_KEY is not set/);
   });
 
   it("throws if the key is not 32 bytes", () => {
     process.env.APP_ENCRYPTION_KEY = Buffer.alloc(16, 1).toString("base64");
-    assert.throws(() => encryptSecret("x"), /32-байтовым/);
+    assert.throws(() => encryptSecret("x"), /32-byte base64/);
   });
 });

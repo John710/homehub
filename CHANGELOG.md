@@ -5,6 +5,19 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.29] — 2026-12-11
+
+### Changed
+
+- **Every user-facing string is translated**: widget type labels, the Docker container editor, the
+  icon picker, provider and integration-pack texts, the seeded template titles, byte sizes and
+  uptimes, the 404 page and the metadata description now come from `messages/*.json` via
+  `useTranslations()` instead of hardcoded Russian in components.
+- **Server errors are localized by code**: the HTTP client and the SSRF guard throw message codes,
+  and the API routes translate them into the reader's language; the auth forms map better-auth
+  error codes to translations. Internal log and validation messages are English, as the code
+  comments are.
+
 ## [0.4.28] — 2026-12-10
 
 ### Added

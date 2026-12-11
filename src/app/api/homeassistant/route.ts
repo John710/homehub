@@ -109,7 +109,7 @@ export async function GET(request: Request) {
 
 const toggleSchema = z.object({
   connectionId: z.string().min(1),
-  entityId: z.string().trim().max(255).regex(ENTITY_ID, "Некорректный entity_id"),
+  entityId: z.string().trim().max(255).regex(ENTITY_ID, "Invalid entity_id"),
 });
 
 /** POST /api/homeassistant — toggles a switch-like entity (light, switch, input_boolean, fan). */
