@@ -14,6 +14,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 - **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
   the cursor is over the widget (keyboard focus still reveals it).
+- **Clock dials**: the analog clock gained a choice of faces — minimal (the current hour as a
+  number), classic (full numerals and pointed hands), sport (bold bars with a seconds progress
+  ring) and a 24-hour military dial — with a smoothly sweeping second hand everywhere and
+  seconds shown small in the digital view.
+- **Links redesigned**: cards are now wide tiles with the mark in a tinted tile, the name and
+  its host, and an arrow on hover; list rows and icon tiles share the same tinted mark, group
+  subheadings show their link count, and an optional availability dot (checked like the status
+  widget) can be turned on per widget. The container logs viewer is drawn like Dozzle's — a
+  dark terminal panel with muted timestamps, level badges, kept ANSI colours, search, wrap
+  and follow-tail, and download.
 
 ## [0.6.8] — 2026-12-11
 
@@ -35,8 +45,8 @@ versions — [Semantic Versioning](https://semver.org/).
   and a new checklist widget ticks items off right on the dashboard (saved back to its config).
 - **Richer status, container, system and weather widgets**: checks show the last response time
   and, for https, the days left on the certificate; the response mode can extract one JSON path
-  and the service mode shows the version a service reports; container tiles gained their
-  start/stop/restart menu and the single container gained a logs viewer; the system widget can
+  and the service mode shows the version a service reports; in both container arrangements the
+  state dot opens the start/stop/restart menu with the logs viewer inside it; the system widget can
   stack several hosts and shows network throughput and CPU temperature where the host reports
   them; the weather widget gained an hourly strip, a week of forecast and a °C/°F choice.
 - **FinApp accounts as their own widget**, next to the other blocks.

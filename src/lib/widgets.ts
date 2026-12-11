@@ -137,6 +137,8 @@ export const configSchemas = {
       .max(30),
     /** cards: a wide tile per link · list: rows · icons: square tiles in a grid, as "Containers". */
     view: z.enum(["cards", "list", "icons"]).default("cards"),
+    /** A small availability dot per link (checked through the proxy, like the status widget). */
+    showStatus: z.boolean().optional(),
   }),
   note: z.object({
     /** Light markdown text (bold, italic, code, links, lists, headings). */
@@ -161,6 +163,8 @@ export const configSchemas = {
     tz: z.string().trim().max(64).optional(),
     format: z.enum(["24", "12"]).optional(),
     view: z.enum(["digital", "analog"]).optional(),
+    /** The analog dial: minimal, classic numerals, sport with a seconds ring, or 24-hour. */
+    face: z.enum(["minimal", "classic", "sport", "military", "casio"]).optional(),
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
   }),
@@ -318,7 +322,7 @@ export function validateWidgetConfig(
 export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case "link":
-      return { links: [{ url: "", title: "", icon: "" }], view: "cards" };
+      return { links: [{ url: "", title: "", icon: "" }], view: "cards", showStatus: false };
     case "note":
       return { text: "", showTitle: true };
     case "checklist":

@@ -1,12 +1,13 @@
 "use client";
 
-import { Container as ContainerMark, MoreVertical, ScrollText } from "lucide-react";
+import { Container as ContainerMark, Play, RotateCw, ScrollText, Square } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { formatBytes } from "@/lib/format";
 import { useDismissable } from "@/lib/use-dismissable";
+import { ContainerLogs } from "@/widgets/container-logs";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
@@ -97,7 +98,50 @@ function ContainerIcon({ item, className }: { item: ContainerItem; className: st
   );
 }
 
-/** One tile of the grid mode, with its own start/stop/restart menu (when the container is found). */
+/** The actions of one container: start, stop, restart and its logs. */
+function ContainerActionsMenu({
+  pending,
+  onAction,
+  onLogs,
+}: {
+  pending: boolean;
+  onAction: (action: "start" | "stop" | "restart") => void;
+  onLogs: () => void;
+}) {
+  const t = useTranslations();
+  const items = [
+    { action: "start" as const, icon: <Play className="size-3.5" /> },
+    { action: "stop" as const, icon: <Square className="size-3.5" /> },
+    { action: "restart" as const, icon: <RotateCw className="size-3.5" /> },
+  ];
+  return (
+    <div className="flex min-w-28 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 py-0.5 shadow-lg">
+      {items.map(({ action, icon }) => (
+        <button
+          key={action}
+          type="button"
+          className="widget-no-drag flex items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-base-200"
+          disabled={pending}
+          onClick={() => onAction(action)}
+        >
+          {icon}
+          {t(`container.${action}`)}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="widget-no-drag flex items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-base-200"
+        disabled={pending}
+        onClick={onLogs}
+      >
+        <ScrollText className="size-3.5" />
+        {t("container.logs")}
+      </button>
+    </div>
+  );
+}
+
+/** One tile of the grid mode; its state dot opens the container's actions menu. */
 function GridTile({
   item,
   container,
@@ -105,6 +149,7 @@ function GridTile({
   stateLabel,
   pending,
   onAction,
+  onLogs,
 }: {
   item: ContainerItem;
   container: ContainerInfo | undefined;
@@ -112,6 +157,7 @@ function GridTile({
   stateLabel: string;
   pending: boolean;
   onAction: (action: "start" | "stop" | "restart", container: ContainerInfo) => void;
+  onLogs: (container: ContainerInfo) => void;
 }) {
   const t = useTranslations();
   const { open, toggle, close, ref } = useDismissable();
@@ -120,11 +166,44 @@ function GridTile({
     <>
       <span className="relative">
         <ContainerIcon item={item} className="size-8" />
-        <Tooltip label={stateLabel} className="absolute -right-0.5 -bottom-0.5 inline-flex">
-          <span
-            className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
-          />
-        </Tooltip>
+        {container ? (
+          <div ref={ref} className="absolute -right-0.5 -bottom-0.5 z-10">
+            <Tooltip label={stateLabel}>
+              <button
+                type="button"
+                aria-label={t("container.actions")}
+                className="widget-no-drag flex size-4 items-center justify-center"
+                disabled={pending}
+                onClick={toggle}
+              >
+                <span
+                  className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
+                />
+              </button>
+            </Tooltip>
+            {open && (
+              <div className="absolute top-full right-0 z-20 mt-1">
+                <ContainerActionsMenu
+                  pending={pending}
+                  onAction={(action) => {
+                    close();
+                    onAction(action, container);
+                  }}
+                  onLogs={() => {
+                    close();
+                    onLogs(container);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <Tooltip label={stateLabel} className="absolute -right-0.5 -bottom-0.5 inline-flex">
+            <span
+              className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
+            />
+          </Tooltip>
+        )}
         {updateAvailable && (
           <Tooltip
             label={t("container.updateAvailable")}
@@ -152,37 +231,6 @@ function GridTile({
         </a>
       ) : (
         <div className={tileClass}>{inner}</div>
-      )}
-      {container && (
-        <div ref={ref} className="absolute top-0.5 right-0.5 z-10">
-          <button
-            type="button"
-            aria-label={t("container.actions")}
-            className="widget-no-drag flex size-5 items-center justify-center rounded-full text-base-content/50 hover:bg-base-300 hover:text-base-content"
-            disabled={pending}
-            onClick={toggle}
-          >
-            <MoreVertical className="size-3.5" />
-          </button>
-          {open && (
-            <div className="absolute top-full right-0 z-20 mt-0.5 flex min-w-24 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
-              {(["start", "stop", "restart"] as const).map((action) => (
-                <button
-                  key={action}
-                  type="button"
-                  className="widget-no-drag px-2.5 py-1 text-left text-xs hover:bg-base-200"
-                  disabled={pending}
-                  onClick={() => {
-                    close();
-                    onAction(action, container);
-                  }}
-                >
-                  {t(`container.${action}`)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
       )}
     </div>
   );
@@ -220,6 +268,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const [loaded, setLoaded] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [logsText, setLogsText] = useState<string | null>(null);
+  const [logsTarget, setLogsTarget] = useState<{ id: string; name: string } | null>(null);
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
@@ -315,17 +364,39 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     }
   }
 
-  async function openLogs() {
-    if (!target) return;
-    setLogsOpen(true);
-    setLogsText(null);
+  async function fetchLogsFor(logTarget: { id: string; name: string }) {
     try {
-      const data = await dockerOp({ connectionId, op: "logs", id: target.id });
+      const data = await dockerOp({ connectionId, op: "logs", id: logTarget.id });
       setLogsText(String(data.logs ?? ""));
-    } catch {
-      setLogsText(t("common.genericError"));
+    } catch (err) {
+      setLogsText(err instanceof Error ? err.message : t("common.genericError"));
     }
   }
+
+  function openLogsFor(logTarget: { id: string; name: string }) {
+    setLogsTarget(logTarget);
+    setLogsOpen(true);
+    setLogsText(null);
+    void fetchLogsFor(logTarget);
+  }
+
+  const logsModal = logsOpen && logsTarget && (
+    <Modal
+      title={`${t("container.logs")} · ${logsTarget.name}`}
+      size="lg"
+      onClose={() => setLogsOpen(false)}
+    >
+      {logsText === null ? (
+        <p className="py-8 text-center text-base-content/60 text-sm">…</p>
+      ) : (
+        <ContainerLogs
+          logs={logsText}
+          name={logsTarget.name}
+          onRefresh={() => fetchLogsFor(logsTarget)}
+        />
+      )}
+    </Modal>
+  );
 
   const caption = (
     <WidgetCaption
@@ -366,9 +437,11 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
               stateLabel={stateText(findContainer(item)?.state ?? "unknown")}
               pending={pending}
               onAction={(action, containerFound) => void runAction(action, containerFound)}
+              onLogs={(containerFound) => openLogsFor(containerFound)}
             />
           ))}
         </div>
+        {logsModal}
       </div>
     );
   }
@@ -440,16 +513,6 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             </span>
           </span>
         )}
-        <Tooltip label={t("container.logs")}>
-          <button
-            type="button"
-            aria-label={t("container.logs")}
-            className="widget-no-drag flex size-7 shrink-0 items-center justify-center rounded-full text-base-content/60 hover:bg-base-200"
-            onClick={() => void openLogs()}
-          >
-            <ScrollText className="size-4" />
-          </button>
-        </Tooltip>
         <div ref={menuRef} className="widget-no-drag relative shrink-0">
           <Tooltip label={stateText(container.state)}>
             <button
@@ -464,17 +527,15 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             </button>
           </Tooltip>
           {menuOpen && (
-            <div className="absolute top-full right-0 z-10 mt-1 flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
-              {(["start", "stop", "restart"] as const).map((action) => (
-                <button
-                  key={action}
-                  type="button"
-                  className="px-3 py-1.5 text-left text-sm hover:bg-base-200"
-                  onClick={() => void runAction(action, container)}
-                >
-                  {t(`container.${action}`)}
-                </button>
-              ))}
+            <div className="absolute top-full right-0 z-10 mt-1">
+              <ContainerActionsMenu
+                pending={pending}
+                onAction={(action) => void runAction(action, container)}
+                onLogs={() => {
+                  closeMenu();
+                  openLogsFor(container);
+                }}
+              />
             </div>
           )}
         </div>
@@ -515,17 +576,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         </div>
       )}
 
-      {logsOpen && (
-        <Modal
-          title={`${t("container.logs")} · ${target.name || container.name}`}
-          size="lg"
-          onClose={() => setLogsOpen(false)}
-        >
-          <pre className="widget-no-drag max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-xs">
-            {logsText ?? "…"}
-          </pre>
-        </Modal>
-      )}
+      {logsModal}
     </div>
   );
 }

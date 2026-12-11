@@ -36,10 +36,16 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
   switch (type) {
     case "link":
       return (
-        <div className="flex items-center gap-1.5">
-          <span className="size-5 rounded bg-base-content/25" />
-          <span className="size-5 rounded bg-base-content/20" />
-          <span className="size-5 rounded bg-base-content/15" />
+        <div className="flex w-full flex-col gap-1.5">
+          {[0, 1].map((row) => (
+            <span key={row} className="flex items-center gap-1.5 rounded bg-base-content/15 p-1">
+              <span className="size-4 shrink-0 rounded bg-base-content/25" />
+              <span className="flex flex-1 flex-col gap-1">
+                <Line className="w-8" />
+                <Line className="w-5" />
+              </span>
+            </span>
+          ))}
         </div>
       );
     case "note":

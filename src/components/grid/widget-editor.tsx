@@ -153,6 +153,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         view: get("view") || "cards",
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
+        showStatus: config.showStatus === true ? "true" : "false",
         links: JSON.stringify(
           (Array.isArray(config.links) ? config.links : []).map((l) => {
             const item = (l ?? {}) as {
@@ -197,6 +198,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         tz: get("tz"),
         format: get("format") || "24",
         view: get("view") || "digital",
+        face: get("face") || "minimal",
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -366,6 +368,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         view: form.view,
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
+        showStatus: form.showStatus === "true",
       };
     }
     case "note":
@@ -396,6 +399,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         tz: optional(form.tz),
         format: form.format,
         view: form.view,
+        face: form.face || "minimal",
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -811,6 +815,15 @@ function Fields({
             />
             <span>{t("field.showTitle")}</span>
           </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showStatus === "true"}
+              onChange={(e) => set("showStatus", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("link.showStatus")}</span>
+          </label>
           <LinkRows form={form} set={set} />
         </>
       );
@@ -862,6 +875,22 @@ function Fields({
               <option value="analog">{t("field.view.analog")}</option>
             </select>
           </label>
+          {form.view === "analog" && (
+            <label className={labelClass}>
+              <span className="text-base-content/60">{t("clock.face")}</span>
+              <select
+                className={inputClass}
+                value={form.face}
+                onChange={(e) => set("face", e.target.value)}
+              >
+                <option value="minimal">{t("clock.faceMinimal")}</option>
+                <option value="classic">{t("clock.faceClassic")}</option>
+                <option value="sport">{t("clock.faceSport")}</option>
+                <option value="military">{t("clock.faceMilitary")}</option>
+                <option value="casio">{t("clock.faceCasio")}</option>
+              </select>
+            </label>
+          )}
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.tz")}</span>
             <input

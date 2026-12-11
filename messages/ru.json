@@ -244,6 +244,11 @@
     "updateAvailable": "Доступно обновление",
     "upToDate": "Образ актуален",
     "logs": "Логи",
+    "searchLogs": "Поиск по логам",
+    "wrap": "Перенос",
+    "follow": "Следовать",
+    "download": "Скачать",
+    "noLogs": "Логов пока нет",
     "noConnection": "Выберите подключение Docker",
     "noItems": "Контейнеры не выбраны",
     "notFound": "Контейнер не найден",
@@ -496,6 +501,17 @@
     "item": "Пункт",
     "empty": "Список пуст"
   },
+  "clock": {
+    "face": "Циферблат",
+    "faceMinimal": "Минимал",
+    "faceClassic": "Классика",
+    "faceSport": "Спорт",
+    "faceMilitary": "24-часовой",
+    "faceCasio": "Квадратный (Casio)",
+    "casioDigital": "Цифровой",
+    "casioMode": "Режим",
+    "casioLight": "Подсветка"
+  },
   "weather": {
     "source": "Источник",
     "view": "Вид",
@@ -630,7 +646,8 @@
     "finapp-add": "FinApp · Новая операция"
   },
   "link": {
-    "empty": "Нет ссылок"
+    "empty": "Нет ссылок",
+    "showStatus": "Показывать доступность"
   },
   "iconPicker": {
     "unavailable": "Иконка недоступна",

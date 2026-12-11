@@ -244,6 +244,11 @@
     "updateAvailable": "Update available",
     "upToDate": "Image is up to date",
     "logs": "Logs",
+    "searchLogs": "Search logs",
+    "wrap": "Wrap",
+    "follow": "Follow",
+    "download": "Download",
+    "noLogs": "No logs yet",
     "noConnection": "Select a Docker connection",
     "noItems": "No containers selected",
     "notFound": "Container not found",
@@ -496,6 +501,17 @@
     "item": "Item",
     "empty": "The list is empty"
   },
+  "clock": {
+    "face": "Dial",
+    "faceMinimal": "Minimal",
+    "faceClassic": "Classic",
+    "faceSport": "Sport",
+    "faceMilitary": "24-hour",
+    "faceCasio": "Square (Casio)",
+    "casioDigital": "Digital",
+    "casioMode": "Mode",
+    "casioLight": "Light"
+  },
   "weather": {
     "source": "Source",
     "view": "View",
@@ -630,7 +646,8 @@
     "finapp-add": "FinApp · New transaction"
   },
   "link": {
-    "empty": "No links"
+    "empty": "No links",
+    "showStatus": "Show availability"
   },
   "iconPicker": {
     "unavailable": "Icon unavailable",
