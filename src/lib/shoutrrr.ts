@@ -95,7 +95,9 @@ export async function sendShoutrrr(
           headers: { "content-type": "application/json" },
           // `message` rides along for receivers that name the body field so (Gotify's
           // /message endpoint rejects a body without it); generic webhooks read `text`.
-          body: JSON.stringify({ title, text: `${title}\n${message}`, message }),
+          // `priority` rides along for Gotify: without it the server stores the message
+          // at priority 0, which clients silently do not surface as a notification.
+          body: JSON.stringify({ title, text: `${title}\n${message}`, message, priority: 5 }),
           timeoutMs: 15_000,
         });
         if (res.status >= 400) {
