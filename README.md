@@ -99,6 +99,11 @@ accepts the invite as usual (creating the account), then signs in with the
 provider using the same email address; when the provider marks that email
 verified (`email_verified`), HomeHub links the sign-ins automatically. An
 identity-provider account without an invited HomeHub account is turned away.
+The profile page shows whether the provider sign-in is linked and can link or
+unlink it manually, and it hides the password form for provider-only accounts.
+Password accounts can additionally enable TOTP two-factor authentication in
+the profile (with one-time backup codes); provider sign-in is protected by
+the provider's own login instead of the local second factor.
 
 ## Images
 

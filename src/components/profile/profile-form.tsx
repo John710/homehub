@@ -13,10 +13,29 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
+import { LinkedAccountSection } from "./linked-account";
+import { TwoFactorSection } from "./two-factor-section";
 
 const PASSWORD_MIN = 8;
 
-export function ProfileForm({ name, image }: { name: string; image?: string | null }) {
+export function ProfileForm({
+  name,
+  image,
+  hasPassword,
+  oidcProviderName,
+  oidcLinkedAccountId,
+  twoFactorEnabled,
+}: {
+  name: string;
+  image?: string | null;
+  /** False for provider-only accounts: there is no local password to change. */
+  hasPassword: boolean;
+  /** Set when an identity provider is configured. */
+  oidcProviderName?: string;
+  /** The linked provider account row id, when linked. */
+  oidcLinkedAccountId?: string;
+  twoFactorEnabled: boolean;
+}) {
   const t = useTranslations();
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
@@ -131,44 +150,63 @@ export function ProfileForm({ name, image }: { name: string; image?: string | nu
         </button>
       </form>
 
-      <form onSubmit={onPassword} className="flex flex-col gap-4">
-        <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-base-content/60">{t("profile.currentPassword")}</span>
-          <input
-            name="currentPassword"
-            type="password"
-            required
-            className="input w-full max-w-sm"
-            autoComplete="current-password"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-base-content/60">{t("profile.newPassword")}</span>
-          <input
-            name="newPassword"
-            type="password"
-            required
-            minLength={PASSWORD_MIN}
-            className="input w-full max-w-sm"
-            autoComplete="new-password"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-base-content/60">{t("profile.passwordConfirm")}</span>
-          <input
-            name="newPasswordRepeat"
-            type="password"
-            required
-            minLength={PASSWORD_MIN}
-            className="input w-full max-w-sm"
-            autoComplete="new-password"
-          />
-        </label>
-        <button type="submit" className="btn btn-primary self-start" disabled={pending}>
-          {t("profile.changePassword")}
-        </button>
-      </form>
+      {hasPassword ? (
+        <form onSubmit={onPassword} className="flex flex-col gap-4">
+          <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-base-content/60">{t("profile.currentPassword")}</span>
+            <input
+              name="currentPassword"
+              type="password"
+              required
+              className="input w-full max-w-sm"
+              autoComplete="current-password"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-base-content/60">{t("profile.newPassword")}</span>
+            <input
+              name="newPassword"
+              type="password"
+              required
+              minLength={PASSWORD_MIN}
+              className="input w-full max-w-sm"
+              autoComplete="new-password"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-base-content/60">{t("profile.passwordConfirm")}</span>
+            <input
+              name="newPasswordRepeat"
+              type="password"
+              required
+              minLength={PASSWORD_MIN}
+              className="input w-full max-w-sm"
+              autoComplete="new-password"
+            />
+          </label>
+          <button type="submit" className="btn btn-primary self-start" disabled={pending}>
+            {t("profile.changePassword")}
+          </button>
+        </form>
+      ) : (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
+          <p className="text-sm text-base-content/70">
+            {t("profile.passwordManagedByProvider", { provider: oidcProviderName ?? "OIDC" })}
+          </p>
+        </section>
+      )}
+
+      {oidcProviderName && (
+        <LinkedAccountSection
+          providerName={oidcProviderName}
+          linkedAccountId={oidcLinkedAccountId}
+          hasPassword={hasPassword}
+        />
+      )}
+
+      <TwoFactorSection enabled={twoFactorEnabled} hasPassword={hasPassword} />
 
       {message && (
         <p role="status" className="flex items-center gap-1 text-success text-sm">

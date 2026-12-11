@@ -62,3 +62,20 @@ export function oidcProfileName(profile: Record<string, unknown>): string | unde
 export function canCreateAccount(userCount: number, inviteRole: string | null): boolean {
   return userCount === 0 || inviteRole !== null;
 }
+
+/** The linked-account facts the profile page needs, from better-auth's account list. */
+export interface LinkedAccountInfo {
+  hasPassword: boolean;
+  oidcLinkedAccountId?: string;
+}
+
+/** Picks the credential/OIDC facts out of a linked-accounts list. */
+export function linkedAccountInfo(
+  accounts: readonly { id: string; providerId: string }[],
+): LinkedAccountInfo {
+  const oidc = accounts.find((a) => a.providerId === "oidc");
+  return {
+    hasPassword: accounts.some((a) => a.providerId === "credential"),
+    oidcLinkedAccountId: oidc?.id,
+  };
+}

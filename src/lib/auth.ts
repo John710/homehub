@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { genericOAuth } from "better-auth/plugins";
+import { genericOAuth, twoFactor } from "better-auth/plugins";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db, dialect } from "@/db";
 import { invite, user as userTable, verification } from "@/db/schema";
@@ -216,7 +216,15 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [registrationGate, ...(oidcPlugin ? [oidcPlugin] : [])],
+  plugins: [
+    registrationGate,
+    // TOTP second factor for password sign-ins. The plugin challenges only
+    // the credential sign-in endpoints, so OIDC sign-ins rely on the
+    // provider's own login instead; allowPasswordless lets an OIDC-only
+    // account manage 2FA without a password it does not have.
+    twoFactor({ issuer: "HomeHub", allowPasswordless: true }),
+    ...(oidcPlugin ? [oidcPlugin] : []),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

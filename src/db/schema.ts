@@ -17,6 +17,7 @@ export const user = schema.user;
 export const session = schema.session;
 export const account = schema.account;
 export const verification = schema.verification;
+export const twoFactor = schema.twoFactor;
 export const page = schema.page;
 export const widget = schema.widget;
 export const integrationConnection = schema.integrationConnection;

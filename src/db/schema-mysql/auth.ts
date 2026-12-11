@@ -2,13 +2,14 @@ import {
   boolean,
   datetime,
   index,
+  int,
   mysqlTable,
   text,
   uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
 
-/* ── better-auth core tables (model: user, session, account, verification) ──
+/* ── better-auth core tables (model: user, session, account, verification, twoFactor) ──
 
    MySQL notes: TEXT columns cannot be indexed without a prefix length, so
    ids and other indexed strings are varchar — ids are short generated tokens,
@@ -21,6 +22,7 @@ export const user = mysqlTable(
     name: text("name").notNull(),
     email: varchar("email", { length: 191 }).notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
+    twoFactorEnabled: boolean("two_factor_enabled").default(false),
     image: text("image"),
     createdAt: datetime("created_at", { mode: "date" }).notNull(),
     updatedAt: datetime("updated_at", { mode: "date" }).notNull(),
@@ -72,6 +74,24 @@ export const account = mysqlTable(
     updatedAt: datetime("updated_at", { mode: "date" }).notNull(),
   },
   (t) => [index("account_user_id_idx").on(t.userId)],
+);
+
+export const twoFactor = mysqlTable(
+  "two_factor",
+  {
+    id: varchar("id", { length: 64 }).primaryKey(),
+    // Indexed, so varchar (191 max for utf8mb4) instead of text; the encrypted
+    // secret stays well below that.
+    secret: varchar("secret", { length: 191 }).notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: varchar("user_id", { length: 64 })
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: int("failed_verification_count").default(0),
+    lockedUntil: datetime("locked_until", { mode: "date" }),
+  },
+  (t) => [index("twoFactor_secret_idx").on(t.secret), index("twoFactor_userId_idx").on(t.userId)],
 );
 
 export const verification = mysqlTable("verification", {

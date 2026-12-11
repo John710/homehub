@@ -5,6 +5,21 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.2] — 2026-12-11
+
+### Added
+
+- **Provider sign-in management and TOTP 2FA in the profile**: the profile
+  page now detects passwordless (provider-only) accounts and hides the
+  password form behind a "managed by the provider" note, shows whether the
+  OIDC sign-in is linked and can link/unlink it manually (while a password
+  remains as a fallback), and lets password accounts enable TOTP two-factor
+  authentication with QR enrollment and one-time backup codes. Password
+  sign-in then asks for the second factor; provider sign-in keeps relying on
+  the provider's own login, as the better-auth plugin only challenges the
+  credential endpoints. This adds the `two_factor` table and the
+  `two_factor_enabled` user flag in all three database dialects.
+
 ## [0.6.1] — 2026-12-11
 
 ### Fixed

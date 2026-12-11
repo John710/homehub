@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
+import { canCreateAccount, linkedAccountInfo, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
 
 describe("oidcDiscoveryUrl", () => {
   it("appends the well-known path to an issuer", () => {
@@ -46,6 +46,26 @@ describe("oidcProfileName", () => {
   it("ignores blank and non-string claims", () => {
     assert.equal(oidcProfileName({ name: "  ", email: 42 }), undefined);
     assert.equal(oidcProfileName({}), undefined);
+  });
+});
+
+describe("linkedAccountInfo", () => {
+  it("detects a password account and the linked provider account", () => {
+    assert.deepEqual(
+      linkedAccountInfo([
+        { id: "a1", providerId: "credential" },
+        { id: "a2", providerId: "oidc" },
+      ]),
+      { hasPassword: true, oidcLinkedAccountId: "a2" },
+    );
+  });
+
+  it("marks provider-only accounts as passwordless", () => {
+    assert.deepEqual(linkedAccountInfo([{ id: "a2", providerId: "oidc" }]), {
+      hasPassword: false,
+      oidcLinkedAccountId: "a2",
+    });
+    assert.deepEqual(linkedAccountInfo([]), { hasPassword: false, oidcLinkedAccountId: undefined });
   });
 });
 
