@@ -5,11 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-11
+
 ### Changed
 
 - **The database is a choice, not a lock-in**: SQLite stays the default (zero-config), and
   `postgres://…` or `mysql://…` in `DATABASE_URL` run the same app on PostgreSQL or MariaDB —
   schema copies and migration sets per dialect, chosen by the URL scheme.
+- **A standalone runtime image** (like Familee's): the published image drops from 350 MB to
+  about 97 MB; the Postgres/MySQL drivers the migrator loads directly are staged explicitly.
 
 ## [0.5.0] — 2026-12-11
 
