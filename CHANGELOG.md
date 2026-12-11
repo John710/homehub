@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.8] — 2026-12-11
+
 ### Added
 
 - **Home Assistant, as separate widgets**: the one combined widget is split the finapp way — under
