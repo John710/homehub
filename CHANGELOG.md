@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The add-a-transaction form fits a standard widget**: its fields, the expense/income switch
+  and the submit button use the compact height now, so the whole form fits the default 3x2 card
+  without scrolling.
+
 ## [0.6.7] — 2026-12-11
 
 ### Added

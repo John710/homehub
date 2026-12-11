@@ -593,8 +593,9 @@ function FormField({
   );
 }
 
-const fieldClass = "input w-full bg-base-200/60 pl-9";
-const selectFieldClass = "select w-full bg-base-200/60 pl-9";
+// Compact (sm) fields: the whole form has to fit a standard 3x2 widget without scrolling.
+const fieldClass = "input input-sm w-full bg-base-200/60 pl-9";
+const selectFieldClass = "select select-sm w-full bg-base-200/60 pl-9";
 
 /**
  * The form that creates a transaction: a segmented expense/income switch over labeled fields
@@ -676,10 +677,10 @@ export function FinappAddForm({
   }
 
   const kindButton = (value: "expense" | "income") =>
-    `btn border-0 ${kind === value ? (value === "expense" ? "bg-error text-error-content" : "bg-success text-success-content") : "btn-ghost"}`;
+    `btn btn-sm border-0 ${kind === value ? (value === "expense" ? "bg-error text-error-content" : "bg-success text-success-content") : "btn-ghost"}`;
 
   return (
-    <form onSubmit={submit} className="flex h-full flex-col gap-2.5 overflow-auto p-2">
+    <form onSubmit={submit} className="flex h-full flex-col gap-2 overflow-auto p-2">
       {showTitle && <BrandHeader title={title || t("finapp.addTitle")} />}
 
       {/* A segmented expense/income switch instead of a select: the two kinds are the whole form. */}
@@ -779,7 +780,7 @@ export function FinappAddForm({
 
       <button
         type="submit"
-        className={`btn w-full ${saved ? "btn-success" : "btn-primary"}`}
+        className={`btn btn-sm w-full ${saved ? "btn-success" : "btn-primary"}`}
         disabled={saving || !amount || !accountId}
       >
         {saved ? <Check className="size-4" /> : <Plus className="size-4" />}
