@@ -12,14 +12,13 @@ import { Check, Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRef, useTransition } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { LOCALE_NAMES } from "@/i18n/locale-names";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { rememberLocale } from "@/i18n/remember-locale";
 import { routing } from "@/i18n/routing";
 import { useDismissable } from "@/lib/use-dismissable";
 import { cn } from "@/lib/utils";
 
-export function LocaleSwitcher() {
+export function LocaleSwitcher({ names }: { names?: Record<string, string> }) {
   const t = useTranslations("language");
   const activeLocale = useLocale();
   const router = useRouter();
@@ -72,7 +71,7 @@ export function LocaleSwitcher() {
               >
                 <span className="flex items-center gap-2">
                   <Languages className="size-4 text-base-content/60" aria-hidden="true" />
-                  {LOCALE_NAMES[locale] ?? locale}
+                  {names?.[locale] ?? locale}
                 </span>
                 {locale === activeLocale && <Check className="size-4" />}
               </button>

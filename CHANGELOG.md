@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.30] — 2026-12-11
+
+### Changed
+
+- **One localization standard for the household suite** (ADR 0005, as in familee): each
+  `messages/<code>.json` now names its language under `locale.name`, and the switchers read the
+  names from the files through a server helper instead of a static map in code — adding a
+  language is dropping in one translated file. The same standard was applied to finapp the
+  same day.
+
 ## [0.4.29] — 2026-12-11
 
 ### Changed

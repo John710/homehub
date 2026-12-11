@@ -47,3 +47,4 @@ What becomes easier, what becomes harder, what we now have to maintain.
 | [0002](0002-ssrf-guard.md)      | Loopback and link-local addresses stay blocked         | accepted |
 | [0003](0003-secrets-at-rest.md) | Connection secrets are encrypted with a key of our own | accepted |
 | [0004](0004-release-check.md)   | The footer asks GitHub for the newest release          | accepted |
+| [0005](0005-localization.md)    | Localization: translations only in the message files   | accepted |
