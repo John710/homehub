@@ -380,7 +380,8 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     config.face === "casio"
       ? config.face
       : "minimal";
-  const city = cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
+  const place = typeof config.place === "string" && config.place ? config.place : "";
+  const city = place || cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
   const caption = (

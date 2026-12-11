@@ -14,6 +14,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 - **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
   the cursor is over the widget (keyboard focus still reveals it).
+- **Clock city search**: the clock settings gained a city search (in any language, answered in
+  the panel's language) that sets the timezone and keeps the chosen city name on the widget
+  instead of the English zone tail; hand-typed zones still derive their label as before.
 - **Clock dials**: the analog clock gained a choice of faces — minimal (the current hour as a
   number), classic (full numerals and pointed hands), sport (bold bars with a seconds progress
   ring) and a 24-hour military dial — with a smoothly sweeping second hand everywhere and

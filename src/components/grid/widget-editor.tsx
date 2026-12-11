@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
@@ -195,6 +195,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "clock":
       return {
+        place: get("place"),
         tz: get("tz"),
         format: get("format") || "24",
         view: get("view") || "digital",
@@ -396,6 +397,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     }
     case "clock":
       return {
+        place: optional(form.place),
         tz: optional(form.tz),
         format: form.format,
         view: form.view,
@@ -775,6 +777,7 @@ function Fields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const famileeConnections = connections.filter((c) => c.providerId === "familee");
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
@@ -782,6 +785,46 @@ function Fields({
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
     if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
   }, []);
+
+  // The clock's city search (like the weather one): typing a city in any language finds it,
+  // and picking it sets both the timezone and the label the widget shows.
+  const [cityQuery, setCityQuery] = useState(form.place || "");
+  const [cityPlaces, setCityPlaces] = useState<PlaceListItem[]>([]);
+  const [citySearching, setCitySearching] = useState(false);
+  const [chosenCity, setChosenCity] = useState(form.place || "");
+  useEffect(() => {
+    const term = cityQuery.trim();
+    if (term.length < 2 || term === chosenCity) {
+      setCityPlaces([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setCitySearching(true);
+        try {
+          const res = await fetch(
+            `/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${locale}`,
+          );
+          const data = (await res.json()) as { places?: PlaceListItem[] };
+          setCityPlaces(data.places ?? []);
+        } catch {
+          setCityPlaces([]);
+        } finally {
+          setCitySearching(false);
+        }
+      })();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [cityQuery, chosenCity, locale]);
+
+  function chooseCity(place: PlaceListItem) {
+    const label = [place.name, place.region, place.country].filter(Boolean).join(", ");
+    set("place", label);
+    if (place.timezone) set("tz", place.timezone);
+    setCityQuery(label);
+    setChosenCity(label);
+    setCityPlaces([]);
+  }
   switch (type) {
     case "link":
       return (
@@ -892,15 +935,57 @@ function Fields({
             </label>
           )}
           <label className={labelClass}>
+            <span className="text-base-content/60">{t("weather.city")}</span>
+            <input
+              className={inputClass}
+              value={cityQuery}
+              onChange={(e) => setCityQuery(e.target.value)}
+              placeholder={t("weather.cityPlaceholder")}
+            />
+          </label>
+          {citySearching && (
+            <span className="text-base-content/60 text-xs">{t("common.loading")}</span>
+          )}
+          {cityPlaces.length > 0 && (
+            <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
+              {cityPlaces.map((place) => (
+                <li key={`${place.name}-${place.lat}-${place.lon}`}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
+                    // The list must not be replaced before the click lands: the input would blur first.
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      chooseCity(place);
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
+                    <span className="shrink-0 text-base-content/50 text-xs">
+                      {[place.region, place.country].filter(Boolean).join(", ")}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className={labelClass}>
             <span className="text-base-content/60">{t("field.tz")}</span>
             <input
               className={inputClass}
               list="tz-list"
               placeholder="Europe/Moscow"
               value={form.tz}
-              onChange={(e) => set("tz", e.target.value)}
+              onChange={(e) => {
+                set("tz", e.target.value);
+                // A hand-typed zone has no chosen city label: the widget derives one from it.
+                set("place", "");
+                setCityQuery("");
+                setChosenCity("");
+              }}
             />
-            <span className="text-base-content/60 text-xs">{cityFromZone(form.tz) || "—"}</span>
+            <span className="text-base-content/60 text-xs">
+              {form.place || cityFromZone(form.tz) || "—"}
+            </span>
           </label>
           <datalist id="tz-list">
             {zones.map((zone) => (
@@ -1438,6 +1523,7 @@ interface PlaceListItem {
   country: string;
   lat: number;
   lon: number;
+  timezone?: string;
 }
 
 /** "Weather" widget fields: the source, and the place or the Home Assistant entity. */
@@ -1451,6 +1537,7 @@ function WeatherFields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const haConnections = connections.filter((c) => c.providerId === "homeassistant");
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<PlaceListItem[]>([]);
@@ -1472,7 +1559,9 @@ function WeatherFields({
       void (async () => {
         setSearching(true);
         try {
-          const res = await fetch(`/api/weather/geocode?q=${encodeURIComponent(term)}`);
+          const res = await fetch(
+            `/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${locale}`,
+          );
           const data = (await res.json()) as { places?: PlaceListItem[] };
           setPlaces(data.places ?? []);
         } catch {
@@ -1483,7 +1572,7 @@ function WeatherFields({
       })();
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [query, chosen]);
+  }, [query, chosen, locale]);
 
   useEffect(() => {
     if (form.source !== "homeassistant" || !form.connectionId) {

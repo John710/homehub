@@ -19,20 +19,25 @@ interface RawPlace {
   country?: string;
   latitude?: number;
   longitude?: number;
+  timezone?: string;
 }
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
-  const query = (new URL(request.url).searchParams.get("q") ?? "").trim();
+  const params = new URL(request.url).searchParams;
+  const query = (params.get("q") ?? "").trim();
   if (query.length < 2) return NextResponse.json({ places: [] });
+  // Names come back in the panel's language when the editor asks for it (Russian by default,
+  // as before); the search itself matches the query in any language Open-Meteo knows.
+  const language = params.get("lang") === "en" ? "en" : "ru";
 
   try {
     const url = new URL(GEOCODE);
     url.searchParams.set("name", query);
     url.searchParams.set("count", "8");
-    url.searchParams.set("language", "ru");
+    url.searchParams.set("language", language);
     url.searchParams.set("format", "json");
 
     const res = await httpRequest(url.toString(), { timeoutMs: 8000, maxBytes: 256 * 1024 });
@@ -45,6 +50,7 @@ export async function GET(request: Request) {
       country: place.country ?? "",
       lat: place.latitude ?? 0,
       lon: place.longitude ?? 0,
+      timezone: place.timezone ?? "",
     }));
     return NextResponse.json({ places });
   } catch {

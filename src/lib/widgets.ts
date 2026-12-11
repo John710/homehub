@@ -160,6 +160,8 @@ export const configSchemas = {
       .default([]),
   }),
   clock: z.object({
+    /** The city name as chosen in the editor (in the owner's language); the zone above does the math. */
+    place: z.string().trim().max(160).optional(),
     tz: z.string().trim().max(64).optional(),
     format: z.enum(["24", "12"]).optional(),
     view: z.enum(["digital", "analog"]).optional(),
