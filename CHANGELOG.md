@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.13] — 2026-12-11
+
 - **Proxmox, OpenWrt, 3x-ui and Immich widgets**: proxmox shows cluster nodes with their
   guests, openwrt the router's board line and DHCP leases, 3x-ui the panel snapshot (Xray,
   CPU/memory/disk) over its inbounds, and immich rotates one photo at a time from a chosen
