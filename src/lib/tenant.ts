@@ -1,7 +1,7 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/db";
 import { page, widget } from "@/db/schema";
-import { isWidgetType, type WidgetData } from "@/lib/widgets";
+import type { WidgetData } from "@/lib/widgets";
 
 export type PageRow = typeof page.$inferSelect;
 export type WidgetRow = typeof widget.$inferSelect;
@@ -41,7 +41,9 @@ export function safeJson(value: string): Record<string, unknown> {
 }
 
 export function toWidgetData(row: WidgetRow): WidgetData {
-  const type = isWidgetType(row.type) ? row.type : "note";
+  // A type this build no longer knows (a removed widget) passes through as-is: the board draws
+  // it as an empty, deletable card instead of silently turning it into some other widget.
+  const type = row.type as WidgetData["type"];
   return {
     id: row.id,
     type,

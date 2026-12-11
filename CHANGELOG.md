@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Removed widget types no longer masquerade as notes**: pages still holding a deleted widget
+  type now show its empty, deletable card instead of a note-shaped fallback.
+
+### Changed
+
+- **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
+  the cursor is over the widget (keyboard focus still reveals it).
+
 ## [0.6.8] — 2026-12-11
 
 ### Added

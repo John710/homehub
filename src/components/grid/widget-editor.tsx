@@ -336,6 +336,9 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
+    default:
+      // A removed widget type from an older page: an empty form, nothing to save.
+      return {};
   }
 }
 
@@ -570,6 +573,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
+    default:
+      return {};
   }
 }
 
@@ -1278,6 +1283,8 @@ function Fields({
     case "finapp-upcoming":
     case "finapp-add":
       return <FinappBlockFields form={form} set={set} connections={connections} />;
+    default:
+      return null;
   }
 }
 

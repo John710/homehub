@@ -83,7 +83,7 @@ export function BirthdayList({
   return (
     <div className="flex h-full flex-col gap-1">
       {showTitle && (title || icon) && (
-        <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
+        <p className="group/caption flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
           {icon && (
             // biome-ignore lint/performance/noImgElement: our route serves the icon
             <img src={icon} alt="" className="size-4 shrink-0" />
@@ -94,7 +94,7 @@ export function BirthdayList({
               <button
                 type="button"
                 aria-label={t("common.refresh")}
-                className="widget-no-drag flex size-5 items-center justify-center rounded-full hover:bg-base-200"
+                className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover/caption:pointer-events-auto group-hover/caption:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
                 onClick={() => void refresh()}
               >
                 <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
