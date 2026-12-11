@@ -54,9 +54,9 @@
 
 ## Stack
 
-Next.js 16 (App Router) · React 19 · TypeScript 5 · Drizzle ORM + SQLite
-(better-sqlite3) · better-auth · Tailwind CSS 4 + daisyUI · gridstack.js ·
-next-themes · zod · Vitest · Biome.
+Next.js 16 (App Router) · React 19 · TypeScript · Drizzle ORM + SQLite
+(better-sqlite3) / PostgreSQL / MySQL · better-auth · Tailwind CSS 4 + daisyUI ·
+gridstack.js · next-themes · zod · Biome.
 
 Node.js: **26 LTS** in the container (`node:26-alpine`). Dev/build hosts are on
 Node 24 for now (needed by another project) — `engines` allows `>=24`.
@@ -173,12 +173,12 @@ messages/        ru.json, en.json — translations
 src/
   app/           (auth) sign-in, setup, invite, (app) dashboard, api/*
   components/    layout/, providers/, profile/, auth/, pages/, connections/, grid/
-  db/            index.ts, schema/ (auth, pages, connections, invites, settings)
+  db/            index.ts, dialect.ts, schema.ts, schema-{sqlite,pg,mysql}/, helpers.ts
   i18n/          localization
   lib/           auth, crypto, ssrf, http, env, widgets, connections, infra, session, utils
   widgets/       link, note, clock, status, api, infra, container
-drizzle/         SQL migrations
-scripts/         entrypoint.mjs, migrate.mjs
+drizzle*/        SQL migrations (sqlite, postgres, mysql)
+scripts/         entrypoint.mjs, migrate.mjs, check-messages.mjs, release-notes.mjs
 ```
 
 ## License
