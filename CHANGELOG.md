@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.7] — 2026-12-11
+
+### Added
+
+- **A caption toggle for the project widgets**: the finapp widgets (combined, each block and the
+  form), the familee widget and the Home Assistant widget share one caption now — the project's
+  mark plus the owner's caption, or the project name when no caption is set — and a "Show label"
+  checkbox in their settings turns it off entirely. The finapp caption itself is now the small
+  uppercase line of the familee widget instead of the big tiled header.
+
 ## [0.6.6] — 2026-12-11
 
 ### Added

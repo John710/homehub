@@ -35,15 +35,18 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
   );
 }
 
-/** Shared birthday list: used by the "Birthdays" (URL) and "familee" (connection) widgets. */
+/** The birthday list of the "familee" widget, under its caption (the mark plus the title). */
 export function BirthdayList({
   items,
   title,
+  showTitle = true,
   origin = "",
   icon,
 }: {
   items: BirthdayItem[];
   title?: string;
+  /** The caption above the list: hidden when the owner turned it off. */
+  showTitle?: boolean;
   origin?: string;
   icon?: string;
 }) {
@@ -62,7 +65,7 @@ export function BirthdayList({
 
   return (
     <div className="flex h-full flex-col gap-1">
-      {(title || icon) && (
+      {showTitle && (title || icon) && (
         <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
           {icon && (
             // biome-ignore lint/performance/noImgElement: our route serves the icon

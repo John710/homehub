@@ -133,21 +133,19 @@ export function useFinappSummary(connectionId: string) {
   return { data, error, load };
 }
 
-/** The widget header: the finapp mark in a tinted tile and the widget title. */
+/** The widget header, as in the familee widget: the mark and the caption in small uppercase. */
 export function BrandHeader({ title }: { title: string }) {
   const icon = matchServiceIcon("finapp");
   return (
-    <div className="flex items-center gap-2 px-0.5">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-field bg-primary/10">
-        {icon ? (
-          // biome-ignore lint/performance/noImgElement: our own route serves the icon
-          <img src={icon} alt="" className="size-4" />
-        ) : (
-          <Wallet className="size-4 text-primary" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1 truncate font-medium text-sm">{title}</span>
-    </div>
+    <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
+      {icon ? (
+        // biome-ignore lint/performance/noImgElement: our own route serves the icon
+        <img src={icon} alt="" className="size-4 shrink-0" />
+      ) : (
+        <Wallet className="size-4 shrink-0" />
+      )}
+      <span className="truncate">{title}</span>
+    </p>
   );
 }
 
@@ -606,12 +604,15 @@ const selectFieldClass = "select w-full bg-base-200/60 pl-9";
 export function FinappAddForm({
   connectionId,
   title,
+  showTitle = true,
   data,
   money,
   onSaved,
 }: {
   connectionId: string;
   title: string;
+  /** The caption above the form: hidden when the owner turned it off. */
+  showTitle?: boolean;
   data: FinappSummary | null;
   money: MoneyFormat;
   onSaved: () => Promise<void> | void;
@@ -679,7 +680,7 @@ export function FinappAddForm({
 
   return (
     <form onSubmit={submit} className="flex h-full flex-col gap-2.5 overflow-auto p-2">
-      <BrandHeader title={title || t("finapp.addTitle")} />
+      {showTitle && <BrandHeader title={title || t("finapp.addTitle")} />}
 
       {/* A segmented expense/income switch instead of a select: the two kinds are the whole form. */}
       <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-box bg-base-200 p-1">

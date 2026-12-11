@@ -35,6 +35,7 @@ export function FinappWidget({ config }: { config: Record<string, unknown> }) {
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const mode = config.mode === "add" ? "add" : "summary";
   const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
   const chosen = useMemo(
     () =>
       new Set<FinappMetric>(
@@ -67,6 +68,7 @@ export function FinappWidget({ config }: { config: Record<string, unknown> }) {
       <FinappAddForm
         connectionId={connectionId}
         title={title}
+        showTitle={showTitle}
         data={data}
         money={money}
         onSaved={load}
@@ -78,7 +80,7 @@ export function FinappWidget({ config }: { config: Record<string, unknown> }) {
 
   return (
     <div className="flex h-full flex-col gap-2.5 overflow-auto p-2">
-      <BrandHeader title={title || t("widgetType.finapp")} />
+      {showTitle && <BrandHeader title={title || t("widgetType.finapp")} />}
       {chosen.has("balance") && <BalanceBlock data={data} money={money} />}
       {chosen.has("month") && <MonthBlock data={data} money={money} />}
       {chosen.has("categories") && <CategoriesBlock data={data} money={money} />}

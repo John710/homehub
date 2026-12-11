@@ -83,11 +83,16 @@ describe("standalone finapp widget config", () => {
 
   it("takes the connection and the caption, and nothing else is required", () => {
     for (const type of blockTypes) {
-      const result = validateWidgetConfig(type, { connectionId: "conn-1", title: "  Деньги  " });
+      const result = validateWidgetConfig(type, {
+        connectionId: "conn-1",
+        title: "  Деньги  ",
+        showTitle: false,
+      });
       assert.equal(result.ok, true, type);
       if (!result.ok) continue;
       assert.equal(result.config.connectionId, "conn-1");
       assert.equal(result.config.title, "Деньги");
+      assert.equal(result.config.showTitle, false);
       assert.equal(defaultWidgetConfig(type).connectionId, "");
     }
   });

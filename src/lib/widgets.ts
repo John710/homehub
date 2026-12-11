@@ -68,6 +68,8 @@ export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 const finappBlockConfig = z.object({
   connectionId: z.string().trim().max(64).optional(),
   title: z.string().trim().max(120).optional(),
+  /** The caption above the block: shown unless the owner turned it off (absent means shown). */
+  showTitle: z.boolean().optional(),
 });
 
 const httpUrl = z
@@ -150,6 +152,8 @@ export const configSchemas = {
     connectionId: z.string().trim().min(1).optional(),
     days: z.number().int().min(1).max(365).optional(),
     title: z.string().trim().max(120).optional(),
+    /** The caption above the list: shown unless the owner turned it off (absent means shown). */
+    showTitle: z.boolean().optional(),
   }),
   homeassistant: z.object({
     connectionId: z.string().trim().max(64).optional(),
@@ -160,6 +164,8 @@ export const configSchemas = {
     /** single + a sensor: a large number, or a chart of its history. */
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     title: z.string().trim().max(120).optional(),
+    /** The caption above the entities: shown unless the owner turned it off (absent means shown). */
+    showTitle: z.boolean().optional(),
   }),
   weather: z.object({
     /** Open-Meteo by coordinates, or a Home Assistant weather entity. */
@@ -181,6 +187,8 @@ export const configSchemas = {
       .array(z.enum(FINAPP_METRICS))
       .default(["balance", "month", "categories", "budgets", "debts", "upcoming"]),
     title: z.string().trim().max(120).optional(),
+    /** The caption above the blocks: shown unless the owner turned it off (absent means shown). */
+    showTitle: z.boolean().optional(),
   }),
   "finapp-balance": finappBlockConfig,
   "finapp-month": finappBlockConfig,
@@ -244,13 +252,19 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "system":
       return { resources: "numbers", metrics: [...SYSTEM_METRICS] };
     case "familee":
-      return { connectionId: "", days: 14 };
+      return { connectionId: "", days: 14, showTitle: true };
     case "homeassistant":
-      return { connectionId: "", entities: [], mode: "single", resources: "numbers" };
+      return {
+        connectionId: "",
+        entities: [],
+        mode: "single",
+        resources: "numbers",
+        showTitle: true,
+      };
     case "weather":
       return { source: "openmeteo", view: "large" };
     case "finapp":
-      return { connectionId: "", mode: "summary", metrics: [...FINAPP_METRICS] };
+      return { connectionId: "", mode: "summary", metrics: [...FINAPP_METRICS], showTitle: true };
     case "finapp-balance":
     case "finapp-month":
     case "finapp-categories":
@@ -258,7 +272,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "finapp-debts":
     case "finapp-upcoming":
     case "finapp-add":
-      return { connectionId: "" };
+      return { connectionId: "", showTitle: true };
   }
 }
 

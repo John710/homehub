@@ -39,6 +39,7 @@ function FinappBlockWidget({
   const locale = useLocale();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
   const { data, error } = useFinappSummary(connectionId);
 
   if (!connectionId) {
@@ -59,7 +60,7 @@ function FinappBlockWidget({
 
   return (
     <div className="flex h-full flex-col gap-2.5 overflow-auto p-2">
-      <BrandHeader title={title || t(`finapp.${metric}`)} />
+      {showTitle && <BrandHeader title={title || t(`finapp.${metric}`)} />}
       {metric === "balance" && <BalanceBlock data={data} money={money} showLabel={false} />}
       {metric === "month" && <MonthBlock data={data} money={money} heading={false} />}
       {metric === "categories" && <CategoriesBlock data={data} money={money} heading={false} />}
@@ -106,6 +107,7 @@ export function FinappAddWidget({ config }: { config: Record<string, unknown> })
   const locale = useLocale();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
   const { data, error, load } = useFinappSummary(connectionId);
 
   if (!connectionId) {
@@ -125,6 +127,7 @@ export function FinappAddWidget({ config }: { config: Record<string, unknown> })
     <FinappAddForm
       connectionId={connectionId}
       title={title}
+      showTitle={showTitle}
       data={data}
       money={money}
       onSaved={load}

@@ -221,7 +221,12 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         connectionId: get("connectionId"),
       };
     case "familee":
-      return { connectionId: get("connectionId"), days: get("days") || "14", title: get("title") };
+      return {
+        connectionId: get("connectionId"),
+        days: get("days") || "14",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     case "homeassistant":
       return {
         connectionId: get("connectionId"),
@@ -229,6 +234,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         mode: get("mode") || "single",
         resources: get("resources") || "numbers",
         title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
       };
     case "weather":
       return {
@@ -247,6 +253,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         mode: get("mode") || "summary",
         metrics: (Array.isArray(config.metrics) ? config.metrics : FINAPP_METRICS).join(","),
         title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
       };
     case "finapp-balance":
     case "finapp-month":
@@ -255,7 +262,11 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "finapp-debts":
     case "finapp-upcoming":
     case "finapp-add":
-      return { connectionId: get("connectionId"), title: get("title") };
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
   }
 }
 
@@ -360,6 +371,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         connectionId: optional(form.connectionId),
         days: Number(form.days) || 14,
         title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
     case "homeassistant":
       return {
@@ -368,6 +380,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         mode: form.mode || "single",
         resources: form.resources || "numbers",
         title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
     case "weather": {
       const source = form.source === "homeassistant" ? "homeassistant" : "openmeteo";
@@ -400,6 +413,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           (FINAPP_METRICS as readonly string[]).includes(metric),
         ),
         title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
     case "finapp-balance":
     case "finapp-month":
@@ -411,6 +425,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return {
         connectionId: optional(form.connectionId),
         title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
   }
 }
@@ -895,6 +910,15 @@ function Fields({
               onChange={(e) => set("title", e.target.value)}
             />
           </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
         </>
       );
     case "homeassistant":
@@ -1328,11 +1352,20 @@ function FinappFields({
           onChange={(e) => set("title", e.target.value)}
         />
       </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
+      </label>
     </div>
   );
 }
 
-/** A standalone finapp block widget's fields: just the connection and the caption. */
+/** A standalone finapp block widget's fields: just the connection, the caption and its toggle. */
 function FinappBlockFields({
   form,
   set,
@@ -1373,6 +1406,15 @@ function FinappBlockFields({
           value={form.title}
           onChange={(e) => set("title", e.target.value)}
         />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
       </label>
     </div>
   );
@@ -1508,6 +1550,15 @@ function HomeAssistantFields({
           value={form.title}
           onChange={(e) => set("title", e.target.value)}
         />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
       </label>
 
       {form.connectionId && (

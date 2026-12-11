@@ -82,6 +82,7 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
   const t = useTranslations();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
   const mode =
     config.mode === "list" || config.mode === "icons"
       ? (config.mode as "list" | "icons")
@@ -203,10 +204,10 @@ export function HomeAssistantWidget({ config }: { config: Record<string, unknown
   }
 
   /** The caption above the entities, with the mark of Home Assistant (as the familee widget). */
-  const caption = title ? (
+  const caption = showTitle ? (
     <p className="flex shrink-0 items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
       <House className="size-4 shrink-0" aria-hidden="true" />
-      <span className="truncate">{title}</span>
+      <span className="truncate">{title || t("widgetType.homeassistant")}</span>
     </p>
   ) : null;
 

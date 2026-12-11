@@ -194,6 +194,7 @@
   "field": {
     "url": "URL",
     "label": "Label",
+    "showTitle": "Show label",
     "icon": "Icon",
     "text": "Text",
     "tz": "Time zone",

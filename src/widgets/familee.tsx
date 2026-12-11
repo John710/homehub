@@ -12,7 +12,9 @@ import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
 export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
-  const title = typeof config.title === "string" && config.title ? config.title : undefined;
+  const title =
+    typeof config.title === "string" && config.title ? config.title : t("widgetType.familee");
+  const showTitle = config.showTitle !== false;
   const days = typeof config.days === "number" ? config.days : 14;
 
   const [items, setItems] = useState<BirthdayItem[]>([]);
@@ -87,5 +89,12 @@ export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  return <BirthdayList items={items} title={title} icon={matchServiceIcon("familee")} />;
+  return (
+    <BirthdayList
+      items={items}
+      title={title}
+      showTitle={showTitle}
+      icon={matchServiceIcon("familee")}
+    />
+  );
 }
