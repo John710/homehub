@@ -18,7 +18,8 @@
     "delete": "Delete",
     "previous": "Previous",
     "next": "Next",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "back": "Back"
   },
   "login": {
     "title": "Sign in",

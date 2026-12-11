@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.6] — 2026-12-11
+
+### Added
+
+- **Grouped widget picker**: the "add widget" window now shows one FinApp card (with a chevron);
+  opening it shows the group's own window — the seven standalone finapp widgets — with a Back
+  button to the full list. Groups are declared in `WIDGET_GROUPS` (`src/lib/widgets.ts`), so the
+  next project's widgets join the same way.
+
 ## [0.6.5] — 2026-12-11
 
 ### Fixed

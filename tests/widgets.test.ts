@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { defaultWidgetConfig, validateWidgetConfig, WIDGET_TYPES } from "@/lib/widgets";
+import {
+  defaultWidgetConfig,
+  validateWidgetConfig,
+  WIDGET_GROUPS,
+  WIDGET_TYPES,
+} from "@/lib/widgets";
 
 /**
  * The config of the two widgets that grew a third arrangement: the buttons ("link") and the Home
@@ -68,6 +73,12 @@ describe("standalone finapp widget config", () => {
       "finapp-month",
       "finapp-upcoming",
     ]);
+  });
+
+  it("groups them under one picker card", () => {
+    assert.equal(WIDGET_GROUPS.length, 1);
+    assert.equal(WIDGET_GROUPS[0].id, "finapp");
+    assert.deepEqual([...WIDGET_GROUPS[0].types].sort(), [...blockTypes].sort());
   });
 
   it("takes the connection and the caption, and nothing else is required", () => {

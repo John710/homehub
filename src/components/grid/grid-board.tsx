@@ -3,13 +3,19 @@
 import "gridstack/dist/gridstack.min.css";
 
 import type { GridStack } from "gridstack";
-import { Check, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
-import { WIDGET_TYPES, type WidgetData, type WidgetType } from "@/lib/widgets";
+import {
+  WIDGET_GROUPS,
+  WIDGET_TYPES,
+  type WidgetData,
+  type WidgetGroup,
+  type WidgetType,
+} from "@/lib/widgets";
 import { WidgetCard } from "./widget-card";
 import { WidgetEditor } from "./widget-editor";
 import { WidgetPreview } from "./widget-preview";
@@ -60,6 +66,8 @@ export function GridBoard({
   const [dirty, setDirty] = useState(false);
   // Whether the widget type picker is open (the "Add" button).
   const [picker, setPicker] = useState(false);
+  // The picker group opened inside the picker ("finapp"), or null for the top level.
+  const [pickerGroup, setPickerGroup] = useState<string | null>(null);
   // Whether the grid is ready (gridstack initialized): skeletons are shown until then.
   const [ready, setReady] = useState(false);
   // Widget creation: the type and the first free cell; the form opens right away.
@@ -265,6 +273,84 @@ export function GridBoard({
   const hasHomeAssistant = connections.some((c) => c.providerId === "homeassistant");
   const hasFinapp = connections.some((c) => c.providerId === "finapp");
 
+  /** Whether a widget type is offered in the picker at all (connection-gated types, the legacy finapp). */
+  function typeAvailable(type: WidgetType): boolean {
+    // The familee, Home Assistant and finapp widgets are offered only with a connection.
+    // The combined finapp widget is not offered any more — each finapp block is its
+    // own widget now, grouped under one card; pages already built with it keep working.
+    if (type === "familee") return hasFamilee;
+    if (type === "homeassistant") return hasHomeAssistant;
+    if (type === "finapp") return false;
+    if (type.startsWith("finapp-")) return hasFinapp;
+    return true;
+  }
+
+  // The picker's top level, in type order: single widgets and one card per available group,
+  // standing where its first member stands.
+  type PickerEntry = { kind: "type"; type: WidgetType } | { kind: "group"; group: WidgetGroup };
+  const pickerEntries: PickerEntry[] = [];
+  for (const type of WIDGET_TYPES) {
+    const group = WIDGET_GROUPS.find((g) => (g.types as readonly string[]).includes(type));
+    if (group) {
+      const offered = group.types.some((member) => typeAvailable(member));
+      const placed = pickerEntries.some(
+        (entry) => entry.kind === "group" && entry.group.id === group.id,
+      );
+      if (offered && !placed) pickerEntries.push({ kind: "group", group });
+      continue;
+    }
+    if (typeAvailable(type)) pickerEntries.push({ kind: "type", type });
+  }
+  const activeGroup = pickerGroup
+    ? WIDGET_GROUPS.find((group) => group.id === pickerGroup)
+    : undefined;
+
+  /** Closes the picker and forgets the group it was opened into. */
+  function closePicker() {
+    setPicker(false);
+    setPickerGroup(null);
+  }
+
+  /** One widget card in the picker. */
+  function pickerTypeCard(type: WidgetType) {
+    return (
+      <button
+        key={type}
+        type="button"
+        className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
+        onClick={() => {
+          closePicker();
+          openCreate(type);
+        }}
+      >
+        <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
+          <WidgetPreview type={type} />
+        </span>
+        <span className="w-full truncate font-medium text-xs">{t(`widgetType.${type}`)}</span>
+      </button>
+    );
+  }
+
+  /** A project group's card: its mark, its name and a chevron into the group's own picker. */
+  function pickerGroupCard(group: WidgetGroup) {
+    return (
+      <button
+        key={group.id}
+        type="button"
+        className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
+        onClick={() => setPickerGroup(group.id)}
+      >
+        <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
+          <WidgetPreview type={group.id as WidgetType} />
+        </span>
+        <span className="flex w-full items-center gap-1 font-medium text-xs">
+          <span className="min-w-0 flex-1 truncate">{t(`widgetType.${group.id}`)}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-base-content/40" aria-hidden />
+        </span>
+      </button>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {(() => {
@@ -363,38 +449,36 @@ export function GridBoard({
       </div>
 
       {picker && (
-        <Modal title={t("builder.add")} size="lg" onClose={() => setPicker(false)}>
-          <div className="grid grid-cols-3 gap-2">
-            {WIDGET_TYPES.filter((type) => {
-              // The familee, Home Assistant and finapp widgets are offered only with a connection.
-              // The combined finapp widget is not offered any more — each finapp block is its
-              // own widget now; pages already built with the combined one keep working.
-              if (type === "familee") return hasFamilee;
-              if (type === "homeassistant") return hasHomeAssistant;
-              if (type === "finapp") return false;
-              if (type.startsWith("finapp-")) return hasFinapp;
-              return true;
-            }).map((type) => (
-              <button
-                key={type}
-                type="button"
-                className="flex flex-col items-start gap-2 rounded-box border border-base-300 bg-base-100 p-2 text-left transition hover:border-primary hover:bg-base-200/60"
-                onClick={() => {
-                  setPicker(false);
-                  openCreate(type);
-                }}
-              >
-                <span className="flex h-14 w-full items-center justify-center rounded-field bg-base-200/60 p-2">
-                  <WidgetPreview type={type} />
-                </span>
-                <span className="w-full truncate text-xs font-medium">
-                  {t(`widgetType.${type}`)}
-                </span>
-              </button>
-            ))}
-          </div>
+        <Modal
+          title={activeGroup ? t(`widgetType.${activeGroup.id}`) : t("builder.add")}
+          size="lg"
+          onClose={closePicker}
+        >
+          {activeGroup ? (
+            <>
+              <div className="mb-2 flex">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm gap-1"
+                  onClick={() => setPickerGroup(null)}
+                >
+                  <ArrowLeft className="size-4" aria-hidden />
+                  {t("common.back")}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {activeGroup.types.filter((type) => typeAvailable(type)).map(pickerTypeCard)}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {pickerEntries.map((entry) =>
+                entry.kind === "group" ? pickerGroupCard(entry.group) : pickerTypeCard(entry.type),
+              )}
+            </div>
+          )}
           <div className="flex justify-end">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicker(false)}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={closePicker}>
               {t("builder.cancel")}
             </button>
           </div>

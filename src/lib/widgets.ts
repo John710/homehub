@@ -41,6 +41,25 @@ export const FINAPP_METRICS = [
 ] as const;
 export type FinappMetric = (typeof FINAPP_METRICS)[number];
 
+/** The standalone finapp widget types, in the order the picker offers them inside the group. */
+export const FINAPP_WIDGET_TYPES = [
+  "finapp-balance",
+  "finapp-month",
+  "finapp-categories",
+  "finapp-budgets",
+  "finapp-debts",
+  "finapp-upcoming",
+  "finapp-add",
+] as const;
+
+/**
+ * Widget types grouped under one card in the "add widget" picker, by project: the card opens a
+ * second picker with the group's own widgets. The group id is also a widget type ("finapp", the
+ * combined widget) whose translations name the group.
+ */
+export const WIDGET_GROUPS = [{ id: "finapp", types: FINAPP_WIDGET_TYPES }] as const;
+export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
+
 /**
  * The config of one standalone finapp block widget (balance, month, …) and of the
  * add-a-transaction widget: just the connection and an optional caption, as in "familee".
