@@ -131,7 +131,13 @@ const sessionCache = new Map<string, { cookie: string; at: number }>();
 const SESSION_TTL_MS = 10 * 60_000;
 
 function target(conn: ConnectionRow, path: string): string {
-  return new URL(path, conn.baseUrl).toString();
+  // Panels often live under a random web base path ("https://host/<random>/") — an absolute
+  // path would discard it, so the base path is joined instead.
+  const url = new URL(conn.baseUrl);
+  const basePath = url.pathname.replace(/\/$/, "");
+  url.pathname = `${basePath}${path}`;
+  url.search = "";
+  return url.toString();
 }
 
 function secretOf(conn: ConnectionRow): string {
