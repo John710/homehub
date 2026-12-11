@@ -481,7 +481,9 @@ export function ConnectionsManager({
           </label>
         )}
 
-        {form.authType !== "none" && (
+        {/* A preset may carry its own secret even with authType "none" (3x-ui: login:password
+            or a Bearer token, handled by its client) — its secretLabelKey says so. */}
+        {(form.authType !== "none" || Boolean(selectedPreset?.secretLabelKey)) && (
           <label className={labelClass}>
             <span className={labelTextClass}>
               {selectedPreset?.secretLabelKey
