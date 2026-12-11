@@ -75,7 +75,7 @@ export function LinkedAccountSection({
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold text-lg">{t("profile.signInMethod")}</h2>
+      <h2 className="font-semibold font-serif text-lg">{t("profile.signInMethod")}</h2>
       {linkedAccountId ? (
         <>
           <p className="text-sm text-base-content/70">

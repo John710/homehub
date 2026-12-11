@@ -9,6 +9,7 @@
  * only as a mask. Test buttons send a push / a bell entry to prove the wiring.
  */
 
+import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -343,52 +344,42 @@ export function PushSection() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold text-lg">{t("profile.pushTitle")}</h2>
+      <h2 className="font-semibold font-serif text-lg">{t("profile.pushTitle")}</h2>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {subscription ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-sm">{t("profile.pushCardTitle")}</p>
+          <p className="text-base-content/60 text-xs">{t("profile.pushCardDesc")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {subscription ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy}
+              onClick={() => void disablePush()}
+            >
+              {t("profile.pushDisable")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy || !supported}
+              onClick={() => void enablePush()}
+            >
+              {t("profile.pushEnable")}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            disabled={busy}
-            onClick={() => void disablePush()}
+            disabled={busy || !vapidKey}
+            onClick={() => void sendTestPush()}
           >
-            {t("profile.pushDisable")}
+            {t("profile.pushTest")}
           </button>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={busy || !supported}
-            onClick={() => void enablePush()}
-          >
-            {t("profile.pushEnable")}
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={busy || !vapidKey}
-          onClick={() => void sendTestPush()}
-        >
-          {t("profile.pushTest")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={busy}
-          onClick={() => void sendTestBell()}
-        >
-          {t("profile.bellTest")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={busy || !shoutrrrUrl.trim()}
-          onClick={() => void sendTestShoutrrr()}
-        >
-          {t("profile.shoutrrrTest")}
-        </button>
+        </div>
       </div>
       {!supported && (
         <p className="text-base-content/60 text-xs">{t("notifications.pushRequireHttps")}</p>
@@ -397,8 +388,12 @@ export function PushSection() {
         <p className="text-base-content/60 text-xs">{t("profile.pushNotEnabledHere")}</p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <p className="text-base-content/60 text-sm">
+      <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
+        <div>
+          <p className="text-sm">{t("profile.vapidTitle")}</p>
+          <p className="text-base-content/60 text-xs">{t("profile.vapidDesc")}</p>
+        </div>
+        <p className={vapidKey ? "text-success text-sm" : "text-warning text-sm"}>
           {vapidKey
             ? t("profile.vapidConfiguredFor", { email: vapidSubjectEmail || "-" })
             : t("profile.vapidNotConfigured")}
@@ -413,10 +408,11 @@ export function PushSection() {
             placeholder="name@example.com"
           />
         </label>
-        <div className="flex flex-wrap gap-2">
+        <p className="text-base-content/60 text-xs">{t("profile.vapidEmailHint")}</p>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="btn btn-primary btn-sm"
             disabled={busy || !vapidEmail.trim()}
             onClick={() => void generateVapid()}
           >
@@ -425,18 +421,31 @@ export function PushSection() {
           {vapidKey && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm text-error"
+              className="btn btn-error btn-sm"
               disabled={busy}
               onClick={() => void deleteVapid()}
             >
               {t("profile.vapidDelete")}
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy}
+            onClick={() => void sendTestBell()}
+          >
+            <Bell className="size-4" />
+            {t("profile.bellTest")}
+          </button>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 text-sm">
-        <label className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
+        <div>
+          <p className="text-sm">{t("profile.shoutrrrCardTitle")}</p>
+          <p className="text-base-content/60 text-xs">{t("profile.shoutrrrDesc")}</p>
+        </div>
+        <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-base-content/60">{t("profile.shoutrrrProvider")}</span>
           <select
             className="select w-full max-w-sm"
@@ -452,7 +461,7 @@ export function PushSection() {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5">
+        <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-base-content/60">{t("profile.shoutrrr")}</span>
           <input
             className="input w-full max-w-xl font-mono text-xs"
@@ -478,15 +487,25 @@ export function PushSection() {
             {t("profile.shoutrrrDocs")}
           </a>
         )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy || Boolean(shoutrrrProblem)}
+            onClick={() => void saveShoutrrr()}
+          >
+            {t("profile.shoutrrrSave")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={busy || !shoutrrrUrl.trim()}
+            onClick={() => void sendTestShoutrrr()}
+          >
+            {t("profile.shoutrrrTest")}
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm self-start"
-        disabled={busy || Boolean(shoutrrrProblem)}
-        onClick={() => void saveShoutrrr()}
-      >
-        {t("profile.shoutrrrSave")}
-      </button>
 
       {message && (
         <p role="status" className="text-success text-sm">

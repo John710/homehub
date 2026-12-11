@@ -29,32 +29,22 @@ export default async function ProfilePage() {
     .limit(1);
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="mb-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <div>
         <h1 className="font-semibold font-serif text-2xl">{t("profile.title")}</h1>
         <p className="mt-1 text-base-content/60 text-sm">{t("profile.subtitle")}</p>
       </div>
 
-      <div className="card border border-base-300 bg-base-100">
-        <div className="card-body gap-5">
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-base-content/60">{t("profile.email")}</span>
-            <span>{session.user.email}</span>
-          </div>
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-base-content/60">{t("profile.role")}</span>
-            <span>{t(roleKey)}</span>
-          </div>
-          <ProfileForm
-            name={session.user.name}
-            image={session.user.image}
-            hasPassword={hasPassword}
-            oidcProviderName={oidcEnabled ? oidcProviderName : undefined}
-            oidcLinkedAccountId={oidcLinkedAccountId}
-            twoFactorEnabled={dbUser?.twoFactorEnabled ?? false}
-          />
-        </div>
-      </div>
+      <ProfileForm
+        name={session.user.name}
+        email={session.user.email}
+        roleLabel={t(roleKey)}
+        image={session.user.image}
+        hasPassword={hasPassword}
+        oidcProviderName={oidcEnabled ? oidcProviderName : undefined}
+        oidcLinkedAccountId={oidcLinkedAccountId}
+        twoFactorEnabled={dbUser?.twoFactorEnabled ?? false}
+      />
     </div>
   );
 }

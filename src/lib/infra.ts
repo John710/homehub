@@ -101,6 +101,17 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretHelpKey: "connections.providers.three-x-ui.secretHelp",
   },
   {
+    id: "immich",
+    name: "Immich",
+    descriptionKey: "connections.providers.immich.description",
+    defaultBaseUrl: "http://immich.local:2283",
+    authType: "apikey_header",
+    defaultExtra: { headerName: "x-api-key" },
+    statusPath: "/api/server/ping",
+    secretLabelKey: "connections.providers.immich.secretLabel",
+    secretHelpKey: "connections.providers.immich.secretHelp",
+  },
+  {
     id: "docker",
     name: "Docker",
     descriptionKey: "connections.providers.docker.description",

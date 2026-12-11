@@ -22,6 +22,8 @@ const PASSWORD_MIN = 8;
 
 export function ProfileForm({
   name,
+  email,
+  roleLabel,
   image,
   hasPassword,
   oidcProviderName,
@@ -29,6 +31,10 @@ export function ProfileForm({
   twoFactorEnabled,
 }: {
   name: string;
+  /** The account email, shown read-only (identity comes from sign-in, not from a form). */
+  email: string;
+  /** The localized role label, shown read-only. */
+  roleLabel: string;
   image?: string | null;
   /** False for provider-only accounts: there is no local password to change. */
   hasPassword: boolean;
@@ -116,84 +122,96 @@ export function ProfileForm({
 
   return (
     <div className="flex flex-col gap-8">
-      <form onSubmit={onAvatar} className="flex flex-wrap items-end gap-4">
-        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-200 text-base-content/60">
-          {image ? (
-            // biome-ignore lint/performance/noImgElement: our own route serves the avatar
-            <img src={image} alt={name} className="size-16 object-cover" />
-          ) : (
-            <UserRound className="size-7" aria-hidden="true" />
-          )}
-        </span>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold font-serif text-lg">{t("profile.details")}</h2>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-base-content/60">
-            {t("profile.avatar")} · {t("profile.avatarHint")}
+          <span className="text-base-content/60">{t("profile.email")}</span>
+          <input className="input w-full max-w-xs" value={email} disabled />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="text-base-content/60">{t("profile.role")}</span>
+          <input className="input w-full max-w-xs" value={roleLabel} disabled />
+        </label>
+        <form onSubmit={onAvatar} className="flex flex-wrap items-end gap-4">
+          <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-base-200 text-base-content/60">
+            {image ? (
+              // biome-ignore lint/performance/noImgElement: our own route serves the avatar
+              <img src={image} alt={name} className="size-16 object-cover" />
+            ) : (
+              <UserRound className="size-7" aria-hidden="true" />
+            )}
           </span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            className="file-input file-input-sm w-full max-w-xs"
-          />
-        </label>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
-          {t("profile.uploadAvatar")}
-        </button>
-      </form>
-
-      <form onSubmit={onProfile} className="flex flex-col gap-4">
-        <h2 className="font-semibold text-lg">{t("profile.details")}</h2>
-        <label className="flex flex-col gap-1.5 text-sm">
-          <span className="text-base-content/60">{t("profile.name")}</span>
-          <input name="name" defaultValue={name} required className="input w-full max-w-sm" />
-        </label>
-        <button type="submit" className="btn btn-primary self-start" disabled={pending}>
-          {t("common.save")}
-        </button>
-      </form>
-
-      {hasPassword ? (
-        <form onSubmit={onPassword} className="flex flex-col gap-4">
-          <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-base-content/60">{t("profile.currentPassword")}</span>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="text-base-content/60">
+              {t("profile.avatar")} · {t("profile.avatarHint")}
+            </span>
             <input
-              name="currentPassword"
-              type="password"
-              required
-              className="input w-full max-w-sm"
-              autoComplete="current-password"
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="file-input file-input-sm w-full max-w-xs"
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-base-content/60">{t("profile.newPassword")}</span>
-            <input
-              name="newPassword"
-              type="password"
-              required
-              minLength={PASSWORD_MIN}
-              className="input w-full max-w-sm"
-              autoComplete="new-password"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm">
-            <span className="text-base-content/60">{t("profile.passwordConfirm")}</span>
-            <input
-              name="newPasswordRepeat"
-              type="password"
-              required
-              minLength={PASSWORD_MIN}
-              className="input w-full max-w-sm"
-              autoComplete="new-password"
-            />
-          </label>
-          <button type="submit" className="btn btn-primary self-start" disabled={pending}>
-            {t("profile.changePassword")}
+          <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
+            {t("profile.uploadAvatar")}
           </button>
         </form>
+
+        <form onSubmit={onProfile} className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-base-content/60">{t("profile.name")}</span>
+            <input name="name" defaultValue={name} required className="input w-full max-w-sm" />
+          </label>
+          <button type="submit" className="btn btn-primary self-start" disabled={pending}>
+            {t("common.save")}
+          </button>
+        </form>
+      </section>
+
+      {hasPassword ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-semibold font-serif text-lg">{t("profile.password")}</h2>
+          <form onSubmit={onPassword} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="text-base-content/60">{t("profile.currentPassword")}</span>
+              <input
+                name="currentPassword"
+                type="password"
+                required
+                className="input w-full max-w-sm"
+                autoComplete="current-password"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="text-base-content/60">{t("profile.newPassword")}</span>
+              <input
+                name="newPassword"
+                type="password"
+                required
+                minLength={PASSWORD_MIN}
+                className="input w-full max-w-sm"
+                autoComplete="new-password"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="text-base-content/60">{t("profile.passwordConfirm")}</span>
+              <input
+                name="newPasswordRepeat"
+                type="password"
+                required
+                minLength={PASSWORD_MIN}
+                className="input w-full max-w-sm"
+                autoComplete="new-password"
+              />
+            </label>
+            <button type="submit" className="btn btn-primary self-start" disabled={pending}>
+              {t("profile.changePassword")}
+            </button>
+          </form>
+        </section>
       ) : (
         <section className="flex flex-col gap-3">
-          <h2 className="font-semibold text-lg">{t("profile.password")}</h2>
+          <h2 className="font-semibold font-serif text-lg">{t("profile.password")}</h2>
           <p className="text-sm text-base-content/70">
             {t("profile.passwordManagedByProvider", { provider: oidcProviderName ?? "OIDC" })}
           </p>
