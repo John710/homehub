@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.9] — 2026-12-11
+
 ### Fixed
 
 - **Removed widget types no longer masquerade as notes**: pages still holding a deleted widget
