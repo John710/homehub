@@ -289,6 +289,7 @@ export function SystemWidget({
           label={t("system.cpu")}
           value={`${stats.cpuPercent.toFixed(1)}%`}
           sub={`${stats.cpus} ${t("system.cores")}`}
+          svgClassName="block h-3 w-full"
         />,
       );
     }
@@ -300,6 +301,7 @@ export function SystemWidget({
           label={t("system.memory")}
           value={formatBytes(stats.memUsed, locale)}
           sub={`/ ${formatBytes(stats.memTotal, locale)}`}
+          svgClassName="block h-3 w-full"
         />,
       );
     }
@@ -312,6 +314,7 @@ export function SystemWidget({
             label={disk.mount}
             value={formatBytes(disk.used, locale)}
             sub={`/ ${formatBytes(disk.total, locale)}`}
+            svgClassName="block h-3 w-full"
           />,
         );
       }
@@ -367,7 +370,7 @@ export function SystemWidget({
     return (
       <>
         {resources === "charts" ? (
-          <div className="grid grid-cols-2 gap-2">{charts}</div>
+          <div className="flex flex-col gap-1">{charts}</div>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{numbers}</div>
         )}
@@ -385,7 +388,7 @@ export function SystemWidget({
   if (hosts.length === 1) {
     const only = hosts[0];
     return (
-      <div className="flex h-full flex-col gap-2 overflow-auto p-2">
+      <div className="flex h-full flex-col gap-1.5 overflow-auto p-2">
         <WidgetCaption
           icon={hostIcon(only)}
           title={title || hostName(only)}
@@ -398,7 +401,7 @@ export function SystemWidget({
   }
 
   return (
-    <div className="flex h-full flex-col gap-2 overflow-auto p-2">
+    <div className="flex h-full flex-col gap-1.5 overflow-auto p-2">
       <WidgetCaption
         icon={hostIcon(hosts[0])}
         title={title || t("widgetType.system")}
@@ -406,7 +409,7 @@ export function SystemWidget({
         onRefresh={load}
       />
       {hosts.map((connectionId) => (
-        <div key={connectionId || "local"} className="flex flex-col gap-2">
+        <div key={connectionId || "local"} className="flex flex-col gap-1.5">
           <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs">
             {hostIcon(connectionId)}
             <span className="truncate">{hostName(connectionId)}</span>
