@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
@@ -35,6 +35,7 @@ function numberClass(index: number): string {
 }
 
 export function ClockWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
   const locale = useLocale();
   const tz = validTimeZone(typeof config.tz === "string" ? config.tz : undefined);
   const hour12 = config.format === "12";
@@ -77,7 +78,7 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
           <svg
             viewBox="0 0 100 100"
             role="img"
-            aria-label={city || "clock"}
+            aria-label={city || t("widgetType.clock")}
             className="min-h-0 w-full flex-1"
           >
             <circle

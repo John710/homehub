@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.5] — 2026-12-11
+
+### Fixed
+
+- **Every widget string comes from the translations**: a full pass over all the widgets found no
+  hardcoded captions left, just two spots that now follow the panel language — the analog clock's
+  accessible name goes through the translations instead of a literal, and the status widget's
+  check time is formatted in the panel locale instead of the browser's. The Russian and English
+  message files stay in exact key parity (496 keys).
+
 ## [0.6.4] — 2026-12-11
 
 ### Added

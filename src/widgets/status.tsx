@@ -10,7 +10,7 @@
  *   · response — shows the raw answer of one request (the old "API" widget).
  */
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import type { UptimeHistoryItem, UptimeState } from "@/lib/uptime";
@@ -42,6 +42,7 @@ export function StatusWidget({ config, id }: { config: Record<string, unknown>; 
 /** Mode "checks": a list of addresses with an availability bar from the check history. */
 function ChecksStatus({ id }: { id?: string }) {
   const t = useTranslations();
+  const locale = useLocale();
   const [items, setItems] = useState<UptimeHistoryItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -132,7 +133,7 @@ function ChecksStatus({ id }: { id?: string }) {
                     className="flex-1"
                     label={`${stateLabel(sample.state)}${
                       sample.status ? ` (${sample.status})` : ""
-                    } · ${new Date(sample.at).toLocaleString()}`}
+                    } · ${new Date(sample.at).toLocaleString(locale)}`}
                   >
                     <span
                       className={`block h-full w-full rounded-[2px] transition-opacity hover:opacity-70 ${sampleClass(
