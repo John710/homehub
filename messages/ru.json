@@ -242,6 +242,8 @@
     "restart": "Перезапустить",
     "open": "Открыть",
     "updateAvailable": "Доступно обновление",
+    "copyPull": "Скопировать команду docker pull",
+    "copied": "Скопировано",
     "upToDate": "Образ актуален",
     "logs": "Логи",
     "searchLogs": "Поиск по логам",

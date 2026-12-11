@@ -1,6 +1,13 @@
 "use client";
 
-import { Container as ContainerMark, Play, RotateCw, ScrollText, Square } from "lucide-react";
+import {
+  Check,
+  Container as ContainerMark,
+  Play,
+  RotateCw,
+  ScrollText,
+  Square,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -70,6 +77,36 @@ function stateColor(state: string): string {
       return "bg-error";
     default:
       return "bg-base-content/40";
+  }
+}
+
+/** The `docker pull` command for an image reference: as-is when tagged or digested, `:latest` when bare. */
+function pullCommand(image: string): string {
+  const ref = image.trim();
+  if (!ref || ref.includes("@")) return `docker pull ${ref}`;
+  const colon = ref.indexOf(":", ref.lastIndexOf("/") + 1);
+  return colon === -1 ? `docker pull ${ref}:latest` : `docker pull ${ref}`;
+}
+
+/** Copies text to the clipboard (with a textarea fallback for non-secure contexts). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -147,6 +184,7 @@ function GridTile({
   item,
   container,
   updateAvailable,
+  image,
   stateLabel,
   pending,
   onAction,
@@ -155,6 +193,8 @@ function GridTile({
   item: ContainerItem;
   container: ContainerInfo | undefined;
   updateAvailable: boolean;
+  /** The image reference as configured (its tag decides the copied pull command). */
+  image: string;
   stateLabel: string;
   pending: boolean;
   onAction: (action: "start" | "stop" | "restart", container: ContainerInfo) => void;
@@ -168,6 +208,14 @@ function GridTile({
   const anchorRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
   const state = container?.state ?? "unknown";
 
   useEffect(() => {
@@ -253,12 +301,31 @@ function GridTile({
             />
           </Tooltip>
         )}
-        {updateAvailable && (
+        {updateAvailable && image && (
           <Tooltip
-            label={t("container.updateAvailable")}
+            label={copied ? t("container.copied") : t("container.copyPull")}
             className="absolute -top-0.5 -right-0.5 inline-flex"
           >
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100" />
+            <button
+              type="button"
+              aria-label={t("container.copyPull")}
+              className={`widget-no-drag flex size-3.5 items-center justify-center rounded-full ring-2 ring-base-100 ${copied ? "bg-success" : "bg-warning"}`}
+              onClick={async (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (await copyText(pullCommand(image))) {
+                  setCopied(true);
+                  if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+                  copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+                }
+              }}
+            >
+              {copied ? (
+                <Check className="size-2.5 text-white" />
+              ) : (
+                <span className="inline-block h-2.5 w-2.5 rounded-full" />
+              )}
+            </button>
           </Tooltip>
         )}
       </span>
@@ -311,7 +378,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const [history, setHistory] = useState<
     Array<{ cpuPercent: number; memPercent: number; at: number }>
   >([]);
-  const [updates, setUpdates] = useState<Record<string, boolean>>({});
+  const [updates, setUpdates] = useState<Record<string, { available: boolean; image: string }>>({});
+  const [copiedBanner, setCopiedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -363,11 +431,15 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       const ids = items.map((item) => item.id);
       const updateData = await dockerOp({ connectionId, op: "updates", ids });
       const rows =
-        (updateData.updates as Array<{ containerId: string; updateAvailable: boolean }>) ?? [];
-      const map: Record<string, boolean> = {};
+        (updateData.updates as Array<{
+          containerId: string;
+          updateAvailable: boolean;
+          image?: string;
+        }>) ?? [];
+      const map: Record<string, { available: boolean; image: string }> = {};
       const present = new Set<string>();
       for (const row of rows) {
-        map[row.containerId] = row.updateAvailable;
+        map[row.containerId] = { available: row.updateAvailable, image: row.image ?? "" };
         present.add(row.containerId);
       }
       setUpdates((prev) => ({ ...prev, ...map }));
@@ -381,7 +453,10 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           const available = (r.update as { updateAvailable?: boolean } | undefined)
             ?.updateAvailable;
           if (typeof available === "boolean") {
-            setUpdates((prev) => ({ ...prev, [id]: available }));
+            setUpdates((prev) => ({
+              ...prev,
+              [id]: { available, image: prev[id]?.image ?? "" },
+            }));
           }
         } catch {
           // the registry is unavailable — leave it without a badge
@@ -482,7 +557,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
               key={item.id}
               item={item}
               container={findContainer(item)}
-              updateAvailable={Boolean(updates[item.id])}
+              updateAvailable={Boolean(updates[item.id]?.available)}
+              image={updates[item.id]?.image || findContainer(item)?.image || ""}
               stateLabel={stateText(findContainer(item)?.state ?? "unknown")}
               pending={pending}
               onAction={(action, containerFound) => void runAction(action, containerFound)}
@@ -618,11 +694,31 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         </div>
       )}
 
-      {updates[target.id] && (
-        <div className="flex items-center gap-1 rounded-field bg-warning/15 px-2 py-1 text-warning text-xs">
-          <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
-          {t("container.updateAvailable")}
-        </div>
+      {updates[target.id]?.available && (
+        <button
+          type="button"
+          aria-label={t("container.copyPull")}
+          className="flex w-full items-center gap-1 rounded-field bg-warning/15 px-2 py-1 text-left text-warning text-xs hover:bg-warning/25"
+          onClick={async () => {
+            const ref = updates[target.id]?.image || container.image;
+            if (await copyText(pullCommand(ref))) {
+              setCopiedBanner(true);
+              window.setTimeout(() => setCopiedBanner(false), 2000);
+            }
+          }}
+        >
+          {copiedBanner ? (
+            <>
+              <Check className="size-3.5 shrink-0" />
+              {t("container.copied")}
+            </>
+          ) : (
+            <>
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
+              {t("container.updateAvailable")}
+            </>
+          )}
+        </button>
       )}
 
       {logsModal}

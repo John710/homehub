@@ -242,6 +242,8 @@
     "restart": "Restart",
     "open": "Open",
     "updateAvailable": "Update available",
+    "copyPull": "Copy the docker pull command",
+    "copied": "Copied",
     "upToDate": "Image is up to date",
     "logs": "Logs",
     "searchLogs": "Search logs",

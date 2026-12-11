@@ -94,7 +94,7 @@ export function BirthdayList({
               <button
                 type="button"
                 aria-label={t("common.refresh")}
-                className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover/caption:pointer-events-auto group-hover/caption:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
+                className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
                 onClick={() => void refresh()}
               >
                 <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />

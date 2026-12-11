@@ -11,6 +11,10 @@ versions — [Semantic Versioning](https://semver.org/).
 - **Link tiles and a red close button**: the link widget's cards arrangement now draws as
   container-style tiles (the older icons arrangement draws the same way) under the name
   "Icons", and the widget editor gained a red circular close button in its top-right corner.
+- **Copy the pull command from the update dot**: the yellow update dot on a container tile (and
+  the update banner on the single card) now copies `docker pull <image>` — with the tag from
+  the image as configured (a pinned version stays pinned, a bare name or `latest` pulls
+  `:latest`) — and turns into a green check so the copy is visible.
 - **Per-link availability**: each link can override the widget-wide availability dot (show or
   hide it just for this link), and the list view of links now shows the host under the name.
 - **Clock caption and city**: with the caption off the city disappears too; with it on, the
@@ -32,7 +36,8 @@ versions — [Semantic Versioning](https://semver.org/).
   width on the certificate, so check names stay readable; hovering a name shows the address
   and the days left on its certificate together.
 - **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
-  the cursor is over the widget (keyboard focus still reveals it).
+  the cursor is over the widget (keyboard focus still reveals it) — hovering anywhere on the
+  widget now reveals it, not only the caption line.
 - **Clock city search**: the clock settings gained a city search (in any language, answered in
   the panel's language) that sets the timezone and keeps the chosen city name on the widget
   instead of the English zone tail; hand-typed zones still derive their label as before.
