@@ -26,7 +26,7 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 export function useConfirm(): ConfirmFn {
   const ctx = useContext(ConfirmContext);
-  if (!ctx) throw new Error("useConfirm должен вызываться внутри ConfirmProvider");
+  if (!ctx) throw new Error("useConfirm must be called inside ConfirmProvider");
   return ctx;
 }
 

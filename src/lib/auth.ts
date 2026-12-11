@@ -87,13 +87,13 @@ const registrationGate: BetterAuthPlugin = {
           if (!inv) {
             throw APIError.from("BAD_REQUEST", {
               code: "INVALID_INVITE_CODE",
-              message: "Недействительный код приглашения",
+              message: "Invalid invitation code",
             });
           }
           if (!body.email) {
             throw APIError.from("BAD_REQUEST", {
               code: "EMAIL_REQUIRED",
-              message: "Email обязателен",
+              message: "Email is required",
             });
           }
           await putPendingInvite(body.email, inv.code);

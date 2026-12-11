@@ -2,7 +2,8 @@
   "app": {
     "name": "HomeHub",
     "updateAvailable": "update {version} available",
-    "githubTitle": "Open the project on GitHub"
+    "githubTitle": "Open the project on GitHub",
+    "description": "Self-hosted dashboard for home infrastructure"
   },
   "common": {
     "close": "Close",
@@ -80,7 +81,11 @@
     }
   },
   "validation": {
-    "passwordsDiffer": "Passwords do not match"
+    "passwordsDiffer": "Passwords do not match",
+    "invalidInviteCode": "Invalid invitation code",
+    "emailRequired": "Email is required",
+    "invalidCredentials": "Invalid email or password",
+    "userExists": "A user with this email already exists"
   },
   "notifications": {
     "title": "Notifications",
@@ -205,7 +210,14 @@
     "webUi": "Web UI link",
     "resources": "Metrics",
     "numbers": "Numbers",
-    "charts": "Charts"
+    "charts": "Charts",
+    "dockerConnection": "Docker connection",
+    "dockerConnectionHint": "Add a Docker connection in “Settings → Connections”.",
+    "mode": "Mode",
+    "modeSingle": "Single container",
+    "modeGrid": "Icons",
+    "containers": "Containers",
+    "noContainersFound": "No containers found"
   },
   "birthdays": {
     "today": "Today",
@@ -234,11 +246,15 @@
     "unreachable": "Host is unreachable",
     "resources": "Metrics",
     "numbers": "Numbers",
-    "charts": "Charts"
+    "charts": "Charts",
+    "uptimeDaysHours": "{days}d {hours}h",
+    "uptimeHours": "{hours}h {minutes}m",
+    "uptimeMinutes": "{minutes}m"
   },
   "familee": {
     "noConnection": "Select a familee connection",
-    "days": "Days ahead"
+    "days": "Days ahead",
+    "addConnectionHint": "Add a familee connection in “Settings → Connections”."
   },
   "connections": {
     "title": "Connections",
@@ -255,6 +271,7 @@
     "providerId": "ID",
     "baseUrl": "Base URL",
     "authType": "Authorization",
+    "authTypeNone": "None",
     "authPreset": "Authorization type is set by the provider",
     "secret": "Secret",
     "secretKeep": "Leave empty to keep",
@@ -290,6 +307,48 @@
       "360": "Every 6 hours",
       "720": "Every 12 hours",
       "1440": "Once a day"
+    },
+    "providers": {
+      "homeassistant": {
+        "description": "Smart home",
+        "secretLabel": "Long-lived access token",
+        "secretHelp": "Profile → Security → Long-lived access tokens → Create token."
+      },
+      "proxmox": {
+        "description": "Virtualization",
+        "secretLabel": "API token",
+        "secretHelp": "Datacenter → Permissions → API Tokens. Paste the whole line starting with PVEAPIToken=."
+      },
+      "openwrt": {
+        "description": "Router",
+        "secretLabel": "Root password",
+        "secretPlaceholder": "LuCI password",
+        "secretHelp": "HTTP Basic: the username below + password."
+      },
+      "docker": {
+        "description": "Containers",
+        "secretLabel": "Token",
+        "secretHelp": "Leave empty for socket-proxy without authorization."
+      },
+      "agent": {
+        "name": "HomeHub agent",
+        "description": "Another host: metrics and containers",
+        "secretLabel": "Agent token",
+        "secretPlaceholder": "Host AGENT_TOKEN",
+        "secretHelp": "The AGENT_TOKEN value set when the agent was started (leave empty for no token)."
+      }
+    },
+    "packs": {
+      "finapp": {
+        "description": "Finances",
+        "secretLabel": "API token",
+        "secretHelp": "Profile → API tokens → create a token. It gives access only to your finapp data."
+      },
+      "familee": {
+        "description": "Family",
+        "secretLabel": "API token",
+        "secretHelp": "Access token for the familee API."
+      }
     }
   },
   "invites": {
@@ -423,6 +482,60 @@
     "counter": "{current} of {total}",
     "confirmDelete": "Delete this icon?",
     "inUseError": "The icon is in use: remove it from the widget, page or connection first."
+  },
+  "widgetType": {
+    "link": "Link",
+    "note": "Note",
+    "clock": "Clock",
+    "status": "Status",
+    "container": "Container",
+    "system": "System",
+    "familee": "Familee",
+    "homeassistant": "Home Assistant",
+    "weather": "Weather",
+    "finapp": "FinApp"
+  },
+  "link": {
+    "empty": "No links"
+  },
+  "iconPicker": {
+    "unavailable": "Icon unavailable",
+    "searchPlaceholder": "Search icons (selfh.st)",
+    "variantDefault": "Regular",
+    "variantLight": "Light",
+    "variantDark": "Dark"
+  },
+  "templates": {
+    "blank": {
+      "name": "Blank",
+      "description": "No widgets"
+    },
+    "links": {
+      "name": "Quick links",
+      "description": "A row of link tiles",
+      "linkTitle": "Link {index}"
+    }
+  },
+  "errors": {
+    "invalidUrl": "Invalid URL",
+    "protocolNotAllowed": "Protocol is not allowed: {protocol}",
+    "hostResolveFailed": "Could not resolve host {hostname}",
+    "hostNoAddress": "Host {hostname} does not resolve to an address",
+    "addressBlocked": "Address {addr} is blocked (loopback/link-local)",
+    "addressPrivate": "Address {addr} is private. Enable ALLOW_PRIVATE_NETWORKS or add it to ALLOWED_HOSTS",
+    "responseTooLarge": "Response exceeds the limit ({maxBytes} bytes)",
+    "requestTimeout": "Request timed out ({timeoutMs} ms)",
+    "requestFailed": "Request failed: {message}",
+    "tooManyRedirects": "Too many redirects ({maxRedirects})",
+    "invalidRedirect": "Invalid redirect address: {location}",
+    "invalidJson": "Response is not valid JSON",
+    "invalidId": "Invalid id",
+    "actionRequired": "An action is required",
+    "upstreamStatus": "{source}: HTTP {status}"
+  },
+  "notFound": {
+    "message": "Page not found.",
+    "home": "Home"
   },
   "footer": {
     "note": "HomeHub — home infrastructure dashboard"

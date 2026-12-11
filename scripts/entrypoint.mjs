@@ -26,13 +26,13 @@ function ensureSecret(name, fileName) {
   const secretFile = path.join(dataDir, fileName);
   if (fs.existsSync(secretFile)) {
     process.env[name] = fs.readFileSync(secretFile, "utf8").trim();
-    console.log(`[entrypoint] ${name} прочитан из ${secretFile}`);
+    console.log(`[entrypoint] ${name} read from ${secretFile}`);
     return;
   }
   const value = randomBytes(32).toString("base64");
   fs.writeFileSync(secretFile, value, { mode: 0o600 });
   process.env[name] = value;
-  console.log(`[entrypoint] ${name} сгенерирован и сохранён в ${secretFile}`);
+  console.log(`[entrypoint] ${name} generated and saved to ${secretFile}`);
 }
 
 ensureSecret("AUTH_SECRET", ".auth-secret");

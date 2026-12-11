@@ -33,7 +33,8 @@ connections, invites).
   guarded against SSRF.
 - Profile, search (Ctrl/Cmd+K), notifications; admin area with invites and
   settings.
-- RU/EN localization.
+- RU/EN localization: every user-facing string, from widget labels to proxy
+  error messages, comes from `messages/*.json`.
 
 ## Stack
 

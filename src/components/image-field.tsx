@@ -8,7 +8,7 @@
  * instead of being uploaded again (see components/gallery.tsx).
  */
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gallery, type GalleryItem } from "@/components/gallery";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -31,6 +31,7 @@ export function ImageField({
   label?: string;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const confirm = useConfirm();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
@@ -91,7 +92,7 @@ export function ImageField({
   const items: GalleryItem[] = files.map((file) => ({
     id: file.name,
     url: file.url,
-    meta: formatBytes(file.size),
+    meta: formatBytes(file.size, locale),
     inUse: file.usedBy.length > 0,
     usedBy: file.usedBy,
   }));

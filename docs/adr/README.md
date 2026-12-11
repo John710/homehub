@@ -41,9 +41,9 @@ What becomes easier, what becomes harder, what we now have to maintain.
 
 ## Index
 
-| # | Decision | Status |
-| --- | --- | --- |
-| [0001](0001-http-layer.md) | The HTTP layer is route handlers under `src/app/api/*` | accepted |
-| [0002](0002-ssrf-guard.md) | Loopback and link-local addresses stay blocked | accepted |
+| #                               | Decision                                               | Status   |
+| ------------------------------- | ------------------------------------------------------ | -------- |
+| [0001](0001-http-layer.md)      | The HTTP layer is route handlers under `src/app/api/*` | accepted |
+| [0002](0002-ssrf-guard.md)      | Loopback and link-local addresses stay blocked         | accepted |
 | [0003](0003-secrets-at-rest.md) | Connection secrets are encrypted with a key of our own | accepted |
-| [0004](0004-release-check.md) | The footer asks GitHub for the newest release | accepted |
+| [0004](0004-release-check.md)   | The footer asks GitHub for the newest release          | accepted |

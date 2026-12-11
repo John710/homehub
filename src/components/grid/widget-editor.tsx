@@ -855,9 +855,7 @@ function Fields({
             </select>
           </label>
           {famileeConnections.length === 0 && (
-            <p className="text-base-content/60 text-xs">
-              Добавьте подключение familee в «Настройки → Подключения».
-            </p>
+            <p className="text-base-content/60 text-xs">{t("familee.addConnectionHint")}</p>
           )}
           <label className={labelClass}>
             <span className="text-base-content/60">{t("familee.days")}</span>
@@ -1585,7 +1583,7 @@ function ContainerFields({
   return (
     <div className="flex flex-col gap-3">
       <label className={labelClass}>
-        <span className="text-base-content/60">Подключение Docker</span>
+        <span className="text-base-content/60">{t("container.dockerConnection")}</span>
         <select
           className={inputClass}
           value={form.connectionId}
@@ -1600,20 +1598,18 @@ function ContainerFields({
         </select>
       </label>
       {dockerConnections.length === 0 && (
-        <p className="text-base-content/60 text-xs">
-          Добавьте подключение Docker в «Настройки → Подключения».
-        </p>
+        <p className="text-base-content/60 text-xs">{t("container.dockerConnectionHint")}</p>
       )}
 
       <label className={labelClass}>
-        <span className="text-base-content/60">Режим</span>
+        <span className="text-base-content/60">{t("container.mode")}</span>
         <select
           className={inputClass}
           value={form.mode}
           onChange={(e) => set("mode", e.target.value)}
         >
-          <option value="single">Один контейнер</option>
-          <option value="grid">Иконки</option>
+          <option value="single">{t("container.modeSingle")}</option>
+          <option value="grid">{t("container.modeGrid")}</option>
         </select>
       </label>
 
@@ -1705,10 +1701,12 @@ function ContainerFields({
       )}
 
       <div className="flex flex-col gap-1">
-        <span className="text-base-content/60 text-xs">{loading ? "Загрузка…" : "Контейнеры"}</span>
+        <span className="text-base-content/60 text-xs">
+          {loading ? t("common.loading") : t("container.containers")}
+        </span>
         {error && <span className="text-error text-xs">{error}</span>}
         {!loading && !error && form.connectionId && available.length === 0 && (
-          <span className="text-base-content/60 text-xs">Контейнеры не найдены</span>
+          <span className="text-base-content/60 text-xs">{t("container.noContainersFound")}</span>
         )}
         <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
           {available.map((c) => {

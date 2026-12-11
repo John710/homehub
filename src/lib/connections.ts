@@ -4,16 +4,18 @@ import { z } from "zod";
 export const AUTH_TYPES = ["none", "bearer", "apikey_header", "basic", "token_query"] as const;
 export type AuthType = (typeof AUTH_TYPES)[number];
 
+// Validation messages are API-internal (English): the UI does not show zod
+// issues, it shows its own translated error, so they need no message keys.
 const httpUrl = z
   .string()
-  .url("Некорректный URL")
-  .refine((u) => /^https?:\/\//i.test(u), "Разрешены только http/https");
+  .url("Invalid URL")
+  .refine((u) => /^https?:\/\//i.test(u), "Only http/https URLs are allowed");
 
 /** Connection extras. An uploaded icon is a data URL kept in this field; it must stay small. */
 const extraSchema = z.record(z.string(), z.unknown()).refine((extra) => {
   const icon = extra.icon;
   return icon === undefined || (typeof icon === "string" && icon.length <= 120_000);
-}, "Иконка подключения слишком большая");
+}, "Connection icon is too large");
 
 export const connectionCreateSchema = z.object({
   providerKind: z.enum(["pack", "infra"]),

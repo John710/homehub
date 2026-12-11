@@ -13,19 +13,6 @@ import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
 import { WeatherWidget } from "@/widgets/weather";
 
-export const WIDGET_LABELS: Record<WidgetType, string> = {
-  link: "Ссылка",
-  note: "Заметка",
-  clock: "Часы",
-  status: "Статус",
-  container: "Контейнер",
-  system: "Система",
-  familee: "Familee",
-  homeassistant: "Home Assistant",
-  weather: "Погода",
-  finapp: "FinApp",
-};
-
 export function WidgetView({
   type,
   config,

@@ -36,8 +36,8 @@ export type FinappMetric = (typeof FINAPP_METRICS)[number];
 
 const httpUrl = z
   .string()
-  .url("Некорректный URL")
-  .refine((u) => /^https?:\/\//i.test(u), "Разрешены только http/https");
+  .url("Invalid URL")
+  .refine((u) => /^https?:\/\//i.test(u), "Only http/https URLs are allowed");
 
 export const configSchemas = {
   link: z.object({
@@ -168,7 +168,7 @@ export const widgetUpdateSchema = z
     layout: layoutSchema.partial().optional(),
   })
   .refine((d) => d.config !== undefined || d.layout !== undefined, {
-    message: "Нет полей для обновления",
+    message: "No fields to update",
   });
 
 export const layoutSaveSchema = z.object({

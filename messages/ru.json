@@ -2,7 +2,8 @@
   "app": {
     "name": "HomeHub",
     "updateAvailable": "Доступно обновление {version}",
-    "githubTitle": "Открыть проект на GitHub"
+    "githubTitle": "Открыть проект на GitHub",
+    "description": "Панель домашней инфраструктуры (self-hosted)"
   },
   "common": {
     "close": "Закрыть",
@@ -80,7 +81,11 @@
     }
   },
   "validation": {
-    "passwordsDiffer": "Пароли не совпадают"
+    "passwordsDiffer": "Пароли не совпадают",
+    "invalidInviteCode": "Недействительный код приглашения",
+    "emailRequired": "Email обязателен",
+    "invalidCredentials": "Неверный email или пароль",
+    "userExists": "Пользователь с таким email уже существует"
   },
   "notifications": {
     "title": "Уведомления",
@@ -205,7 +210,14 @@
     "webUi": "Ссылка на веб-интерфейс",
     "resources": "Показатели",
     "numbers": "Цифры",
-    "charts": "Графики"
+    "charts": "Графики",
+    "dockerConnection": "Подключение Docker",
+    "dockerConnectionHint": "Добавьте подключение Docker в «Настройки → Подключения».",
+    "mode": "Режим",
+    "modeSingle": "Один контейнер",
+    "modeGrid": "Иконки",
+    "containers": "Контейнеры",
+    "noContainersFound": "Контейнеры не найдены"
   },
   "birthdays": {
     "today": "Сегодня",
@@ -234,11 +246,15 @@
     "unreachable": "Хост недоступен",
     "resources": "Показатели",
     "numbers": "Цифры",
-    "charts": "Графики"
+    "charts": "Графики",
+    "uptimeDaysHours": "{days}д {hours}ч",
+    "uptimeHours": "{hours}ч {minutes}м",
+    "uptimeMinutes": "{minutes}м"
   },
   "familee": {
     "noConnection": "Выберите подключение familee",
-    "days": "На сколько дней вперёд"
+    "days": "На сколько дней вперёд",
+    "addConnectionHint": "Добавьте подключение familee в «Настройки → Подключения»."
   },
   "connections": {
     "title": "Подключения",
@@ -255,6 +271,7 @@
     "providerId": "Идентификатор",
     "baseUrl": "Базовый URL",
     "authType": "Авторизация",
+    "authTypeNone": "Нет",
     "authPreset": "Тип авторизации задан провайдером",
     "secret": "Секрет",
     "secretKeep": "Оставьте пустым, чтобы не менять",
@@ -290,6 +307,48 @@
       "360": "Каждые 6 часов",
       "720": "Каждые 12 часов",
       "1440": "Раз в сутки"
+    },
+    "providers": {
+      "homeassistant": {
+        "description": "Умный дом",
+        "secretLabel": "Long-lived access token",
+        "secretHelp": "Профиль → Security → Long-lived access tokens → Create token."
+      },
+      "proxmox": {
+        "description": "Виртуализация",
+        "secretLabel": "API-токен",
+        "secretHelp": "Datacenter → Permissions → API Tokens. Вставьте строку целиком, начиная с PVEAPIToken=."
+      },
+      "openwrt": {
+        "description": "Роутер",
+        "secretLabel": "Пароль root",
+        "secretPlaceholder": "пароль от LuCI",
+        "secretHelp": "HTTP Basic: имя пользователя ниже + пароль."
+      },
+      "docker": {
+        "description": "Контейнеры",
+        "secretLabel": "Токен",
+        "secretHelp": "Оставьте пустым для socket-proxy без авторизации."
+      },
+      "agent": {
+        "name": "HomeHub агент",
+        "description": "Другой хост: метрики и контейнеры",
+        "secretLabel": "Токен агента",
+        "secretPlaceholder": "AGENT_TOKEN хоста",
+        "secretHelp": "Значение переменной AGENT_TOKEN, заданной при запуске агента (оставьте пустым, если агент без токена)."
+      }
+    },
+    "packs": {
+      "finapp": {
+        "description": "Финансы",
+        "secretLabel": "API-токен",
+        "secretHelp": "Профиль → API-токены → создать токен. Он даёт доступ только к вашим данным finapp."
+      },
+      "familee": {
+        "description": "Семья",
+        "secretLabel": "API-токен",
+        "secretHelp": "Токен доступа к API familee."
+      }
     }
   },
   "invites": {
@@ -423,6 +482,60 @@
     "counter": "{current} из {total}",
     "confirmDelete": "Удалить иконку?",
     "inUseError": "Иконка используется: сначала уберите её из виджета, страницы или подключения."
+  },
+  "widgetType": {
+    "link": "Ссылка",
+    "note": "Заметка",
+    "clock": "Часы",
+    "status": "Статус",
+    "container": "Контейнер",
+    "system": "Система",
+    "familee": "Familee",
+    "homeassistant": "Home Assistant",
+    "weather": "Погода",
+    "finapp": "FinApp"
+  },
+  "link": {
+    "empty": "Нет ссылок"
+  },
+  "iconPicker": {
+    "unavailable": "Иконка недоступна",
+    "searchPlaceholder": "Поиск иконки (selfh.st)",
+    "variantDefault": "Обычная",
+    "variantLight": "Светлая",
+    "variantDark": "Тёмная"
+  },
+  "templates": {
+    "blank": {
+      "name": "Пустая",
+      "description": "Без виджетов"
+    },
+    "links": {
+      "name": "Быстрые ссылки",
+      "description": "Ряд ссылок-плиток",
+      "linkTitle": "Ссылка {index}"
+    }
+  },
+  "errors": {
+    "invalidUrl": "Некорректный URL",
+    "protocolNotAllowed": "Протокол не разрешён: {protocol}",
+    "hostResolveFailed": "Не удалось разрешить хост {hostname}",
+    "hostNoAddress": "Хост {hostname} не разрешается в адрес",
+    "addressBlocked": "Адрес {addr} запрещён (loopback/link-local)",
+    "addressPrivate": "Адрес {addr} приватный. Включите ALLOW_PRIVATE_NETWORKS или добавьте его в ALLOWED_HOSTS",
+    "responseTooLarge": "Ответ превышает лимит ({maxBytes} байт)",
+    "requestTimeout": "Таймаут запроса ({timeoutMs} мс)",
+    "requestFailed": "Ошибка запроса: {message}",
+    "tooManyRedirects": "Превышено число редиректов ({maxRedirects})",
+    "invalidRedirect": "Некорректный адрес редиректа: {location}",
+    "invalidJson": "Ответ не является валидным JSON",
+    "invalidId": "Некорректный id",
+    "actionRequired": "Нужно действие",
+    "upstreamStatus": "{source}: HTTP {status}"
+  },
+  "notFound": {
+    "message": "Страница не найдена.",
+    "home": "На главную"
   },
   "footer": {
     "note": "HomeHub — панель домашней инфраструктуры"

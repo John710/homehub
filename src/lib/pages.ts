@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Page creation schema. Unknown fields are dropped. */
 export const pageCreateSchema = z.object({
-  title: z.string().trim().min(1, "Название обязательно").max(80, "Слишком длинное название"),
+  title: z.string().trim().min(1, "Title is required").max(80, "Title is too long"),
   icon: z.string().trim().max(64).optional(),
   template: z.string().trim().max(40).optional(),
 });
@@ -14,7 +14,7 @@ export const pageUpdateSchema = z
     icon: z.string().trim().max(64).nullable().optional(),
     position: z.number().int().min(0).optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, { message: "Нет полей для обновления" });
+  .refine((data) => Object.keys(data).length > 0, { message: "No fields to update" });
 
 export type PageCreateInput = z.infer<typeof pageCreateSchema>;
 export type PageUpdateInput = z.infer<typeof pageUpdateSchema>;

@@ -39,7 +39,7 @@ export async function generateMetadata({
 
   return {
     title: { default: t("name"), template: `%s — ${t("name")}` },
-    description: "Self-hosted панель для домашней инфраструктуры",
+    description: t("description"),
     icons: { icon: "/icon.svg" },
   };
 }

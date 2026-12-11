@@ -22,21 +22,30 @@ export function isHostType(value: unknown): value is HostType {
 /**
  * Infra provider contract. Extensible: a new provider is an entry in the list.
  * Used to prefill connections and the reference status URLs.
+ *
+ * Human-readable texts are message keys (see messages/*.json): the component
+ * renders them through its translator, so this module stays language-neutral.
+ * Technical placeholders (a token format example) stay literal.
  */
 export interface InfraProvider {
   id: string;
-  name: string;
-  description: string;
+  name?: string;
+  /** Message key for the name, when it is not a proper noun (the agent). */
+  nameKey?: string;
+  descriptionKey: string;
   defaultBaseUrl: string;
   /** The authorization type is predefined for the service. */
   authType: AuthType;
   defaultExtra: Record<string, string>;
   /** The path that returns the service status/version. */
   statusPath: string;
-  /** What to enter in the secret field (human-readable). */
-  secretLabel?: string;
+  /** Message key: what to enter in the secret field (human-readable). */
+  secretLabelKey?: string;
+  /** A literal example of the secret format, when it needs no translation. */
   secretPlaceholder?: string;
-  secretHelp?: string;
+  /** Message key for a human-readable placeholder. */
+  secretPlaceholderKey?: string;
+  secretHelpKey?: string;
   docsUrl?: string;
 }
 
@@ -44,66 +53,64 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
   {
     id: "homeassistant",
     name: "Home Assistant",
-    description: "Умный дом",
+    descriptionKey: "connections.providers.homeassistant.description",
     defaultBaseUrl: "http://homeassistant.local:8123",
     authType: "bearer",
     defaultExtra: {},
     statusPath: "/api/config",
-    secretLabel: "Long-lived access token",
+    secretLabelKey: "connections.providers.homeassistant.secretLabel",
     secretPlaceholder: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    secretHelp: "Профиль → Security → Long-lived access tokens → Create token.",
+    secretHelpKey: "connections.providers.homeassistant.secretHelp",
     docsUrl: "https://developers.home-assistant.io/docs/api/rest/",
   },
   {
     id: "proxmox",
     name: "Proxmox VE",
-    description: "Виртуализация",
+    descriptionKey: "connections.providers.proxmox.description",
     defaultBaseUrl: "https://proxmox.local:8006",
     authType: "apikey_header",
     defaultExtra: { headerName: "Authorization" },
     statusPath: "/api2/json/version",
-    secretLabel: "API token",
+    secretLabelKey: "connections.providers.proxmox.secretLabel",
     secretPlaceholder: "PVEAPIToken=user@pam!tokenid=xxxxxxxx-xxxx-xxxx",
-    secretHelp:
-      "Datacenter → Permissions → API Tokens. Вставьте строку целиком, начиная с PVEAPIToken=.",
+    secretHelpKey: "connections.providers.proxmox.secretHelp",
   },
   {
     id: "openwrt",
     name: "OpenWrt",
-    description: "Роутер",
+    descriptionKey: "connections.providers.openwrt.description",
     defaultBaseUrl: "http://openwrt.local",
     authType: "basic",
     defaultExtra: {},
     statusPath: "/cgi-bin/luci",
-    secretLabel: "Пароль root",
-    secretPlaceholder: "пароль от LuCI",
-    secretHelp: "HTTP Basic: имя пользователя ниже + пароль.",
+    secretLabelKey: "connections.providers.openwrt.secretLabel",
+    secretPlaceholderKey: "connections.providers.openwrt.secretPlaceholder",
+    secretHelpKey: "connections.providers.openwrt.secretHelp",
   },
   {
     id: "docker",
     name: "Docker",
-    description: "Контейнеры",
+    descriptionKey: "connections.providers.docker.description",
     // docker-socket-proxy is recommended (see docker-compose.yml), not the direct socket.
     defaultBaseUrl: "http://docker-socket-proxy:2375",
     authType: "none",
     defaultExtra: {},
     statusPath: "/version",
-    secretLabel: "Токен",
-    secretHelp: "Оставьте пустым для socket-proxy без авторизации.",
+    secretLabelKey: "connections.providers.docker.secretLabel",
+    secretHelpKey: "connections.providers.docker.secretHelp",
     docsUrl: "https://docs.docker.com/engine/api/",
   },
   {
     id: AGENT_PROVIDER_ID,
-    name: "HomeHub агент",
-    description: "Другой хост: метрики и контейнеры",
+    nameKey: "connections.providers.agent.name",
+    descriptionKey: "connections.providers.agent.description",
     defaultBaseUrl: "http://host.local:9101",
     authType: "bearer",
     defaultExtra: {},
     statusPath: "/health",
-    secretLabel: "Токен агента",
-    secretPlaceholder: "AGENT_TOKEN хоста",
-    secretHelp:
-      "Значение переменной AGENT_TOKEN, заданной при запуске агента (оставьте пустым, если агент без токена).",
+    secretLabelKey: "connections.providers.agent.secretLabel",
+    secretPlaceholderKey: "connections.providers.agent.secretPlaceholder",
+    secretHelpKey: "connections.providers.agent.secretHelp",
   },
 ];
 

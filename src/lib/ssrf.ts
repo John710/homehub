@@ -12,9 +12,14 @@ import { allowedHosts, env } from "@/lib/env";
  */
 
 export class SsrfError extends Error {
-  constructor(message: string) {
+  /** Message key under `errors.*`, translated by the route handler for the response. */
+  code?: string;
+  params?: Record<string, string | number>;
+  constructor(message: string, code?: string, params?: Record<string, string | number>) {
     super(message);
     this.name = "SsrfError";
+    this.code = code;
+    this.params = params;
   }
 }
 
@@ -176,10 +181,12 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
   try {
     parsed = new URL(urlStr);
   } catch {
-    throw new SsrfError("Некорректный URL");
+    throw new SsrfError("Invalid URL", "invalidUrl");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new SsrfError(`Протокол не разрешён: ${parsed.protocol}`);
+    throw new SsrfError(`Protocol is not allowed: ${parsed.protocol}`, "protocolNotAllowed", {
+      protocol: parsed.protocol,
+    });
   }
   // URL.hostname for IPv6 literals comes in brackets: [::1] → ::1
   const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -191,11 +198,13 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
     try {
       addresses = (await dns.lookup(hostname, { all: true })).map((r) => r.address);
     } catch {
-      throw new SsrfError(`Не удалось разрешить хост ${hostname}`);
+      throw new SsrfError(`Could not resolve host ${hostname}`, "hostResolveFailed", { hostname });
     }
   }
   if (addresses.length === 0) {
-    throw new SsrfError(`Хост ${hostname} не разрешается в адрес`);
+    throw new SsrfError(`Host ${hostname} does not resolve to an address`, "hostNoAddress", {
+      hostname,
+    });
   }
 
   for (const addr of addresses) {
@@ -213,7 +222,9 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
 export function assertAddressAllowed(addr: string, hostname: string): void {
   const cls = classifyIp(addr);
   if (cls === "loopback" || cls === "linklocal") {
-    throw new SsrfError(`Адрес ${addr} запрещён (loopback/link-local)`);
+    throw new SsrfError(`Address ${addr} is blocked (loopback/link-local)`, "addressBlocked", {
+      addr,
+    });
   }
   if (
     (cls === "private" || cls === "cg") &&
@@ -221,7 +232,9 @@ export function assertAddressAllowed(addr: string, hostname: string): void {
     !isAllowed(addr, hostname)
   ) {
     throw new SsrfError(
-      `Адрес ${addr} приватный. Включите ALLOW_PRIVATE_NETWORKS или добавьте его в ALLOWED_HOSTS`,
+      `Address ${addr} is private. Enable ALLOW_PRIVATE_NETWORKS or add it to ALLOWED_HOSTS`,
+      "addressPrivate",
+      { addr },
     );
   }
 }
