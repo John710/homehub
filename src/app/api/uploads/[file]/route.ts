@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { UPLOAD_NAME, uploadsDir } from "@/lib/uploads";
 import { uploadUsage } from "@/lib/uploads-usage";
@@ -38,21 +39,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
  */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const { file } = await params;
   if (!UPLOAD_NAME.test(file)) {
-    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
 
   const usedBy = uploadUsage().get(file) ?? [];
   if (usedBy.length > 0) {
-    return NextResponse.json({ error: "IN_USE", usedBy }, { status: 409 });
+    return NextResponse.json(await apiErrorBody("IN_USE", { usedBy }), { status: 409 });
   }
 
   const full = path.join(uploadsDir(), file);
   if (!fs.existsSync(full)) {
-    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   }
   fs.rmSync(full);
 

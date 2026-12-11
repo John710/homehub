@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
-import { localizedErrorMessage } from "@/i18n/server-messages";
+import { apiErrorBody, localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { type AuthType, buildAuth } from "@/lib/connections";
 import { decryptSecret } from "@/lib/crypto";
@@ -37,12 +37,14 @@ const proxyBodySchema = z
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   }
 
   const parsed = proxyBodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   let targetUrl = parsed.data.url ?? null;
@@ -60,13 +62,13 @@ export async function POST(request: Request) {
       )
       .get();
     if (!conn) {
-      return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
     }
     if (!targetUrl) {
       try {
         targetUrl = new URL(parsed.data.path ?? "/", conn.baseUrl).toString();
       } catch {
-        return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+        return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
       }
     }
     const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
@@ -77,7 +79,7 @@ export async function POST(request: Request) {
   }
 
   if (!targetUrl) {
-    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
 
   try {

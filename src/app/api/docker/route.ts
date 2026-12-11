@@ -4,7 +4,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
-import { localizedErrorMessage, translateServerMessage } from "@/i18n/server-messages";
+import {
+  apiErrorBody,
+  localizedErrorMessage,
+  translateServerMessage,
+} from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { loadHistory, recordStat } from "@/lib/container-stats";
 import {
@@ -36,11 +40,13 @@ const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/;
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
   const { op, id, action } = parsed.data;
 
@@ -54,10 +60,10 @@ export async function POST(request: Request) {
       ),
     )
     .get();
-  if (!conn) return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+  if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
   // A plain Docker connection or a HomeBro agent (it forwards the Docker API too).
   if (conn.providerId !== "docker" && conn.providerId !== AGENT_PROVIDER_ID) {
-    return NextResponse.json({ error: "NOT_DOCKER" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("NOT_DOCKER"), { status: 400 });
   }
 
   const needsId = op === "inspect" || op === "stats" || op === "action" || op === "update";

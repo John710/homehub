@@ -69,3 +69,37 @@ export async function localizedErrorMessage(error: {
   if (!error.code) return error.message;
   return translateServerMessage(`errors.${error.code}`, error.params);
 }
+
+/** API error code → its message key under `errors.*` (the codes the routes already returned). */
+const CODE_KEYS: Record<string, string> = {
+  UNAUTHORIZED: "unauthorized",
+  VALIDATION: "validation",
+  NOT_FOUND: "notFound",
+  CONNECTION_NOT_FOUND: "connectionNotFound",
+  UNAVAILABLE: "unavailable",
+  FORBIDDEN: "forbidden",
+  TOO_LARGE: "tooLarge",
+  UNSUPPORTED_TYPE: "unsupportedType",
+  UNKNOWN_TYPE: "unknownType",
+  IN_USE: "inUse",
+  HOST_UNREACHABLE: "hostUnreachable",
+  WRONG_TYPE: "wrongType",
+  NOT_ALLOWED: "notAllowed",
+  ALREADY_EXISTS: "alreadyExists",
+  START_PAGE: "startPage",
+  NOT_DOCKER: "notDocker",
+  INDEX_UNAVAILABLE: "indexUnavailable",
+};
+
+/**
+ * The uniform error body of the API: a stable code for machines, a localized message for
+ * people, plus any extra fields the route already returned (validation issues, usedBy).
+ */
+export async function apiErrorBody(code: string, extra?: Record<string, unknown>) {
+  const key = CODE_KEYS[code];
+  return {
+    error: code,
+    message: key ? await translateServerMessage(`errors.${key}`) : code,
+    ...extra,
+  };
+}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { page } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { getSession } from "@/lib/guard";
 
 const reorderSchema = z.object({
@@ -12,11 +13,13 @@ const reorderSchema = z.object({
 /** PUT /api/pages/reorder — save page order (position = index). */
 export async function PUT(request: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const parsed = reorderSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const owned = await db.select({ id: page.id }).from(page).where(eq(page.userId, session.user.id));

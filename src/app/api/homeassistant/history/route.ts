@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionJson } from "@/lib/connection-http";
 
@@ -25,13 +26,13 @@ interface RawHistoryEntry {
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const url = new URL(request.url);
   const connectionId = url.searchParams.get("connectionId") ?? "";
   const entityId = url.searchParams.get("entityId") ?? "";
   if (!connectionId || !entityId) {
-    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
   const hours = Math.min(168, Math.max(1, Number(url.searchParams.get("hours") ?? 24) || 24));
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     )
     .get();
   if (!conn || conn.providerId !== HA_PROVIDER_ID) {
-    return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
   }
 
   const start = new Date(Date.now() - hours * 3600_000).toISOString();
@@ -94,6 +95,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ points: sampled });
   } catch {
-    return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

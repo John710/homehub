@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { HttpError, httpRequest } from "@/lib/http";
 
@@ -22,7 +23,7 @@ interface RawPlace {
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const query = (new URL(request.url).searchParams.get("q") ?? "").trim();
   if (query.length < 2) return NextResponse.json({ places: [] });
@@ -47,6 +48,6 @@ export async function GET(request: Request) {
     }));
     return NextResponse.json({ places });
   } catch {
-    return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

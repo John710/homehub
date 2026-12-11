@@ -1,3 +1,4 @@
+import { apiErrorBody } from "@/i18n/server-messages";
 /**
  * GET /api/version — the version of this panel, and the newest release on GitHub.
  *
@@ -50,7 +51,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const now = Date.now();
   const age = lastCheck === null ? Number.POSITIVE_INFINITY : now - lastCheck.at;

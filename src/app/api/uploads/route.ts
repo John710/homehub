@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { listUploads, uploadsDir } from "@/lib/uploads";
 import { uploadUsage } from "@/lib/uploads-usage";
@@ -21,7 +22,7 @@ const EXT: Record<string, string> = {
  */
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const usage = uploadUsage();
   const files = listUploads().map((file) => ({
@@ -34,16 +35,17 @@ export async function GET() {
 /** POST /api/uploads — image upload (multipart, field file). */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
   const ext = EXT[file.type];
-  if (!ext) return NextResponse.json({ error: "UNSUPPORTED_TYPE" }, { status: 400 });
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: "TOO_LARGE" }, { status: 400 });
+  if (!ext) return NextResponse.json(await apiErrorBody("UNSUPPORTED_TYPE"), { status: 400 });
+  if (file.size > MAX_BYTES)
+    return NextResponse.json(await apiErrorBody("TOO_LARGE"), { status: 400 });
 
   const filename = `${randomUUID()}.${ext}`;
   fs.writeFileSync(path.join(uploadsDir(), filename), Buffer.from(await file.arrayBuffer()));

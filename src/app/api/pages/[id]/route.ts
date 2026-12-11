@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { page } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { pageUpdateSchema, START_SLUG } from "@/lib/pages";
 
@@ -12,14 +13,16 @@ type RouteContext = { params: Promise<{ id: string }> };
 export async function PATCH(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   }
 
   const { id } = await params;
   const body = await request.json().catch(() => null);
   const parsed = pageUpdateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const [updated] = await db
@@ -29,7 +32,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     .returning();
 
   if (!updated) {
-    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   }
   return NextResponse.json({ page: updated });
 }
@@ -38,7 +41,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   }
 
   const { id } = await params;
@@ -49,10 +52,10 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     .where(and(eq(page.id, id), eq(page.userId, session.user.id)))
     .get();
   if (!row) {
-    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   }
   if (row.slug === START_SLUG) {
-    return NextResponse.json({ error: "START_PAGE" }, { status: 403 });
+    return NextResponse.json(await apiErrorBody("START_PAGE"), { status: 403 });
   }
 
   await db.delete(page).where(and(eq(page.id, id), eq(page.userId, session.user.id)));

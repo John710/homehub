@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { page, widget } from "@/db/schema";
-import { translateServerMessage } from "@/i18n/server-messages";
+import { apiErrorBody, translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { pageCreateSchema } from "@/lib/pages";
 import { slugify, uniqueSlug } from "@/lib/slug";
@@ -15,7 +15,7 @@ import { validateWidgetConfig } from "@/lib/widgets";
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   }
 
   const rows = await db
@@ -31,13 +31,15 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   }
 
   const body = await request.json().catch(() => null);
   const parsed = pageCreateSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const existing = await db

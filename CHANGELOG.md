@@ -5,6 +5,13 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **One API error envelope**: every error response now carries a stable `error` code and a
+  localized `message` (the bare codes in the API routes go through `apiErrorBody()`; validation
+  responses keep their `issues`, the upload conflict keeps `usedBy`). Familee and FinApp follow
+  in the same batch series.
+
 ## [0.4.33] — 2026-12-11
 
 ### Changed

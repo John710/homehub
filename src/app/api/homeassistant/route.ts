@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionJson } from "@/lib/connection-http";
 import { entityDomain, isHaSwitchDomain } from "@/lib/homeassistant";
@@ -77,11 +78,11 @@ function loadConnection(connectionId: string, userId: string) {
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const url = new URL(request.url);
   const connectionId = url.searchParams.get("connectionId") ?? "";
-  if (!connectionId) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  if (!connectionId) return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
 
   const ids = new Set(
     (url.searchParams.get("ids") ?? "")
@@ -91,7 +92,7 @@ export async function GET(request: Request) {
   );
 
   const conn = loadConnection(connectionId, session.user.id);
-  if (!conn) return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+  if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
 
   try {
     const states = await connectionJson<RawState[]>(conn, "/api/states", "GET", 4 * 1024 * 1024);
@@ -103,7 +104,7 @@ export async function GET(request: Request) {
       .slice(0, MAX_ENTITIES);
     return NextResponse.json({ entities });
   } catch {
-    return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }
 
@@ -115,21 +116,23 @@ const toggleSchema = z.object({
 /** POST /api/homeassistant — toggles a switch-like entity (light, switch, input_boolean, fan). */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const parsed = toggleSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const domain = entityDomain(parsed.data.entityId);
   // Only the switch-like domains may be toggled, whatever the config says.
   if (!isHaSwitchDomain(domain)) {
-    return NextResponse.json({ error: "NOT_ALLOWED" }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("NOT_ALLOWED"), { status: 400 });
   }
 
   const conn = loadConnection(parsed.data.connectionId, session.user.id);
-  if (!conn) return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+  if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
 
   try {
     await connectionJson(
@@ -141,6 +144,6 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ ok: true });
   } catch {
-    return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

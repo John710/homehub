@@ -4,7 +4,7 @@ import path from "node:path";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { localizedErrorMessage } from "@/i18n/server-messages";
+import { apiErrorBody, localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { HttpError, httpRequest } from "@/lib/http";
 import {
@@ -59,14 +59,14 @@ async function loadIcons(): Promise<SelfhstIcon[]> {
 /** GET /api/icons?q=… — search the selfh.st collection. */
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const q = new URL(request.url).searchParams.get("q") ?? "";
   try {
     const icons = await loadIcons();
     return NextResponse.json({ icons: searchIcons(icons, q) });
   } catch {
-    return NextResponse.json({ error: "INDEX_UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("INDEX_UNAVAILABLE"), { status: 502 });
   }
 }
 
@@ -86,15 +86,17 @@ const REF_RE = /^[a-z0-9][a-z0-9-]*$/;
  */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const parsed = installSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const ref = (parsed.data.ref ?? guessIconRef(parsed.data.image ?? "") ?? "").toLowerCase();
-  if (!REF_RE.test(ref)) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!REF_RE.test(ref)) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
 
   // Icons of our services already exist locally — we serve them without touching the network.
   const builtin = SERVICE_ICONS[ref];
@@ -105,7 +107,8 @@ export async function POST(request: Request) {
 
   try {
     const res = await httpRequest(url, { timeoutMs: 10_000, maxBytes: 2 * 1024 * 1024 });
-    if (res.status !== 200) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    if (res.status !== 200)
+      return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
     const filename = `${randomUUID()}.png`;
     fs.writeFileSync(path.join(uploadsDir(), filename), res.body);
     return NextResponse.json({ url: `/api/uploads/${filename}`, ref });
@@ -122,6 +125,6 @@ export async function POST(request: Request) {
         { status: err.status },
       );
     }
-    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+    return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   }
 }

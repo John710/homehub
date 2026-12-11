@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
-import { localizedErrorMessage } from "@/i18n/server-messages";
+import { apiErrorBody, localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionJson } from "@/lib/connection-http";
 import { HttpError, httpRequest } from "@/lib/http";
@@ -139,7 +139,7 @@ async function homeAssistant(conn: ConnectionRow, entityId: string): Promise<Wea
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const url = new URL(request.url);
   const source = url.searchParams.get("source") ?? "openmeteo";
@@ -149,7 +149,7 @@ export async function GET(request: Request) {
       const connectionId = url.searchParams.get("connectionId") ?? "";
       const entityId = url.searchParams.get("entityId") ?? "";
       if (!connectionId || !entityId) {
-        return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+        return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
       }
       const conn = db
         .select()
@@ -162,7 +162,7 @@ export async function GET(request: Request) {
         )
         .get();
       if (!conn || conn.providerId !== HA_PROVIDER_ID) {
-        return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+        return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
       }
       return NextResponse.json(await homeAssistant(conn, entityId));
     }
@@ -170,7 +170,7 @@ export async function GET(request: Request) {
     const lat = num(url.searchParams.get("lat"));
     const lon = num(url.searchParams.get("lon"));
     if (lat === null || lon === null) {
-      return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+      return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
     }
     const place = url.searchParams.get("place") ?? "";
     return NextResponse.json(await openMeteo(lat, lon, place));
@@ -181,6 +181,6 @@ export async function GET(request: Request) {
         { status: 502 },
       );
     }
-    return NextResponse.json({ error: "UNAVAILABLE" }, { status: 502 });
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

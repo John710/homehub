@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { fetchHostMetrics } from "@/lib/host-metrics";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
@@ -12,7 +13,7 @@ import { loadSystemHistory, recordSystemStat } from "@/lib/system-stats";
 /** GET /api/system?connectionId= — host metrics and history (the local host by default). */
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const connectionId = new URL(request.url).searchParams.get("connectionId") ?? "";
 
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
       )
       .get();
     if (!conn || conn.providerId !== AGENT_PROVIDER_ID) {
-      return NextResponse.json({ error: "CONNECTION_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
     }
 
     try {
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
       });
       return NextResponse.json({ ...metrics, history: loadSystemHistory(connectionId) });
     } catch {
-      return NextResponse.json({ error: "HOST_UNREACHABLE" }, { status: 502 });
+      return NextResponse.json(await apiErrorBody("HOST_UNREACHABLE"), { status: 502 });
     }
   }
 

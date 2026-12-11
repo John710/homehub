@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { invite } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { getSession, isAdmin } from "@/lib/guard";
 import { toInviteSummary } from "@/lib/invites";
 
@@ -15,8 +16,8 @@ const createSchema = z.object({
 /** GET /api/invites — list of invites (admin). */
 export async function GET() {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!isAdmin(session)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
+  if (!isAdmin(session)) return NextResponse.json(await apiErrorBody("FORBIDDEN"), { status: 403 });
 
   const rows = await db.select().from(invite).orderBy(desc(invite.createdAt));
   return NextResponse.json({ invites: rows.map(toInviteSummary) });
@@ -25,12 +26,14 @@ export async function GET() {
 /** POST /api/invites — create an invite (admin). */
 export async function POST(request: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!isAdmin(session)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
+  if (!isAdmin(session)) return NextResponse.json(await apiErrorBody("FORBIDDEN"), { status: 403 });
 
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const days = parsed.data.expiresInDays ?? 0;
@@ -54,13 +57,13 @@ export async function POST(request: Request) {
 /** DELETE /api/invites?id=... — delete an invite (admin). */
 export async function DELETE(request: Request) {
   const session = await getSession();
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  if (!isAdmin(session)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
+  if (!isAdmin(session)) return NextResponse.json(await apiErrorBody("FORBIDDEN"), { status: 403 });
 
   const id = new URL(request.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ error: "VALIDATION" }, { status: 400 });
+  if (!id) return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
 
   const [deleted] = await db.delete(invite).where(eq(invite.id, id)).returning({ id: invite.id });
-  if (!deleted) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!deleted) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   return NextResponse.json({ ok: true });
 }

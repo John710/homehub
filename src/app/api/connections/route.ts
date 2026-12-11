@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionCreateSchema } from "@/lib/connections";
 import { encryptSecret } from "@/lib/crypto";
@@ -26,7 +27,7 @@ function toSummary(row: ConnectionRow) {
 /** GET /api/connections — the user's connections (without secrets). */
 export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const rows = await db
     .select()
@@ -40,11 +41,13 @@ export async function GET() {
 /** POST /api/connections — create a connection (the secret is encrypted). */
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const parsed = connectionCreateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const existing = await db
@@ -59,7 +62,7 @@ export async function POST(request: Request) {
     )
     .get();
   if (existing) {
-    return NextResponse.json({ error: "ALREADY_EXISTS" }, { status: 409 });
+    return NextResponse.json(await apiErrorBody("ALREADY_EXISTS"), { status: 409 });
   }
 
   const now = new Date();

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
+import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionUpdateSchema } from "@/lib/connections";
 import { encryptSecret } from "@/lib/crypto";
@@ -13,12 +14,14 @@ type RouteContext = { params: Promise<{ id: string }> };
 /** PATCH /api/connections/:id — update a connection. */
 export async function PATCH(request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const { id } = await params;
   const parsed = connectionUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "VALIDATION", issues: parsed.error.issues }, { status: 400 });
+    return NextResponse.json(await apiErrorBody("VALIDATION", { issues: parsed.error.issues }), {
+      status: 400,
+    });
   }
 
   const patch: Partial<typeof integrationConnection.$inferInsert> = { updatedAt: new Date() };
@@ -35,7 +38,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     .where(and(eq(integrationConnection.id, id), eq(integrationConnection.userId, session.user.id)))
     .returning();
 
-  if (!updated) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!updated) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
 
   return NextResponse.json({
     connection: {
@@ -53,7 +56,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 /** DELETE /api/connections/:id — delete a connection. */
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const { id } = await params;
   const [deleted] = await db
@@ -61,6 +64,6 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     .where(and(eq(integrationConnection.id, id), eq(integrationConnection.userId, session.user.id)))
     .returning({ id: integrationConnection.id });
 
-  if (!deleted) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!deleted) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   return NextResponse.json({ ok: true });
 }
