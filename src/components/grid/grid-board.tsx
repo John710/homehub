@@ -359,6 +359,16 @@ export function GridBoard({
       immich: [4, 3],
       forkop: [3, 4],
       "3x-ui-stats": [4, 4],
+      "proxmox-node": [3, 3],
+      "proxmox-guest": [3, 4],
+      "proxmox-storage": [4, 3],
+      "proxmox-tasks": [4, 4],
+      "proxmox-backups": [4, 4],
+      "proxmox-info": [3, 2],
+      "proxmox-rrd": [4, 4],
+      "proxmox-replication": [4, 3],
+      "proxmox-ha": [4, 3],
+      "proxmox-network": [4, 4],
     };
     const [w, h] = sizes[type] ?? [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });

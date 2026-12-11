@@ -309,5 +309,47 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <Bars />
         </div>
       );
+    case "proxmox-node":
+    case "proxmox-info":
+      return (
+        <div className="grid w-full grid-cols-2 gap-1">
+          {[0, 1, 2, 3].map((card) => (
+            <span
+              key={card}
+              className="flex h-5 flex-col justify-center gap-1 rounded bg-base-content/15 p-1"
+            >
+              <Line className="w-4" />
+              <Line className="w-6" />
+            </span>
+          ))}
+        </div>
+      );
+    case "proxmox-guest":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Bars />
+        </div>
+      );
+    case "proxmox-storage":
+    case "proxmox-tasks":
+    case "proxmox-backups":
+    case "proxmox-replication":
+    case "proxmox-ha":
+    case "proxmox-network":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "proxmox-rrd":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="h-4 rounded bg-base-content/20" />
+          <span className="h-4 rounded bg-base-content/20" />
+        </div>
+      );
   }
 }

@@ -137,7 +137,7 @@ export function ProxmoxWidget({ config }: { config: Record<string, unknown> }) {
   }
 
   const nodes = resources.filter((r) => r.kind === "node");
-  const guests = resources.filter((r) => r.kind !== "node");
+  const guests = resources.filter((r) => r.kind === "vm" || r.kind === "lxc");
   const guestsOf = (nodeName: string) => guests.filter((g) => g.node === nodeName);
   const orphans = guests.filter((g) => !nodes.some((n) => n.name === g.node));
 

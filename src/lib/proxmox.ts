@@ -6,12 +6,16 @@
  */
 
 export interface ProxmoxResource {
-  /** "node", "vm" or "lxc" (storage and friends are dropped). */
+  /** "node", "vm", "lxc" or "storage". */
   kind: string;
   id: string;
   name: string;
   node: string;
   status: string;
+  /** Storage name for kind "storage" (else ""). */
+  storage: string;
+  /** Storage content types ("images,iso,backup") for kind "storage". */
+  content: string;
   /** CPU load as a fraction (0..1) where reported. */
   cpu: number | null;
   mem: number | null;
@@ -27,6 +31,8 @@ interface RawResource {
   name?: unknown;
   node?: unknown;
   status?: unknown;
+  storage?: unknown;
+  content?: unknown;
   cpu?: unknown;
   mem?: unknown;
   maxmem?: unknown;
@@ -64,16 +70,17 @@ function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Keeps nodes and guests, drops storage/pools and malformed rows. */
+/** Keeps nodes, guests and storages, drops pools and malformed rows. */
 export function normalizeProxmoxResources(raw: unknown): ProxmoxResource[] {
   if (!Array.isArray(raw)) return [];
   const out: ProxmoxResource[] = [];
   for (const entry of raw as RawResource[]) {
     if (entry === null || typeof entry !== "object") continue;
     const kind = str(entry.type);
-    if (kind !== "node" && kind !== "vm" && kind !== "lxc") continue;
+    if (kind !== "node" && kind !== "vm" && kind !== "lxc" && kind !== "storage") continue;
     const id = str(entry.id);
-    const name = str(entry.name) || id;
+    const storageName = str(entry.storage);
+    const name = kind === "storage" ? storageName || str(entry.name) || id : str(entry.name) || id;
     if (!name) continue;
     out.push({
       kind,
@@ -81,12 +88,363 @@ export function normalizeProxmoxResources(raw: unknown): ProxmoxResource[] {
       name,
       node: str(entry.node),
       status: str(entry.status),
+      storage: storageName,
+      content: str(entry.content),
       cpu: num(entry.cpu),
       mem: num(entry.mem),
       maxmem: num(entry.maxmem),
       disk: num(entry.disk),
       maxdisk: num(entry.maxdisk),
       uptime: num(entry.uptime),
+    });
+  }
+  return out;
+}
+
+function recordOf(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** A fraction (0..1) or an already-percent number, as percent. */
+function pctOf(value: unknown): number | null {
+  const n = num(value);
+  if (n === null) return null;
+  return n <= 1 ? n * 100 : n;
+}
+
+function boolOf(value: unknown): boolean {
+  return value === true || value === 1 || value === "1";
+}
+
+// ── Node status (/nodes/{node}/status) ────────────────────────────────────────────────────────
+
+export interface ProxmoxNodeStatus {
+  cpuPercent: number | null;
+  memUsed: number | null;
+  memTotal: number | null;
+  swapUsed: number | null;
+  swapTotal: number | null;
+  load1: number | null;
+  load5: number | null;
+  load15: number | null;
+  uptime: number | null;
+  rootUsed: number | null;
+  rootTotal: number | null;
+}
+
+export function normalizeNodeStatus(raw: unknown): ProxmoxNodeStatus {
+  const row = recordOf(raw);
+  const memory = recordOf(row.memory);
+  const swap = recordOf(row.swap);
+  const rootfs = recordOf(row.rootfs);
+  const load = Array.isArray(row.loadavg) ? row.loadavg : [];
+  const loadAt = (i: number): number | null => {
+    const v = load[i];
+    const n = typeof v === "string" ? Number(v) : num(v);
+    return n !== null && Number.isFinite(n) ? n : null;
+  };
+  return {
+    cpuPercent: pctOf(row.cpu),
+    memUsed: num(memory.used),
+    memTotal: num(memory.total),
+    swapUsed: num(swap.used),
+    swapTotal: num(swap.total),
+    load1: loadAt(0),
+    load5: loadAt(1),
+    load15: loadAt(2),
+    uptime: num(row.uptime),
+    rootUsed: num(rootfs.used),
+    rootTotal: num(rootfs.total),
+  };
+}
+
+// ── Guest status + snapshots ──────────────────────────────────────────────────────────────────
+
+export interface ProxmoxGuestStatus {
+  status: string;
+  cpuPercent: number | null;
+  mem: number | null;
+  maxmem: number | null;
+  disk: number | null;
+  maxdisk: number | null;
+  uptime: number | null;
+}
+
+export function normalizeGuestStatus(raw: unknown): ProxmoxGuestStatus {
+  const row = recordOf(raw);
+  return {
+    status: str(row.status),
+    cpuPercent: pctOf(row.cpu),
+    mem: num(row.mem),
+    maxmem: num(row.maxmem),
+    disk: num(row.disk),
+    maxdisk: num(row.maxdisk),
+    uptime: num(row.uptime),
+  };
+}
+
+export interface ProxmoxSnapshot {
+  name: string;
+  snaptime: number | null;
+  description: string;
+}
+
+export function normalizeSnapshots(raw: unknown): ProxmoxSnapshot[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxSnapshot[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    const name = str(row.name);
+    if (!name || name === "current") continue;
+    out.push({ name, snaptime: num(row.snaptime), description: str(row.description) });
+  }
+  return out;
+}
+
+// ── Tasks / backup jobs ───────────────────────────────────────────────────────────────────────
+
+export interface ProxmoxTask {
+  upid: string;
+  node: string;
+  type: string;
+  /** Guest id the task acts on (vmid), when it has one. */
+  guestId: string;
+  user: string;
+  starttime: number | null;
+  endtime: number | null;
+  status: string;
+  exitstatus: string;
+}
+
+export function normalizeTasks(raw: unknown): ProxmoxTask[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxTask[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    const guestRaw = row.id;
+    out.push({
+      upid: str(row.upid),
+      node: str(row.node),
+      type: str(row.type),
+      guestId: typeof guestRaw === "number" ? String(guestRaw) : str(guestRaw),
+      user: str(row.user),
+      starttime: num(row.starttime),
+      endtime: num(row.endtime),
+      status: str(row.status),
+      exitstatus: str(row.exitstatus),
+    });
+  }
+  return out;
+}
+
+export interface ProxmoxBackupJob {
+  id: string;
+  storage: string;
+  schedule: string;
+  mode: string;
+  /** Guest selection text as configured ("101,102" or "" for all guests). */
+  vmid: string;
+  enabled: boolean;
+  comment: string;
+}
+
+export function normalizeBackupJobs(raw: unknown): ProxmoxBackupJob[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxBackupJob[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    const vmidRaw = row.vmid;
+    out.push({
+      id: str(row.id),
+      storage: str(row.storage),
+      schedule: str(row.schedule),
+      mode: str(row.mode),
+      vmid: typeof vmidRaw === "number" ? String(vmidRaw) : str(vmidRaw),
+      enabled: boolOf(row.enabled),
+      comment: str(row.comment),
+    });
+  }
+  return out;
+}
+
+// ── Cluster info (version + status) ───────────────────────────────────────────────────────────
+
+export interface ProxmoxClusterInfo {
+  version: string;
+  release: string;
+  quorumAvailable: boolean;
+  votes: number | null;
+  expectedVotes: number | null;
+  nodesOnline: number;
+  nodesTotal: number;
+}
+
+export function normalizeClusterInfo(versionRaw: unknown, statusRaw: unknown): ProxmoxClusterInfo {
+  const version = recordOf(versionRaw);
+  const rows = Array.isArray(statusRaw) ? statusRaw : [];
+  let quorumAvailable = false;
+  let votes: number | null = null;
+  let expectedVotes: number | null = null;
+  let nodesOnline = 0;
+  let nodesTotal = 0;
+  for (const entry of rows) {
+    const row = recordOf(entry);
+    if (str(row.type) === "cluster") {
+      quorumAvailable = boolOf(row.quorum);
+      votes = num(row.votes);
+      expectedVotes = num(row.expected_votes);
+    } else if (str(row.type) === "node") {
+      nodesTotal += 1;
+      if (boolOf(row.online)) nodesOnline += 1;
+    }
+  }
+  return {
+    version: str(version.version),
+    release: str(version.release),
+    quorumAvailable,
+    votes,
+    expectedVotes,
+    nodesOnline,
+    nodesTotal,
+  };
+}
+
+// ── RRD history ───────────────────────────────────────────────────────────────────────────────
+
+export interface ProxmoxRrdPoint {
+  /** Epoch seconds. */
+  t: number;
+  cpuPercent: number | null;
+  memPercent: number | null;
+  netTotal: number | null;
+  diskTotal: number | null;
+}
+
+/** Downsamples an rrddata series to at most `maxPoints`, keeping first and last. */
+export function normalizeRrd(raw: unknown, maxPoints = 60): ProxmoxRrdPoint[] {
+  if (!Array.isArray(raw)) return [];
+  const stride = Math.max(1, Math.ceil(raw.length / maxPoints));
+  const out: ProxmoxRrdPoint[] = [];
+  for (let i = 0; i < raw.length; i += stride) {
+    const row = recordOf(raw[i]);
+    const mem = num(row.mem);
+    const maxmem = num(row.maxmem);
+    const netIn = num(row.netin);
+    const netOut = num(row.netout);
+    const diskRead = num(row.diskread);
+    const diskWrite = num(row.diskwrite);
+    out.push({
+      t: num(row.time) ?? 0,
+      cpuPercent: pctOf(row.cpu),
+      memPercent:
+        mem !== null && maxmem !== null && maxmem > 0
+          ? (mem / maxmem) * 100
+          : mem !== null && mem <= 1
+            ? mem * 100
+            : null,
+      netTotal: netIn !== null || netOut !== null ? (netIn ?? 0) + (netOut ?? 0) : null,
+      diskTotal:
+        diskRead !== null || diskWrite !== null ? (diskRead ?? 0) + (diskWrite ?? 0) : null,
+    });
+  }
+  return out;
+}
+
+// ── Replication / HA / network ────────────────────────────────────────────────────────────────
+
+export interface ProxmoxReplicationJob {
+  id: string;
+  type: string;
+  source: string;
+  target: string;
+  schedule: string;
+  enabled: boolean;
+  lastSync: number | null;
+  lastExitStatus: string;
+}
+
+export function normalizeReplicationJobs(raw: unknown): ProxmoxReplicationJob[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxReplicationJob[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    out.push({
+      id: str(row.id),
+      type: str(row.type),
+      source: str(row.source),
+      target: str(row.target),
+      schedule: str(row.schedule),
+      enabled: boolOf(row.enabled),
+      lastSync: num(row.last_sync),
+      lastExitStatus: str(row.last_exit_status),
+    });
+  }
+  return out;
+}
+
+export interface ProxmoxHaResource {
+  sid: string;
+  state: string;
+  node: string;
+  type: string;
+}
+
+export interface ProxmoxHa {
+  resources: ProxmoxHaResource[];
+  groups: string[];
+}
+
+export function normalizeHa(raw: unknown): ProxmoxHa {
+  const root = recordOf(raw);
+  const resourcesRaw = Array.isArray(root.resources) ? root.resources : [];
+  const groupsRaw = Array.isArray(root.groups) ? root.groups : [];
+  const resources: ProxmoxHaResource[] = [];
+  for (const entry of resourcesRaw) {
+    const row = recordOf(entry);
+    resources.push({
+      sid: str(row.sid),
+      state: str(row.state),
+      node: str(row.node),
+      type: str(row.type),
+    });
+  }
+  const groups: string[] = [];
+  for (const entry of groupsRaw) {
+    const row = recordOf(entry);
+    const name = str(row.group) || str(row.name);
+    if (name) groups.push(name);
+  }
+  return { resources, groups };
+}
+
+export interface ProxmoxInterface {
+  iface: string;
+  type: string;
+  active: boolean;
+  address: string;
+  gateway: string;
+  bridgePorts: string;
+}
+
+export function normalizeNetwork(raw: unknown): ProxmoxInterface[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProxmoxInterface[] = [];
+  for (const entry of raw) {
+    const row = recordOf(entry);
+    const iface = str(row.iface);
+    if (!iface) continue;
+    const ports = Array.isArray(row.bridge_ports)
+      ? row.bridge_ports.filter((p): p is string => typeof p === "string").join(", ")
+      : str(row.bridge_ports);
+    out.push({
+      iface,
+      type: str(row.type),
+      active: boolOf(row.active),
+      address: str(row.address),
+      gateway: str(row.gateway),
+      bridgePorts: ports,
     });
   }
   return out;

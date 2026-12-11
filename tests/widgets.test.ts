@@ -158,6 +158,35 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(defaultWidgetConfig("3x-ui-stats").showTitle, true);
   });
 
+  it("groups the whole proxmox family under one picker card", () => {
+    const group = WIDGET_GROUPS.find((g) => g.id === "proxmox-group");
+    assert.deepEqual(group ? [...group.types] : [], [
+      "proxmox",
+      "proxmox-node",
+      "proxmox-guest",
+      "proxmox-storage",
+      "proxmox-tasks",
+      "proxmox-backups",
+      "proxmox-info",
+      "proxmox-rrd",
+      "proxmox-replication",
+      "proxmox-ha",
+      "proxmox-network",
+    ]);
+    const guest = validateWidgetConfig("proxmox-guest", {
+      connectionId: "conn-1",
+      node: "pve",
+      vmid: "101",
+      guestKind: "lxc",
+    });
+    assert.equal(guest.ok, true);
+    if (guest.ok) assert.equal(guest.config.guestKind, "lxc");
+    const rrd = defaultWidgetConfig("proxmox-rrd");
+    assert.equal(rrd.targetKind, "node");
+    assert.equal(rrd.timeframe, "day");
+    assert.equal(validateWidgetConfig("proxmox-rrd", { timeframe: "year" }).ok, false);
+  });
+
   it("immich rotates through an album or a person every few minutes by default", () => {
     const result = validateWidgetConfig("immich", {
       connectionId: "conn-9",

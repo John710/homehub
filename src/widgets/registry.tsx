@@ -29,6 +29,18 @@ import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
 import { OpenwrtWidget } from "@/widgets/openwrt";
 import { ProxmoxWidget } from "@/widgets/proxmox";
+import {
+  ProxmoxBackupsWidget,
+  ProxmoxGuestWidget,
+  ProxmoxHaWidget,
+  ProxmoxInfoWidget,
+  ProxmoxNetworkWidget,
+  ProxmoxNodeWidget,
+  ProxmoxReplicationWidget,
+  ProxmoxRrdWidget,
+  ProxmoxStorageWidget,
+  ProxmoxTasksWidget,
+} from "@/widgets/proxmox-widgets";
 import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
 import { ThreeXuiWidget } from "@/widgets/three-x-ui";
@@ -94,6 +106,26 @@ export function WidgetView({
       return <FinappAddWidget config={config} />;
     case "proxmox":
       return <ProxmoxWidget config={config} />;
+    case "proxmox-node":
+      return <ProxmoxNodeWidget config={config} />;
+    case "proxmox-guest":
+      return <ProxmoxGuestWidget config={config} />;
+    case "proxmox-storage":
+      return <ProxmoxStorageWidget config={config} />;
+    case "proxmox-tasks":
+      return <ProxmoxTasksWidget config={config} />;
+    case "proxmox-backups":
+      return <ProxmoxBackupsWidget config={config} />;
+    case "proxmox-info":
+      return <ProxmoxInfoWidget config={config} />;
+    case "proxmox-rrd":
+      return <ProxmoxRrdWidget config={config} />;
+    case "proxmox-replication":
+      return <ProxmoxReplicationWidget config={config} />;
+    case "proxmox-ha":
+      return <ProxmoxHaWidget config={config} />;
+    case "proxmox-network":
+      return <ProxmoxNetworkWidget config={config} />;
     case "openwrt":
       return <OpenwrtWidget config={config} />;
     case "3x-ui":

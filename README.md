@@ -40,8 +40,9 @@
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (control a device,
   a sensor, a list or tiles of devices, a camera snapshot),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
-  debts, upcoming payments — combined, and each block as its own widget), proxmox (nodes and
-  guests), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
+  debts, upcoming payments — combined, and each block as its own widget), proxmox (cluster
+  overview, node and guest cards with power actions, storages, tasks, backups, cluster
+  info, RRD charts, replication, HA, node network), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.

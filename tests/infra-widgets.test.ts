@@ -6,7 +6,12 @@ import {
   normalizeImmichPeople,
 } from "@/lib/immich";
 import { normalizeOpenwrtBoard } from "@/lib/openwrt";
-import { normalizeProxmoxResources, proxmoxAuthorization } from "@/lib/proxmox";
+import {
+  normalizeNodeStatus,
+  normalizeProxmoxResources,
+  normalizeRrd,
+  proxmoxAuthorization,
+} from "@/lib/proxmox";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
 
 /**
@@ -15,7 +20,7 @@ import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
  */
 
 describe("normalizeProxmoxResources", () => {
-  it("keeps nodes and guests, drops storage and malformed rows", () => {
+  it("keeps nodes, guests and storages, drops malformed rows", () => {
     const out = normalizeProxmoxResources([
       { type: "node", id: "node/pve", name: "pve", status: "online", cpu: 0.1 },
       {
@@ -31,10 +36,11 @@ describe("normalizeProxmoxResources", () => {
       "junk",
       null,
     ]);
-    assert.equal(out.length, 2);
+    assert.equal(out.length, 3);
     assert.equal(out[0].kind, "node");
     assert.equal(out[1].name, "ha");
     assert.equal(out[1].mem, 5);
+    assert.equal(out[2].kind, "storage");
     assert.deepEqual(normalizeProxmoxResources({ data: [] }), []);
     assert.deepEqual(normalizeProxmoxResources(undefined), []);
   });
@@ -57,6 +63,59 @@ describe("normalizeProxmoxResources", () => {
       proxmoxAuthorization("bare-secret-uuid", "homehub"),
       "PVEAPIToken=root@pam!homehub=bare-secret-uuid",
     );
+  });
+
+  it("keeps storage rows with their content and usage", () => {
+    const out = normalizeProxmoxResources([
+      {
+        type: "storage",
+        id: "storage/local-lvm",
+        storage: "local-lvm",
+        node: "pve",
+        status: "available",
+        content: "images,rootdir",
+        used: 50,
+        total: 100,
+      },
+    ]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].kind, "storage");
+    assert.equal(out[0].name, "local-lvm");
+    assert.equal(out[0].content, "images,rootdir");
+  });
+
+  it("normalizes node status (fraction cpu, string loadavg)", () => {
+    const status = normalizeNodeStatus({
+      cpu: 0.25,
+      memory: { used: 400, total: 1000 },
+      swap: { used: 10, total: 100 },
+      loadavg: ["0.50", "0.40", "0.30"],
+      uptime: 90061,
+      rootfs: { used: 8, total: 10 },
+    });
+    assert.equal(status.cpuPercent, 25);
+    assert.equal(status.memUsed, 400);
+    assert.equal(status.load1, 0.5);
+    assert.equal(status.uptime, 90061);
+    assert.equal(status.rootTotal, 10);
+  });
+
+  it("downsamples RRD and computes percents", () => {
+    const raw = Array.from({ length: 120 }, (_, i) => ({
+      time: 1700000000 + i * 300,
+      cpu: 0.5,
+      mem: 500,
+      maxmem: 1000,
+      netin: 100 * i,
+      netout: 50 * i,
+      diskread: 10,
+      diskwrite: 20,
+    }));
+    const points = normalizeRrd(raw, 60);
+    assert.equal(points.length, 60);
+    assert.equal(points[0].cpuPercent, 50);
+    assert.equal(points[0].memPercent, 50);
+    assert.equal(points[0].netTotal, 0);
   });
 });
 

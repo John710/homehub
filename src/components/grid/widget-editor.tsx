@@ -359,6 +359,44 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         showTitle: config.showTitle === false ? "false" : "true",
         showGuests: config.showGuests === false ? "false" : "true",
       };
+    case "proxmox-node":
+    case "proxmox-network":
+      return {
+        connectionId: get("connectionId"),
+        node: get("node"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "proxmox-guest":
+      return {
+        connectionId: get("connectionId"),
+        node: get("node"),
+        vmid: get("vmid"),
+        guestKind: get("guestKind") || "vm",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "proxmox-rrd":
+      return {
+        connectionId: get("connectionId"),
+        targetKind: get("targetKind") || "node",
+        node: get("node"),
+        vmid: get("vmid"),
+        timeframe: get("timeframe") || "day",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "proxmox-storage":
+    case "proxmox-tasks":
+    case "proxmox-backups":
+    case "proxmox-info":
+    case "proxmox-replication":
+    case "proxmox-ha":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     case "openwrt":
       return {
         connectionId: get("connectionId"),
@@ -650,6 +688,45 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
         showGuests: form.showGuests !== "false",
+      };
+    case "proxmox-node":
+    case "proxmox-network":
+      return {
+        connectionId: optional(form.connectionId),
+        node: optional(form.node),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "proxmox-guest":
+      return {
+        connectionId: optional(form.connectionId),
+        node: optional(form.node),
+        vmid: optional(form.vmid),
+        guestKind: form.guestKind === "lxc" ? "lxc" : "vm",
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "proxmox-rrd":
+      return {
+        connectionId: optional(form.connectionId),
+        targetKind:
+          form.targetKind === "vm" || form.targetKind === "lxc" ? form.targetKind : "node",
+        node: optional(form.node),
+        vmid: optional(form.vmid),
+        timeframe: form.timeframe === "week" || form.timeframe === "month" ? form.timeframe : "day",
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "proxmox-storage":
+    case "proxmox-tasks":
+    case "proxmox-backups":
+    case "proxmox-info":
+    case "proxmox-replication":
+    case "proxmox-ha":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
     case "openwrt":
       return {
@@ -1565,6 +1642,71 @@ function Fields({
           </label>
         </>
       );
+    case "proxmox-node":
+    case "proxmox-network":
+      return (
+        <>
+          <ProxmoxConnectionSelect form={form} set={set} connections={connections} />
+          <ProxmoxNodeSelect form={form} set={set} />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "proxmox-guest":
+      return (
+        <>
+          <ProxmoxConnectionSelect form={form} set={set} connections={connections} />
+          <ProxmoxGuestSelect form={form} set={set} />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "proxmox-rrd":
+      return (
+        <>
+          <ProxmoxConnectionSelect form={form} set={set} connections={connections} />
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("proxmox.targetKind")}</span>
+            <select
+              className={inputClass}
+              value={form.targetKind || "node"}
+              onChange={(e) => set("targetKind", e.target.value)}
+            >
+              <option value="node">{t("proxmox.targetNode")}</option>
+              <option value="vm">{t("proxmox.targetVm")}</option>
+              <option value="lxc">{t("proxmox.targetLxc")}</option>
+            </select>
+          </label>
+          {(form.targetKind || "node") === "node" ? (
+            <ProxmoxNodeSelect form={form} set={set} />
+          ) : (
+            <ProxmoxGuestSelect form={form} set={set} />
+          )}
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("proxmox.timeframe")}</span>
+            <select
+              className={inputClass}
+              value={form.timeframe || "day"}
+              onChange={(e) => set("timeframe", e.target.value)}
+            >
+              <option value="day">{t("proxmox.tfDay")}</option>
+              <option value="week">{t("proxmox.tfWeek")}</option>
+              <option value="month">{t("proxmox.tfMonth")}</option>
+            </select>
+          </label>
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "proxmox-storage":
+    case "proxmox-tasks":
+    case "proxmox-backups":
+    case "proxmox-info":
+    case "proxmox-replication":
+    case "proxmox-ha":
+      return (
+        <>
+          <ProxmoxConnectionSelect form={form} set={set} connections={connections} />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
     case "openwrt":
       return (
         <>
@@ -1779,6 +1921,179 @@ function Fields({
     default:
       return null;
   }
+}
+
+/** The Proxmox connection picker shared by the proxmox-family editors. */
+function ProxmoxConnectionSelect({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const proxmoxConnections = connections.filter((c) => c.providerId === "proxmox");
+  return (
+    <>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => {
+            set("connectionId", e.target.value);
+            set("node", "");
+            set("vmid", "");
+          }}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {proxmoxConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {proxmoxConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("proxmox.addConnectionHint")}</p>
+      )}
+    </>
+  );
+}
+
+/** The caption label + show-title checkbox shared by the proxmox-family editors. */
+function ProxmoxTitleFields({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  return (
+    <>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
+      </label>
+    </>
+  );
+}
+
+interface ProxmoxResourceOption {
+  kind: string;
+  id: string;
+  name: string;
+  node: string;
+}
+
+/** Live node/guest lists of the chosen Proxmox connection, for the editors below. */
+function useProxmoxResourceOptions(connectionId: string): ProxmoxResourceOption[] {
+  const [items, setItems] = useState<ProxmoxResourceOption[]>([]);
+  useEffect(() => {
+    if (!connectionId) {
+      setItems([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/proxmox?connectionId=${encodeURIComponent(connectionId)}`);
+        const data = (await res.json()) as { resources?: ProxmoxResourceOption[] };
+        if (active) setItems(Array.isArray(data.resources) ? data.resources : []);
+      } catch {
+        if (active) setItems([]);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [connectionId]);
+  return items;
+}
+
+/** The node picker of the proxmox-family editors. */
+function ProxmoxNodeSelect({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  const resources = useProxmoxResourceOptions(form.connectionId ?? "");
+  const nodes = resources.filter((r) => r.kind === "node");
+  return (
+    <label className={labelClass}>
+      <span className="text-base-content/60">{t("proxmox.node")}</span>
+      <select
+        className={inputClass}
+        value={form.node ?? ""}
+        disabled={!form.connectionId}
+        onChange={(e) => set("node", e.target.value)}
+      >
+        <option value="">{t("proxmox.pickNodeOption")}</option>
+        {nodes.map((n) => (
+          <option key={n.id || n.name} value={n.name}>
+            {n.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** The guest picker: one select whose value packs kind|node|vmid for the three fields. */
+function ProxmoxGuestSelect({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  const resources = useProxmoxResourceOptions(form.connectionId ?? "");
+  const guests = resources.filter((r) => r.kind === "vm" || r.kind === "lxc");
+  const current =
+    form.node && form.vmid ? `${form.guestKind || "vm"}|${form.node}|${form.vmid}` : "";
+  return (
+    <label className={labelClass}>
+      <span className="text-base-content/60">{t("proxmox.guest")}</span>
+      <select
+        className={inputClass}
+        value={current}
+        disabled={!form.connectionId}
+        onChange={(e) => {
+          const [kind, node, vmid] = e.target.value.split("|");
+          set("guestKind", kind === "lxc" ? "lxc" : "vm");
+          set("node", node ?? "");
+          set("vmid", vmid ?? "");
+        }}
+      >
+        <option value="">{t("proxmox.pickGuestOption")}</option>
+        {guests.map((g) => (
+          <option key={g.id} value={`${g.kind}|${g.node}|${g.id.split("/").pop() ?? g.id}`}>
+            {g.name} · {g.node} · {g.kind === "lxc" ? "CT" : "VM"} {g.id.split("/").pop()}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /**

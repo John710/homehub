@@ -1,21 +1,47 @@
 /**
- * HomeHub — server-side Proxmox requests through a connection (the widget's data source).
+ * HomeHub — server-side Proxmox requests through a connection (the widgets' data source).
+ *
+ * One authenticated GET helper serves every read (resources, node status, tasks, backups,
+ * cluster info, RRD, replication, HA, network, guest status/snapshots); guest power actions
+ * POST through the matching helper. The token secret is assembled by proxmoxAuthorization.
  */
 
 import type { integrationConnection } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
-import { httpRequest } from "@/lib/http";
+import { HttpError, httpRequest } from "@/lib/http";
 import {
+  normalizeBackupJobs,
+  normalizeClusterInfo,
+  normalizeGuestStatus,
+  normalizeHa,
+  normalizeNetwork,
+  normalizeNodeStatus,
   normalizeProxmoxResources,
+  normalizeReplicationJobs,
+  normalizeRrd,
+  normalizeSnapshots,
+  normalizeTasks,
+  type ProxmoxBackupJob,
+  type ProxmoxClusterInfo,
+  type ProxmoxGuestStatus,
+  type ProxmoxHa,
+  type ProxmoxInterface,
+  type ProxmoxNodeStatus,
+  type ProxmoxReplicationJob,
   type ProxmoxResource,
+  type ProxmoxRrdPoint,
+  type ProxmoxSnapshot,
+  type ProxmoxTask,
   proxmoxAuthorization,
 } from "@/lib/proxmox";
 import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
-/** Node and guest list of the cluster behind a Proxmox connection. */
-export async function fetchProxmoxResources(conn: ConnectionRow): Promise<ProxmoxResource[]> {
+function authOf(conn: ConnectionRow): {
+  headers: Record<string, string>;
+  insecureTls: boolean;
+} {
   const extra = safeJson(conn.extraJson);
   const headerName =
     typeof extra.headerName === "string" && extra.headerName ? extra.headerName : "Authorization";
@@ -27,16 +53,156 @@ export async function fetchProxmoxResources(conn: ConnectionRow): Promise<Proxmo
     : legacyUser && tokenId
       ? `${legacyUser}!${tokenId}`
       : tokenId;
-  const target = new URL("/api2/json/cluster/resources", conn.baseUrl).toString();
-  const res = await httpRequest(target, {
+  return {
     headers: { [headerName]: proxmoxAuthorization(secret, tokenOwner || undefined) },
-    timeoutMs: 12_000,
-    maxBytes: 1024 * 1024,
     insecureTls: extra.allowInsecureTls === true,
+  };
+}
+
+async function proxmoxRequest(
+  conn: ConnectionRow,
+  path: string,
+  method: "GET" | "POST" = "GET",
+): Promise<unknown> {
+  const { headers, insecureTls } = authOf(conn);
+  const target = new URL(path, conn.baseUrl).toString();
+  const res = await httpRequest(target, {
+    method,
+    headers,
+    timeoutMs: 12_000,
+    maxBytes: 4 * 1024 * 1024,
+    insecureTls,
   });
   if (res.status >= 400) {
-    throw new Error(`Proxmox HTTP ${res.status}`);
+    throw new HttpError(res.status === 404 ? 404 : 502, `Proxmox HTTP ${res.status}`);
   }
-  const parsed = JSON.parse(res.text || "{}") as { data?: unknown };
-  return normalizeProxmoxResources(parsed.data);
+  if (!res.text) return null;
+  const parsed = JSON.parse(res.text) as { data?: unknown };
+  return parsed.data ?? parsed;
+}
+
+const enc = encodeURIComponent;
+
+/** Node and guest list of the cluster behind a Proxmox connection. */
+export async function fetchProxmoxResources(conn: ConnectionRow): Promise<ProxmoxResource[]> {
+  const data = await proxmoxRequest(conn, "/api2/json/cluster/resources");
+  return normalizeProxmoxResources(data);
+}
+
+/** One node's status line (cpu/mem/swap/load/uptime/root disk). */
+export async function fetchNodeStatus(
+  conn: ConnectionRow,
+  node: string,
+): Promise<ProxmoxNodeStatus> {
+  const data = await proxmoxRequest(conn, `/nodes/${enc(node)}/status`);
+  return normalizeNodeStatus(data);
+}
+
+/** Recent cluster tasks (newest first as the API returns them). */
+export async function fetchTasks(conn: ConnectionRow, limit = 25): Promise<ProxmoxTask[]> {
+  const data = await proxmoxRequest(conn, `/cluster/tasks?limit=${limit}`);
+  return normalizeTasks(data);
+}
+
+/** Backup jobs plus the recent vzdump runs under them. */
+export async function fetchBackups(
+  conn: ConnectionRow,
+): Promise<{ jobs: ProxmoxBackupJob[]; runs: ProxmoxTask[] }> {
+  const [jobsRaw, tasksRaw] = await Promise.all([
+    proxmoxRequest(conn, "/cluster/backup"),
+    proxmoxRequest(conn, "/cluster/tasks?type=vzdump&limit=25"),
+  ]);
+  return { jobs: normalizeBackupJobs(jobsRaw), runs: normalizeTasks(tasksRaw) };
+}
+
+/** Version + quorum + node online counts. */
+export async function fetchClusterInfo(conn: ConnectionRow): Promise<ProxmoxClusterInfo> {
+  const [versionRaw, statusRaw] = await Promise.all([
+    proxmoxRequest(conn, "/version"),
+    proxmoxRequest(conn, "/cluster/status"),
+  ]);
+  return normalizeClusterInfo(versionRaw, statusRaw);
+}
+
+/** RRD history for a node or a guest over a timeframe (day/week/month). */
+export async function fetchRrd(
+  conn: ConnectionRow,
+  target: { kind: "node" | "vm" | "lxc"; node: string; vmid?: string; timeframe?: string },
+): Promise<ProxmoxRrdPoint[]> {
+  const timeframe = target.timeframe ?? "day";
+  const path =
+    target.kind === "node"
+      ? `/nodes/${enc(target.node)}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`
+      : `/nodes/${enc(target.node)}/${target.kind}/${enc(target.vmid ?? "")}/rrddata?timeframe=${enc(timeframe)}&cf=AVERAGE`;
+  const data = await proxmoxRequest(conn, path);
+  return normalizeRrd(data);
+}
+
+/** Replication jobs with their last-sync state. */
+export async function fetchReplication(conn: ConnectionRow): Promise<ProxmoxReplicationJob[]> {
+  const data = await proxmoxRequest(conn, "/cluster/replication");
+  return normalizeReplicationJobs(data);
+}
+
+/** HA resources and groups. */
+export async function fetchHa(conn: ConnectionRow): Promise<ProxmoxHa> {
+  const data = await proxmoxRequest(conn, "/cluster/ha/status");
+  return normalizeHa(data);
+}
+
+/** One node's network interfaces. */
+export async function fetchNodeNetwork(
+  conn: ConnectionRow,
+  node: string,
+): Promise<ProxmoxInterface[]> {
+  const data = await proxmoxRequest(conn, `/nodes/${enc(node)}/network`);
+  return normalizeNetwork(data);
+}
+
+export type GuestKind = "vm" | "lxc";
+const GUEST_PATH_SEGMENT: Record<GuestKind, string> = { vm: "qemu", lxc: "lxc" };
+
+/** One guest's current status line. */
+export async function fetchGuestStatus(
+  conn: ConnectionRow,
+  kind: GuestKind,
+  node: string,
+  vmid: string,
+): Promise<ProxmoxGuestStatus> {
+  const data = await proxmoxRequest(
+    conn,
+    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/current`,
+  );
+  return normalizeGuestStatus(data);
+}
+
+/** One guest's snapshots (the live "current" pseudo-snapshot is filtered out). */
+export async function fetchGuestSnapshots(
+  conn: ConnectionRow,
+  kind: GuestKind,
+  node: string,
+  vmid: string,
+): Promise<ProxmoxSnapshot[]> {
+  const data = await proxmoxRequest(
+    conn,
+    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/snapshot`,
+  );
+  return normalizeSnapshots(data);
+}
+
+export type GuestAction = "start" | "stop" | "shutdown" | "reboot" | "suspend" | "resume";
+
+/** Start/stop/shutdown/reboot/suspend/resume a guest. */
+export async function guestAction(
+  conn: ConnectionRow,
+  kind: GuestKind,
+  node: string,
+  vmid: string,
+  action: GuestAction,
+): Promise<void> {
+  await proxmoxRequest(
+    conn,
+    `/nodes/${enc(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/${action}`,
+    "POST",
+  );
 }

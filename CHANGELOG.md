@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **The full Proxmox family under one picker card**: beside the cluster overview, the
+  picker now offers a node card (cpu/mem/swap/load/root disk), a guest card (status,
+  usage bars, start/stop/shutdown/reboot with a confirmation, snapshots), storages
+  with usage bars, recent cluster tasks, backup jobs with their runs, cluster info
+  (version, quorum, online nodes), RRD history charts for a node or guest,
+  replication jobs, HA resources and groups, and one node's network interfaces.
 - **Proxmox token ID field in the connection form**: one field takes the token owner
   (`root@pam!homehub`) beside the bare secret, and the full `PVEAPIToken=…` header is
   assembled from them (the notification watcher uses the same assembly).

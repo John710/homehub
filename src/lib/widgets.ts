@@ -30,6 +30,16 @@ export const WIDGET_TYPES = [
   "3x-ui-stats",
   "immich",
   "forkop",
+  "proxmox-node",
+  "proxmox-guest",
+  "proxmox-storage",
+  "proxmox-tasks",
+  "proxmox-backups",
+  "proxmox-info",
+  "proxmox-rrd",
+  "proxmox-replication",
+  "proxmox-ha",
+  "proxmox-network",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -93,11 +103,27 @@ export const THREE_XUI_WIDGET_TYPES = ["3x-ui", "3x-ui-stats"] as const;
 /** The OpenWrt widgets, grouped under one picker card: the router itself and Forkop. */
 export const OPENWRT_WIDGET_TYPES = ["openwrt", "forkop"] as const;
 
+/** Every Proxmox widget, grouped under one picker card (the cluster overview first). */
+export const PROXMOX_WIDGET_TYPES = [
+  "proxmox",
+  "proxmox-node",
+  "proxmox-guest",
+  "proxmox-storage",
+  "proxmox-tasks",
+  "proxmox-backups",
+  "proxmox-info",
+  "proxmox-rrd",
+  "proxmox-replication",
+  "proxmox-ha",
+  "proxmox-network",
+] as const;
+
 export const WIDGET_GROUPS = [
   { id: "finapp", types: FINAPP_WIDGET_TYPES },
   { id: "homeassistant", types: HOMEASSISTANT_WIDGET_TYPES },
   { id: "three-x-ui", types: THREE_XUI_WIDGET_TYPES },
   { id: "openwrt-devices", types: OPENWRT_WIDGET_TYPES },
+  { id: "proxmox-group", types: PROXMOX_WIDGET_TYPES },
 ] as const;
 export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 
@@ -347,6 +373,75 @@ export const configSchemas = {
     /** The selector group to drive (StressKVN-out on the owner's router). */
     group: z.string().trim().max(80).default("StressKVN-out"),
   }),
+  /** One Proxmox node in detail: cpu/mem/swap/load/uptime/root disk. */
+  "proxmox-node": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    node: z.string().trim().max(80).optional(),
+  }),
+  /** One Proxmox guest large: status, usage bars, power actions, snapshots. */
+  "proxmox-guest": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    node: z.string().trim().max(80).optional(),
+    vmid: z.string().trim().max(20).optional(),
+    guestKind: z.enum(["vm", "lxc"]).default("vm"),
+  }),
+  /** Cluster storages with used/total bars. */
+  "proxmox-storage": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Recent cluster tasks. */
+  "proxmox-tasks": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Backup jobs and their recent runs. */
+  "proxmox-backups": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Cluster version, quorum and online nodes. */
+  "proxmox-info": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** RRD history charts for a node or a guest (cpu/mem/net/disk). */
+  "proxmox-rrd": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    targetKind: z.enum(["node", "vm", "lxc"]).default("node"),
+    node: z.string().trim().max(80).optional(),
+    vmid: z.string().trim().max(20).optional(),
+    timeframe: z.enum(["day", "week", "month"]).default("day"),
+  }),
+  /** Replication jobs and their last sync. */
+  "proxmox-replication": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** HA resources and groups. */
+  "proxmox-ha": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** One node's network interfaces. */
+  "proxmox-network": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    node: z.string().trim().max(80).optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -443,6 +538,27 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       };
     case "forkop":
       return { connectionId: "", showTitle: true, clashPort: 9090, group: "StressKVN-out" };
+    case "proxmox-node":
+    case "proxmox-network":
+      return { connectionId: "", showTitle: true, node: "" };
+    case "proxmox-guest":
+      return { connectionId: "", showTitle: true, node: "", vmid: "", guestKind: "vm" };
+    case "proxmox-storage":
+    case "proxmox-tasks":
+    case "proxmox-backups":
+    case "proxmox-info":
+    case "proxmox-replication":
+    case "proxmox-ha":
+      return { connectionId: "", showTitle: true };
+    case "proxmox-rrd":
+      return {
+        connectionId: "",
+        showTitle: true,
+        targetKind: "node",
+        node: "",
+        vmid: "",
+        timeframe: "day",
+      };
   }
 }
 
