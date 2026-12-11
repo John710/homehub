@@ -1,6 +1,6 @@
 <div align="center">
 <p align="center">
-  <img src="public/icons/homehub.svg" width="120" alt="HomeHub">
+  <img src="public/icons/homehub.svg" width="180" alt="HomeHub">
 </p>
 
 <h1 align="center">HomeHub</h1>
