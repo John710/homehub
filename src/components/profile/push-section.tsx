@@ -12,6 +12,12 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import {
+  detectShoutrrrProvider,
+  normalizeShoutrrrUrl,
+  SHOUTRRR_PROVIDERS,
+  shoutrrrUrlProblem,
+} from "@/lib/notify-types";
 
 const MASK = "••••••••••";
 
@@ -33,12 +39,14 @@ export function PushSection() {
   const [vapidEmail, setVapidEmail] = useState("");
   const [vapidSubjectEmail, setVapidSubjectEmail] = useState<string | null>(null);
   const [shoutrrrUrl, setShoutrrrUrl] = useState("");
+  const [shoutrrrProvider, setShoutrrrProvider] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // The service worker is registered once, because pushManager needs it; the VAPID public key
-  // says whether the keys have been generated yet.
+  // says whether the keys have been generated yet. The key and the settings are fetched even
+  // where push is unsupported, so the generate/regenerate wording follows the server truth.
   useEffect(() => {
     const ok =
       typeof window !== "undefined" &&
@@ -46,15 +54,16 @@ export function PushSection() {
       "PushManager" in window &&
       window.isSecureContext;
     setSupported(ok);
-    if (!ok) return;
     let active = true;
     void (async () => {
-      try {
-        const registration = await navigator.serviceWorker.register("/sw.js");
-        const existing = await registration.pushManager.getSubscription();
-        if (active) setSubscription(existing);
-      } catch {
-        // Without a service worker the switch simply stays off.
+      if (ok) {
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js");
+          const existing = await registration.pushManager.getSubscription();
+          if (active) setSubscription(existing);
+        } catch {
+          // Without a service worker the switch simply stays off.
+        }
       }
       try {
         const res = await fetch("/api/push/vapid-public-key");
@@ -183,10 +192,13 @@ export function PushSection() {
   async function generateVapid() {
     const email = vapidEmail.trim();
     if (!email) return;
+    const regenerating = Boolean(vapidKey);
     const confirmed = await confirm({
-      title: t("profile.vapidRegenerate"),
-      description: t("profile.vapidGenerateConfirm"),
-      confirmLabel: t("profile.vapidRegenerate"),
+      title: regenerating ? t("profile.vapidRegenerate") : t("profile.vapidGenerate"),
+      description: regenerating
+        ? t("profile.vapidGenerateConfirm")
+        : t("profile.vapidGenerateFirstConfirm"),
+      confirmLabel: regenerating ? t("profile.vapidRegenerate") : t("profile.vapidGenerate"),
     });
     if (!confirmed) return;
     setBusy(true);
@@ -243,20 +255,87 @@ export function PushSection() {
     }
   }
 
-  async function saveShoutrrr() {
-    setBusy(true);
+  // The provider picked above, its address-shape placeholder (FinApp-style), and whether the
+  // edited value matches it. A stored value comes back masked and is not re-validated.
+  const selectedShoutrrr = SHOUTRRR_PROVIDERS.find((item) => item.key === shoutrrrProvider);
+  const shoutrrrPlaceholder = selectedShoutrrr?.placeholder ?? SHOUTRRR_PROVIDERS[0].placeholder;
+  const shoutrrrTrimmed = shoutrrrUrl.trim();
+  const shoutrrrEditing = shoutrrrTrimmed !== "" && shoutrrrTrimmed !== MASK;
+  const shoutrrrProblem = shoutrrrEditing
+    ? shoutrrrUrlProblem(shoutrrrProvider, shoutrrrUrl)
+    : null;
+  const shoutrrrProblemMessage =
+    shoutrrrProblem === "required"
+      ? t("profile.shoutrrrProviderRequired")
+      : shoutrrrProblem === "invalid"
+        ? t("profile.shoutrrrInvalid")
+        : shoutrrrProblem === "invalidProvider"
+          ? t("profile.shoutrrrInvalidProvider", {
+              provider: selectedShoutrrr?.label ?? shoutrrrProvider,
+            })
+          : null;
+
+  function onShoutrrrChange(value: string) {
+    setShoutrrrUrl(value);
+    if (!shoutrrrProvider) {
+      const detected = detectShoutrrrProvider(value.split(",")[0] ?? "");
+      if (detected) setShoutrrrProvider(detected);
+    }
+  }
+
+  /** Stores the field value (normalized per target); false when the save failed. */
+  async function persistShoutrrr(): Promise<boolean> {
     setError(null);
     setMessage(null);
+    const normalized = shoutrrrUrl
+      .split(",")
+      .map((target) => normalizeShoutrrrUrl(target.trim()))
+      .filter(Boolean)
+      .join(",");
     try {
       const res = await fetch("/api/profile/notifications", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ shoutrrrUrl: shoutrrrUrl.trim() || null }),
+        body: JSON.stringify({ shoutrrrUrl: normalized || null }),
       });
       if (!res.ok) throw new Error("save failed");
+      setShoutrrrUrl(normalized);
       setMessage(t("common.saved"));
+      return true;
     } catch {
       setError(t("common.genericError"));
+      return false;
+    }
+  }
+
+  async function saveShoutrrr() {
+    if (shoutrrrProblem) return;
+    setBusy(true);
+    try {
+      await persistShoutrrr();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTestShoutrrr() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      // Test what is written in the field now: persist an edited value first, as in FinApp.
+      if (shoutrrrEditing) {
+        if (shoutrrrProblem) {
+          setError(shoutrrrProblemMessage);
+          return;
+        }
+        if (!(await persistShoutrrr())) return;
+      }
+      const res = await fetch("/api/push/send-test-shoutrrr", { method: "POST" });
+      if (!res.ok) throw new Error("test-shoutrrr failed");
+      setMessage(t("profile.shoutrrrTestSent"));
+    } catch {
+      setError(t("profile.shoutrrrTestFailed"));
     } finally {
       setBusy(false);
     }
@@ -302,6 +381,14 @@ export function PushSection() {
         >
           {t("profile.bellTest")}
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy || !shoutrrrUrl.trim()}
+          onClick={() => void sendTestShoutrrr()}
+        >
+          {t("profile.shoutrrrTest")}
+        </button>
       </div>
       {!supported && (
         <p className="text-base-content/60 text-xs">{t("notifications.pushRequireHttps")}</p>
@@ -345,21 +432,54 @@ export function PushSection() {
         </div>
       </div>
 
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="text-base-content/60">{t("profile.shoutrrr")}</span>
-        <input
-          className="input w-full max-w-xl font-mono text-xs"
-          value={shoutrrrUrl}
-          onChange={(event) => setShoutrrrUrl(event.target.value)}
-          placeholder={MASK}
-          autoComplete="off"
-        />
+      <div className="flex flex-col gap-1.5 text-sm">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-base-content/60">{t("profile.shoutrrrProvider")}</span>
+          <select
+            className="select w-full max-w-sm"
+            value={shoutrrrProvider}
+            disabled={busy}
+            onChange={(event) => setShoutrrrProvider(event.target.value)}
+          >
+            <option value="">{t("profile.shoutrrrProviderPlaceholder")}</option>
+            {SHOUTRRR_PROVIDERS.map((provider) => (
+              <option key={provider.key} value={provider.key}>
+                {provider.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-base-content/60">{t("profile.shoutrrr")}</span>
+          <input
+            className="input w-full max-w-xl font-mono text-xs"
+            value={shoutrrrUrl}
+            onChange={(event) => onShoutrrrChange(event.target.value)}
+            placeholder={shoutrrrPlaceholder}
+            autoComplete="off"
+          />
+        </label>
+        {shoutrrrProblemMessage && (
+          <p role="alert" className="text-error text-xs">
+            {shoutrrrProblemMessage}
+          </p>
+        )}
         <span className="text-base-content/50 text-xs">{t("profile.shoutrrrHint")}</span>
-      </label>
+        {selectedShoutrrr?.docsUrl && (
+          <a
+            className="link text-xs"
+            href={selectedShoutrrr.docsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("profile.shoutrrrDocs")}
+          </a>
+        )}
+      </div>
       <button
         type="button"
         className="btn btn-primary btn-sm self-start"
-        disabled={busy}
+        disabled={busy || Boolean(shoutrrrProblem)}
         onClick={() => void saveShoutrrr()}
       >
         {t("profile.shoutrrrSave")}

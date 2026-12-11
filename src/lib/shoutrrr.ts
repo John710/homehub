@@ -93,7 +93,9 @@ export async function sendShoutrrr(
         const res = await httpRequest(u, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ title, text: `${title}\n${message}` }),
+          // `message` rides along for receivers that name the body field so (Gotify's
+          // /message endpoint rejects a body without it); generic webhooks read `text`.
+          body: JSON.stringify({ title, text: `${title}\n${message}`, message }),
           timeoutMs: 15_000,
         });
         if (res.status >= 400) {

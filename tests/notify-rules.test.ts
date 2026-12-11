@@ -16,11 +16,16 @@ import {
   parseDhcpLeases,
 } from "@/lib/notify-rules";
 import {
+  detectShoutrrrProvider,
   isNotificationEnabled,
   isNotificationType,
+  isValidShoutrrrTarget,
   NOTIFICATION_SOURCES,
+  normalizeShoutrrrUrl,
   parseNotificationPrefs,
   resolveNotificationPrefs,
+  SHOUTRRR_PROVIDERS,
+  shoutrrrUrlProblem,
 } from "@/lib/notify-types";
 
 /**
@@ -64,6 +69,44 @@ describe("notification prefs catalogue", () => {
     assert.deepEqual(parseNotificationPrefs(null), {});
     assert.deepEqual(parseNotificationPrefs("[1,2]"), {});
     assert.deepEqual(parseNotificationPrefs('{"disk_full":"yes"}'), {});
+  });
+});
+
+describe("shoutrrr providers (as in FinApp)", () => {
+  it("has unique provider keys with placeholders", () => {
+    const keys = SHOUTRRR_PROVIDERS.map((provider) => provider.key);
+    assert.equal(new Set(keys).size, keys.length);
+    assert.ok(SHOUTRRR_PROVIDERS.every((provider) => provider.placeholder.length > 0));
+  });
+
+  it("detects the provider from the address, custom for plain webhooks", () => {
+    assert.equal(detectShoutrrrProvider("gotify://host:8080/token"), "gotify");
+    assert.equal(detectShoutrrrProvider("discord://token@id"), "discord");
+    assert.equal(detectShoutrrrProvider("https://example.com/hook"), "custom");
+    assert.equal(detectShoutrrrProvider("aBareTokenWithoutScheme"), "");
+    assert.equal(detectShoutrrrProvider(""), "");
+  });
+
+  it("strips an accidental inner http scheme", () => {
+    assert.equal(normalizeShoutrrrUrl("gotify://https://host/token"), "gotify://host/token");
+    assert.equal(normalizeShoutrrrUrl("https://example.com/hook"), "https://example.com/hook");
+  });
+
+  it("requires the picked provider's prefix for every target", () => {
+    assert.equal(shoutrrrUrlProblem("", "gotify://host/token"), "required");
+    assert.equal(shoutrrrUrlProblem("gotify", "gotify://host:8080/token"), null);
+    assert.equal(shoutrrrUrlProblem("gotify", "just-a-bare-token"), "invalidProvider");
+    assert.equal(shoutrrrUrlProblem("gotify", "gotify://h/t, https://example.com/hook"), null);
+    assert.equal(shoutrrrUrlProblem("custom", "https://example.com/hook"), null);
+    assert.equal(shoutrrrUrlProblem("custom", "gotify://host/token"), "invalid");
+    assert.equal(shoutrrrUrlProblem("gotify", ""), null);
+  });
+
+  it("accepts only scheme-carrying targets as deliverable addresses", () => {
+    assert.equal(isValidShoutrrrTarget("gotify://host/token"), true);
+    assert.equal(isValidShoutrrrTarget("https://example.com/hook"), true);
+    assert.equal(isValidShoutrrrTarget("just-a-bare-token"), false);
+    assert.equal(isValidShoutrrrTarget("gotify:host/token"), false);
   });
 });
 

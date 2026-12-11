@@ -11,6 +11,7 @@ import {
   isNotificationType,
   parseNotificationPrefs,
   resolveNotificationPrefs,
+  shoutrrrTargetsValid,
 } from "@/lib/notify-types";
 
 /**
@@ -72,6 +73,11 @@ export async function PATCH(request: Request) {
 
   const value = parsed.data.shoutrrrUrl;
   if (value !== undefined && value !== MASK) {
+    // A target without a scheme (a bare token or host) cannot be routed by shoutrrr —
+    // refuse it here instead of storing an address that silently delivers nowhere.
+    if (value && !shoutrrrTargetsValid(value)) {
+      return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
+    }
     patch.shoutrrrUrl = value ? encryptSecret(value) : null;
   }
 

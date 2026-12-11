@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Shoutrrr provider picker and test, as in FinApp**: the profile's shoutrrr field gained
+  the provider dropdown (the placeholder shows the picked service's address shape, a docs
+  link rides along, and an address that does not match the provider — above all a bare
+  token without a scheme, which shoutrrr silently cannot route — is refused instead of
+  stored). A test button now sends a shoutrrr message on demand, and generic webhooks carry
+  a `message` field so Gotify's `/message` endpoint accepts them. The VAPID generate dialog
+  also stopped saying "regenerate" on the first generation.
+
 ## [0.6.12] — 2026-12-11
 
 - **Every notification source, with per-source switches**: the watchers now also ring on a
