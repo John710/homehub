@@ -19,7 +19,8 @@
     "previous": "Previous",
     "next": "Next",
     "loading": "Loading…",
-    "back": "Back"
+    "back": "Back",
+    "refresh": "Refresh"
   },
   "login": {
     "title": "Sign in",
@@ -186,6 +187,7 @@
     "editPage": "Edit",
     "done": "Done",
     "delete": "Delete",
+    "duplicate": "Duplicate",
     "confirmDelete": "Delete the widget?",
     "confirmClose": "Close without saving?",
     "save": "Save",
@@ -195,6 +197,7 @@
     "url": "URL",
     "label": "Label",
     "showTitle": "Show label",
+    "group": "Group",
     "icon": "Icon",
     "text": "Text",
     "tz": "Time zone",
@@ -240,6 +243,7 @@
     "open": "Open",
     "updateAvailable": "Update available",
     "upToDate": "Image is up to date",
+    "logs": "Logs",
     "noConnection": "Select a Docker connection",
     "noItems": "No containers selected",
     "notFound": "Container not found",
@@ -288,7 +292,10 @@
     "charts": "Charts",
     "uptimeDaysHours": "{days}d {hours}h",
     "uptimeHours": "{hours}h {minutes}m",
-    "uptimeMinutes": "{minutes}m"
+    "uptimeMinutes": "{minutes}m",
+    "network": "Network",
+    "temp": "Temperature",
+    "hosts": "Hosts"
   },
   "familee": {
     "noConnection": "Select a familee connection",
@@ -468,13 +475,34 @@
     "position": "Position",
     "value": "Value",
     "target": "Target",
-    "cameraError": "Camera unavailable"
+    "cameraError": "Camera unavailable",
+    "groupByDomain": "Group by type",
+    "groupPower": "Power",
+    "groupClimate": "Climate",
+    "groupCovers": "Covers and gates",
+    "groupMedia": "Media",
+    "groupLocks": "Locks",
+    "groupScenes": "Scenes and scripts",
+    "groupSensors": "Sensors",
+    "groupControls": "Settings",
+    "groupCameras": "Cameras",
+    "groupVacuum": "Vacuums"
+  },
+  "note": {
+    "markdownHint": "Light markdown is supported: **bold**, *italic*, `code`, [link](https://example.com), lists with “- ” and headings with “# ”."
+  },
+  "checklist": {
+    "add": "Add item",
+    "item": "Item",
+    "empty": "The list is empty"
   },
   "weather": {
     "source": "Source",
     "view": "View",
     "viewLarge": "Large (with the forecast)",
     "viewSmall": "Small (today only)",
+    "unit": "Units",
+    "mph": "mph",
     "sourceOpenMeteo": "Open-Meteo",
     "sourceHomeAssistant": "Home Assistant",
     "entity": "Weather entity",
@@ -527,6 +555,7 @@
     "add": "Add",
     "added": "Added",
     "accountsCount": "{count, plural, one {# account} other {# accounts}}",
+    "accounts": "Accounts",
     "remaining": "{value} left",
     "overBy": "Over by {value}",
     "category": "Category",
@@ -549,7 +578,10 @@
     "checkError": "Check failed",
     "noConnection": "No connection selected",
     "service": "Service",
-    "requestError": "The request failed"
+    "requestError": "The request failed",
+    "latency": "{value} ms",
+    "certDays": "Cert · {count, plural, one {# day} other {# days}}",
+    "jsonPath": "JSON path (e.g. data.temp)"
   },
   "settings": {
     "title": "Settings",
@@ -574,6 +606,7 @@
   "widgetType": {
     "link": "Link",
     "note": "Note",
+    "checklist": "Checklist",
     "clock": "Clock",
     "status": "Status",
     "container": "Container",
@@ -588,6 +621,7 @@
     "weather": "Weather",
     "finapp": "FinApp",
     "finapp-balance": "FinApp · Balance",
+    "finapp-accounts": "FinApp · Accounts",
     "finapp-month": "FinApp · Month",
     "finapp-categories": "FinApp · Categories",
     "finapp-budgets": "FinApp · Budgets",

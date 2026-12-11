@@ -19,7 +19,8 @@
     "previous": "Предыдущая",
     "next": "Следующая",
     "loading": "Загрузка…",
-    "back": "Назад"
+    "back": "Назад",
+    "refresh": "Обновить"
   },
   "login": {
     "title": "Вход",
@@ -186,6 +187,7 @@
     "editPage": "Редактировать",
     "done": "Готово",
     "delete": "Удалить",
+    "duplicate": "Дублировать",
     "confirmDelete": "Удалить виджет?",
     "confirmClose": "Закрыть без сохранения?",
     "save": "Сохранить",
@@ -195,6 +197,7 @@
     "url": "URL",
     "label": "Подпись",
     "showTitle": "Показывать подпись",
+    "group": "Группа",
     "icon": "Иконка",
     "text": "Текст",
     "tz": "Часовой пояс",
@@ -240,6 +243,7 @@
     "open": "Открыть",
     "updateAvailable": "Доступно обновление",
     "upToDate": "Образ актуален",
+    "logs": "Логи",
     "noConnection": "Выберите подключение Docker",
     "noItems": "Контейнеры не выбраны",
     "notFound": "Контейнер не найден",
@@ -288,7 +292,10 @@
     "charts": "Графики",
     "uptimeDaysHours": "{days}д {hours}ч",
     "uptimeHours": "{hours}ч {minutes}м",
-    "uptimeMinutes": "{minutes}м"
+    "uptimeMinutes": "{minutes}м",
+    "network": "Сеть",
+    "temp": "Температура",
+    "hosts": "Хосты"
   },
   "familee": {
     "noConnection": "Выберите подключение familee",
@@ -468,13 +475,34 @@
     "position": "Положение",
     "value": "Значение",
     "target": "Цель",
-    "cameraError": "Камера недоступна"
+    "cameraError": "Камера недоступна",
+    "groupByDomain": "Группировать по типу",
+    "groupPower": "Питание",
+    "groupClimate": "Климат",
+    "groupCovers": "Жалюзи и ворота",
+    "groupMedia": "Медиа",
+    "groupLocks": "Замки",
+    "groupScenes": "Сцены и скрипты",
+    "groupSensors": "Датчики",
+    "groupControls": "Настройки",
+    "groupCameras": "Камеры",
+    "groupVacuum": "Пылесосы"
+  },
+  "note": {
+    "markdownHint": "Поддерживается простой markdown: **жир**, *курсив*, `код`, [ссылка](https://example.com), списки через «- » и заголовки через «# »."
+  },
+  "checklist": {
+    "add": "Добавить пункт",
+    "item": "Пункт",
+    "empty": "Список пуст"
   },
   "weather": {
     "source": "Источник",
     "view": "Вид",
     "viewLarge": "Большой (с прогнозом)",
     "viewSmall": "Маленький (только сейчас)",
+    "unit": "Единицы",
+    "mph": "миль/ч",
     "sourceOpenMeteo": "Open-Meteo",
     "sourceHomeAssistant": "Home Assistant",
     "entity": "Датчик погоды",
@@ -527,6 +555,7 @@
     "add": "Добавить",
     "added": "Добавлено",
     "accountsCount": "{count, plural, one {# счёт} few {# счёта} other {# счетов}}",
+    "accounts": "Счета",
     "remaining": "Осталось {value}",
     "overBy": "Превышено на {value}",
     "category": "Категория",
@@ -549,7 +578,10 @@
     "checkError": "Ошибка проверки",
     "noConnection": "Подключение не выбрано",
     "service": "Сервис",
-    "requestError": "Ошибка запроса"
+    "requestError": "Ошибка запроса",
+    "latency": "{value} мс",
+    "certDays": "Сертификат · {count, plural, one {# день} few {# дня} other {# дней}}",
+    "jsonPath": "Путь в JSON (например data.temp)"
   },
   "settings": {
     "title": "Настройки",
@@ -574,6 +606,7 @@
   "widgetType": {
     "link": "Ссылка",
     "note": "Заметка",
+    "checklist": "Чеклист",
     "clock": "Часы",
     "status": "Статус",
     "container": "Контейнер",
@@ -588,6 +621,7 @@
     "weather": "Погода",
     "finapp": "FinApp",
     "finapp-balance": "FinApp · Баланс",
+    "finapp-accounts": "FinApp · Счета",
     "finapp-month": "FinApp · Месяц",
     "finapp-categories": "FinApp · Категории",
     "finapp-budgets": "FinApp · Бюджеты",

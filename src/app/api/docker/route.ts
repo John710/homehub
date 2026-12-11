@@ -13,6 +13,7 @@ import { auth } from "@/lib/auth";
 import { loadHistory, recordStat } from "@/lib/container-stats";
 import {
   containerAction,
+  containerLogs,
   containerStats,
   dockerVersion,
   inspectContainer,
@@ -25,7 +26,7 @@ import { SsrfError } from "@/lib/ssrf";
 
 const bodySchema = z.object({
   connectionId: z.string().min(1),
-  op: z.enum(["list", "inspect", "stats", "action", "version", "update", "updates"]),
+  op: z.enum(["list", "inspect", "stats", "action", "version", "update", "updates", "logs"]),
   id: z.string().trim().max(200).optional(),
   ids: z.array(z.string().trim().max(200)).max(100).optional(),
   action: z.enum(["start", "stop", "restart"]).optional(),
@@ -66,7 +67,8 @@ export async function POST(request: Request) {
     return NextResponse.json(await apiErrorBody("NOT_DOCKER"), { status: 400 });
   }
 
-  const needsId = op === "inspect" || op === "stats" || op === "action" || op === "update";
+  const needsId =
+    op === "inspect" || op === "stats" || op === "action" || op === "update" || op === "logs";
   if (needsId && (!id || !ID_RE.test(id))) {
     return NextResponse.json(
       { error: "VALIDATION", message: await translateServerMessage("errors.invalidId") },
@@ -114,6 +116,8 @@ export async function POST(request: Request) {
           },
         });
       }
+      case "logs":
+        return NextResponse.json({ logs: await containerLogs(conn, id as string) });
       case "updates": {
         const ids = parsed.data.ids ?? (id ? [id] : []);
         return NextResponse.json({ updates: await loadUpdates(conn.id, ids) });

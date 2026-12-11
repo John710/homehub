@@ -50,14 +50,14 @@ export const HA_CONTROL_SERVICES: Record<string, readonly string[]> = {
   switch: ["turn_on", "turn_off", "toggle"],
   light: ["turn_on", "turn_off", "toggle"],
   input_boolean: ["turn_on", "turn_off", "toggle"],
-  fan: ["turn_on", "turn_off", "toggle", "set_percentage"],
+  fan: ["turn_on", "turn_off", "toggle", "set_percentage", "set_preset_mode"],
   valve: ["open", "close", "toggle"],
   siren: ["turn_on", "turn_off", "toggle"],
   humidifier: ["turn_on", "turn_off", "toggle", "set_humidity"],
   automation: ["turn_on", "turn_off", "toggle"],
   lock: ["lock", "unlock"],
   cover: ["open_cover", "close_cover", "stop_cover", "set_cover_position"],
-  climate: ["set_temperature", "set_hvac_mode"],
+  climate: ["set_temperature", "set_hvac_mode", "set_fan_mode"],
   water_heater: ["set_temperature", "set_operation_mode"],
   media_player: [
     "turn_on",
@@ -92,7 +92,14 @@ const NUMERIC_DATA_RANGES: Record<string, [number, number]> = {
 };
 
 /** The string service data keys (a select option, an HVAC mode, …). */
-const STRING_DATA_KEYS = ["option", "hvac_mode", "operation_mode", "preset_mode", "fan_speed"];
+const STRING_DATA_KEYS = [
+  "option",
+  "hvac_mode",
+  "operation_mode",
+  "preset_mode",
+  "fan_speed",
+  "fan_mode",
+];
 
 /** The boolean service data keys. */
 const BOOLEAN_DATA_KEYS = ["is_volume_muted"];

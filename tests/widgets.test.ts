@@ -87,6 +87,7 @@ describe("standalone finapp widget config", () => {
 
   it("has a block widget for every summary block, plus the form", () => {
     assert.deepEqual([...blockTypes].sort(), [
+      "finapp-accounts",
       "finapp-add",
       "finapp-balance",
       "finapp-budgets",

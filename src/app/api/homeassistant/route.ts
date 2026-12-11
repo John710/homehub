@@ -60,6 +60,8 @@ const ATTRIBUTE_KEYS = [
   "hvac_mode",
   "hvac_modes",
   "hvac_action",
+  "fan_mode",
+  "fan_modes",
   "operation_mode",
   "operation_list",
   "current_humidity",

@@ -153,6 +153,12 @@ function readDisks(): DiskUsage[] {
   });
 }
 
+/** Network throughput over all non-loopback interfaces, bits per second. */
+export interface NetworkStats {
+  rxBps: number;
+  txBps: number;
+}
+
 export interface SystemMetrics {
   cpuPercent: number;
   memUsed: number;
@@ -164,6 +170,77 @@ export interface SystemMetrics {
   load15: number;
   uptime: number;
   cpus: number;
+  /** Throughput since the previous read; null on the first read and where /proc is unavailable. */
+  network: NetworkStats | null;
+  /** The hottest CPU thermal zone, °C; null where the host exposes none. */
+  tempC: number | null;
+}
+
+let prevNet: { rx: number; tx: number; at: number } | null = null;
+
+/** Sums the byte counters of /proc/net/dev over every interface but loopback. */
+function readNetCounters(): { rx: number; tx: number } | null {
+  for (const path of [`${HOST_ROOT}/proc/net/dev`, "/proc/net/dev"]) {
+    try {
+      const text = fs.readFileSync(path, "utf8");
+      let rx = 0;
+      let tx = 0;
+      for (const line of text.split("\n")) {
+        const [namePart, rest] = line.split(":");
+        const name = namePart?.trim();
+        if (!name || name === "lo" || !rest) continue;
+        const fields = rest.trim().split(/\s+/).map(Number);
+        rx += fields[0] ?? 0;
+        tx += fields[8] ?? 0;
+      }
+      return { rx, tx };
+    } catch {
+      // Try the next path (the container's own /proc when /host is not mounted).
+    }
+  }
+  return null;
+}
+
+/** The throughput since the previous read, or null when there is nothing to diff against. */
+function readNetwork(): NetworkStats | null {
+  const counters = readNetCounters();
+  if (!counters) return null;
+  const now = Date.now();
+  const previous = prevNet;
+  prevNet = { ...counters, at: now };
+  if (!previous || now <= previous.at) return null;
+  const seconds = (now - previous.at) / 1000;
+  const rxBps = Math.max(0, ((counters.rx - previous.rx) * 8) / seconds);
+  const txBps = Math.max(0, ((counters.tx - previous.tx) * 8) / seconds);
+  return { rxBps: Math.round(rxBps), txBps: Math.round(txBps) };
+}
+
+/** The hottest CPU thermal zone under /sys (millidegrees), or null where there is none. */
+function readTemp(): number | null {
+  const roots = [`${HOST_ROOT}/sys/class/thermal`, "/sys/class/thermal"];
+  for (const root of roots) {
+    let zones: string[];
+    try {
+      zones = fs.readdirSync(root);
+    } catch {
+      continue;
+    }
+    let hottest: number | null = null;
+    for (const zone of zones) {
+      if (!zone.startsWith("thermal_zone")) continue;
+      try {
+        const milli = Number(fs.readFileSync(`${root}/${zone}/temp`, "utf8").trim());
+        if (!Number.isFinite(milli) || milli <= 0) continue;
+        // The maximum over zones prefers the hottest sensor (the CPU package, where present).
+        const celsius = milli / 1000;
+        if (hottest === null || celsius > hottest) hottest = celsius;
+      } catch {
+        // A zone that vanished mid-read is simply skipped.
+      }
+    }
+    if (hottest !== null) return Math.round(hottest * 10) / 10;
+  }
+  return null;
 }
 
 export function readSystemMetrics(): SystemMetrics {
@@ -199,5 +276,7 @@ export function readSystemMetrics(): SystemMetrics {
     load15: load[2] ?? 0,
     uptime: os.uptime(),
     cpus: os.cpus().length,
+    network: readNetwork(),
+    tempC: readTemp(),
   };
 }

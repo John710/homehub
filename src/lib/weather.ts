@@ -19,6 +19,16 @@ export type WeatherCondition =
 
 export type WeatherSource = "openmeteo" | "homeassistant";
 
+/** One hour of the hourly forecast (the next 24 hours, when the source offers it). */
+export interface WeatherHour {
+  /** "YYYY-MM-DDTHH:00" in the place's time. */
+  time: string;
+  temperature: number | null;
+  condition: WeatherCondition;
+  /** Chance of precipitation, %; null when the source does not say. */
+  precipProbability: number | null;
+}
+
 /** One day of the forecast. */
 export interface WeatherDay {
   /** "YYYY-MM-DD". */
@@ -44,6 +54,8 @@ export interface WeatherNow {
   /** When the reading was taken ("ISO"), when the source says it. */
   updatedAt: string | null;
   forecast: WeatherDay[];
+  /** The next hours, when the source offers an hourly forecast. */
+  hourly?: WeatherHour[];
 }
 
 /** The WMO weather codes Open-Meteo uses. */

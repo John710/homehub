@@ -1,7 +1,9 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 
 export interface BirthdayItem {
   id: string;
@@ -42,6 +44,7 @@ export function BirthdayList({
   showTitle = true,
   origin = "",
   icon,
+  onRefresh,
 }: {
   items: BirthdayItem[];
   title?: string;
@@ -49,8 +52,22 @@ export function BirthdayList({
   showTitle?: boolean;
   origin?: string;
   icon?: string;
+  /** Re-reads the list (the caption's refresh button). */
+  onRefresh?: () => Promise<void> | void;
 }) {
   const t = useTranslations();
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    if (!onRefresh || busy) return;
+    setBusy(true);
+    try {
+      await onRefresh();
+    } catch {
+      // A refresh press stays quiet; the next load shows the real state.
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const dayLabel = (inDays: number) => {
     if (inDays <= 0) return t("birthdays.today");
@@ -69,9 +86,21 @@ export function BirthdayList({
         <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
           {icon && (
             // biome-ignore lint/performance/noImgElement: our route serves the icon
-            <img src={icon} alt="" className="size-4" />
+            <img src={icon} alt="" className="size-4 shrink-0" />
           )}
-          {title}
+          <span className="min-w-0 flex-1 truncate">{title}</span>
+          {onRefresh && (
+            <Tooltip label={t("common.refresh")} className="shrink-0">
+              <button
+                type="button"
+                aria-label={t("common.refresh")}
+                className="widget-no-drag flex size-5 items-center justify-center rounded-full hover:bg-base-200"
+                onClick={() => void refresh()}
+              >
+                <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
+              </button>
+            </Tooltip>
+          )}
         </p>
       )}
       <ul className="hh-links flex flex-1 flex-col gap-0.5 overflow-auto">

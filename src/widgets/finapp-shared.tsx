@@ -19,6 +19,7 @@ import {
   FileText,
   PiggyBank,
   Plus,
+  RefreshCw,
   Scale,
   Tag,
   Wallet,
@@ -37,6 +38,7 @@ import {
 } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { matchServiceIcon } from "@/lib/service-icons";
+import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 export interface FinappSummary {
   base_currency: string;
@@ -133,8 +135,27 @@ export function useFinappSummary(connectionId: string) {
 }
 
 /** The widget header, as in the familee widget: the mark and the caption in small uppercase. */
-export function BrandHeader({ title }: { title: string }) {
+export function BrandHeader({
+  title,
+  onRefresh,
+}: {
+  title: string;
+  onRefresh?: () => Promise<void> | void;
+}) {
+  const t = useTranslations();
   const icon = matchServiceIcon("finapp");
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    if (!onRefresh || busy) return;
+    setBusy(true);
+    try {
+      await onRefresh();
+    } catch {
+      // The widget's own error state says what failed; a refresh press stays quiet.
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <p className="flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
       {icon ? (
@@ -143,7 +164,19 @@ export function BrandHeader({ title }: { title: string }) {
       ) : (
         <Wallet className="size-4 shrink-0" />
       )}
-      <span className="truncate">{title}</span>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {onRefresh && (
+        <Tooltip label={t("common.refresh")} className="shrink-0">
+          <button
+            type="button"
+            aria-label={t("common.refresh")}
+            className="widget-no-drag flex size-5 items-center justify-center rounded-full hover:bg-base-200"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
+          </button>
+        </Tooltip>
+      )}
     </p>
   );
 }
@@ -170,15 +203,9 @@ export function StateMessage({ icon, children }: { icon: ReactNode; children: Re
   );
 }
 
-/** The loading state: a spinner over the caption. */
+/** The loading state: skeleton blocks where the numbers will land. */
 export function LoadingState() {
-  const t = useTranslations();
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-3">
-      <span className="loading loading-spinner loading-md text-primary" aria-hidden />
-      <span className="text-base-content/60 text-sm">{t("finapp.loading")}</span>
-    </div>
-  );
+  return <WidgetSkeleton rows={4} />;
 }
 
 /** What a standalone block widget shows when its list is empty. */
@@ -264,6 +291,42 @@ export function BalanceBlock({
           {t("finapp.accountsCount", { count: data.accounts.length })}
         </span>
       )}
+    </div>
+  );
+}
+
+/** The accounts, each with its own balance in its own currency. */
+export function AccountsBlock({
+  data,
+  heading = true,
+}: {
+  data: FinappSummary;
+  heading?: boolean;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  if (data.accounts.length === 0) return heading ? null : <EmptyNote />;
+  return (
+    <div className="flex flex-col gap-1">
+      {heading && (
+        <SectionHeader icon={<Wallet className="size-3.5" />}>{t("finapp.accounts")}</SectionHeader>
+      )}
+      <ul className="flex flex-col">
+        {data.accounts.map((account) => (
+          <li
+            key={account.id}
+            className="flex items-center gap-2 rounded-field px-1.5 py-1 hover:bg-base-200/60"
+          >
+            <span className="min-w-0 flex-1 truncate text-sm">{account.name}</span>
+            <span className="shrink-0 rounded-full bg-base-200 px-1.5 py-0.5 font-medium text-[10px] text-base-content/60 uppercase">
+              {account.currency}
+            </span>
+            <span className="shrink-0 font-medium text-sm tabular-nums">
+              {makeMoney(locale, account.currency)(account.balance)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -608,6 +671,7 @@ export function FinappAddForm({
   data,
   money,
   onSaved,
+  onRefresh,
 }: {
   connectionId: string;
   title: string;
@@ -616,6 +680,8 @@ export function FinappAddForm({
   data: FinappSummary | null;
   money: MoneyFormat;
   onSaved: () => Promise<void> | void;
+  /** Re-reads the summary (the caption's refresh button); the account balances follow. */
+  onRefresh?: () => Promise<void> | void;
 }) {
   const t = useTranslations();
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -680,7 +746,7 @@ export function FinappAddForm({
 
   return (
     <form onSubmit={submit} className="flex h-full flex-col gap-2 overflow-auto p-2">
-      {showTitle && <BrandHeader title={title || t("finapp.addTitle")} />}
+      {showTitle && <BrandHeader title={title || t("finapp.addTitle")} onRefresh={onRefresh} />}
 
       {/* A segmented expense/income switch instead of a select: the two kinds are the whole form. */}
       <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-box bg-base-200 p-1">

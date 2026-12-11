@@ -4,13 +4,15 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
-import { connectionJson } from "@/lib/connection-http";
+import { connectionJson, connectionRaw } from "@/lib/connection-http";
 import {
   computeStats,
   type DockerStats,
+  demuxDockerLogs,
   normalizeContainer,
   type RawContainer,
 } from "@/lib/docker";
+import { HttpError } from "@/lib/http";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
@@ -62,4 +64,18 @@ export function containerAction(
 
 export function dockerVersion(conn: ConnectionRow) {
   return dockerRequest<{ Version?: string; ApiVersion?: string }>(conn, "/version");
+}
+
+/** The last lines of a container's logs, demultiplexed to plain text. */
+export async function containerLogs(conn: ConnectionRow, id: string, tail = 100): Promise<string> {
+  const res = await connectionRaw(
+    conn,
+    `/containers/${id}/logs?stdout=1&stderr=1&tail=${tail}`,
+    "GET",
+    DEFAULT_MAX_BYTES,
+  );
+  if (res.status >= 400) {
+    throw new HttpError(res.status === 404 ? 404 : 502, `HTTP ${res.status}`);
+  }
+  return demuxDockerLogs(res.body);
 }

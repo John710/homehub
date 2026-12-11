@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeStats, normalizeContainer } from "@/lib/docker";
+import { computeStats, demuxDockerLogs, normalizeContainer } from "@/lib/docker";
 
 describe("normalizeContainer", () => {
   it("strips the slash from the name and maps ports", () => {
@@ -44,5 +44,27 @@ describe("computeStats", () => {
     const stats = computeStats({});
     assert.equal(stats.cpuPercent, 0);
     assert.equal(stats.memPercent, 0);
+  });
+});
+
+describe("demuxDockerLogs", () => {
+  function frame(type: number, text: string): Uint8Array {
+    const payload = new TextEncoder().encode(text);
+    const header = new Uint8Array(8);
+    header[0] = type;
+    header[7] = payload.length;
+    const out = new Uint8Array(8 + payload.length);
+    out.set(header, 0);
+    out.set(payload, 8);
+    return out;
+  }
+
+  it("strips the frame headers from a multiplexed stream", () => {
+    const stream = new Uint8Array([...frame(1, "hello\n"), ...frame(2, "oops\n")]);
+    assert.equal(demuxDockerLogs(stream), "hello\noops\n");
+  });
+
+  it("passes a plain (TTY) stream through untouched", () => {
+    assert.equal(demuxDockerLogs(new TextEncoder().encode("plain log\n")), "plain log\n");
   });
 });

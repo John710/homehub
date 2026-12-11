@@ -19,6 +19,8 @@ describe("home assistant service allowlist", () => {
     assert.equal(isHaControlService("lock", "unlock"), true);
     assert.equal(isHaControlService("vacuum", "return_to_base"), true);
     assert.equal(isHaControlService("light", "toggle"), true);
+    assert.equal(isHaControlService("fan", "set_preset_mode"), true);
+    assert.equal(isHaControlService("climate", "set_fan_mode"), true);
   });
 
   it("refuses services outside the domain, and unknown domains", () => {

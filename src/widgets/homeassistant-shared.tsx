@@ -29,6 +29,7 @@ import {
   MousePointerClick,
   Music,
   Power,
+  RefreshCw,
   ScrollText,
   Siren,
   Sparkles,
@@ -37,7 +38,9 @@ import {
   Wind,
   Zap,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 
 export interface HaEntity {
   entityId: string;
@@ -56,10 +59,12 @@ const POLL_MS = 10_000;
 export function useHaEntities(connectionId: string, ids: string) {
   const [entities, setEntities] = useState<HaEntity[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!connectionId || !ids) {
       setEntities([]);
+      setLoading(false);
       return;
     }
     try {
@@ -81,6 +86,8 @@ export function useHaEntities(connectionId: string, ids: string) {
       );
     } catch {
       setError("error");
+    } finally {
+      setLoading(false);
     }
   }, [connectionId, ids]);
 
@@ -90,7 +97,7 @@ export function useHaEntities(connectionId: string, ids: string) {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  return { entities, error, load };
+  return { entities, error, loading, load };
 }
 
 /** One allowlisted service call on an entity ("media_play", "set_temperature" with data, …). */
@@ -242,12 +249,47 @@ export function DomainIcon({
 }
 
 /** The caption above the entities, with the mark of Home Assistant (as the familee widget). */
-export function HaCaption({ title, showTitle = true }: { title: string; showTitle?: boolean }) {
+export function HaCaption({
+  title,
+  showTitle = true,
+  onRefresh,
+}: {
+  title: string;
+  showTitle?: boolean;
+  onRefresh?: () => Promise<void> | void;
+}) {
+  const t = useTranslations();
+  const [busy, setBusy] = useState(false);
   if (!showTitle) return null;
+
+  const refresh = async () => {
+    if (!onRefresh || busy) return;
+    setBusy(true);
+    try {
+      await onRefresh();
+    } catch {
+      // A refresh press stays quiet; the next poll shows the real state.
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <p className="flex shrink-0 items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
       <House className="size-4 shrink-0" aria-hidden="true" />
-      <span className="truncate">{title}</span>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {onRefresh && (
+        <Tooltip label={t("common.refresh")} className="shrink-0">
+          <button
+            type="button"
+            aria-label={t("common.refresh")}
+            className="widget-no-drag flex size-5 items-center justify-center rounded-full hover:bg-base-200"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
+          </button>
+        </Tooltip>
+      )}
     </p>
   );
 }
@@ -301,7 +343,13 @@ export function HaSlider({
 }
 
 /** A bare mini-chart for a list row: just the line, scaled to its own data. */
-export function MiniSpark({ points }: { points: number[] }) {
+export function MiniSpark({
+  points,
+  className = "h-6 w-20 shrink-0 text-primary",
+}: {
+  points: number[];
+  className?: string;
+}) {
   if (points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -314,12 +362,7 @@ export function MiniSpark({ points }: { points: number[] }) {
     )
     .join(" ");
   return (
-    <svg
-      viewBox="0 0 100 30"
-      className="h-6 w-20 shrink-0 text-primary"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 100 30" className={className} preserveAspectRatio="none" aria-hidden="true">
       <polyline
         points={line}
         fill="none"

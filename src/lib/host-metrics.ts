@@ -27,6 +27,10 @@ export interface HostMetrics {
   load15: number;
   uptime: number;
   cpus: number;
+  /** Network throughput when the agent reports it, else null (older agents do not). */
+  network: { rxBps: number; txBps: number } | null;
+  /** CPU temperature when the agent reports it, else null. */
+  tempC: number | null;
 }
 
 function num(value: unknown): number {
@@ -65,6 +69,14 @@ export async function fetchHostMetrics(conn: ConnectionRow): Promise<HostMetrics
     load15: num(raw?.load15),
     uptime: num(raw?.uptime),
     cpus: num(raw?.cpus),
+    network:
+      raw?.network && typeof raw.network === "object"
+        ? {
+            rxBps: num((raw.network as Record<string, unknown>).rxBps),
+            txBps: num((raw.network as Record<string, unknown>).txBps),
+          }
+        : null,
+    tempC: typeof raw?.tempC === "number" && Number.isFinite(raw.tempC) ? raw.tempC : null,
   };
 }
 

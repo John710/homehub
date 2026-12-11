@@ -4,6 +4,7 @@ import { z } from "zod";
 export const WIDGET_TYPES = [
   "link",
   "note",
+  "checklist",
   "clock",
   "status",
   "container",
@@ -15,6 +16,7 @@ export const WIDGET_TYPES = [
   "homeassistant-camera",
   "weather",
   "finapp-balance",
+  "finapp-accounts",
   "finapp-month",
   "finapp-categories",
   "finapp-budgets",
@@ -30,12 +32,21 @@ export function isWidgetType(value: unknown): value is WidgetType {
 }
 
 /** The host metrics the "System" widget can show, in the order they are laid out. */
-export const SYSTEM_METRICS = ["cpu", "memory", "disk", "load", "uptime"] as const;
+export const SYSTEM_METRICS = [
+  "cpu",
+  "memory",
+  "disk",
+  "load",
+  "uptime",
+  "network",
+  "temp",
+] as const;
 export type SystemMetric = (typeof SYSTEM_METRICS)[number];
 
 /** The finapp blocks, in the order the standalone widgets offer them. */
 export const FINAPP_METRICS = [
   "balance",
+  "accounts",
   "month",
   "categories",
   "budgets",
@@ -47,6 +58,7 @@ export type FinappMetric = (typeof FINAPP_METRICS)[number];
 /** The standalone finapp widget types, in the order the picker offers them inside the group. */
 export const FINAPP_WIDGET_TYPES = [
   "finapp-balance",
+  "finapp-accounts",
   "finapp-month",
   "finapp-categories",
   "finapp-budgets",
@@ -109,12 +121,16 @@ export const configSchemas = {
   link: z.object({
     /** A caption above the buttons, with the mark of the project, as in the familee widget. */
     title: z.string().trim().max(120).optional(),
+    /** The caption above the buttons: shown unless the owner turned it off (absent means shown). */
+    showTitle: z.boolean().optional(),
     links: z
       .array(
         z.object({
           url: httpUrl,
           title: z.string().trim().max(120).optional(),
           icon: z.string().trim().max(64).optional(),
+          /** A subheading grouping this link with the ones that share it (absent = ungrouped). */
+          group: z.string().trim().max(120).optional(),
         }),
       )
       .min(1)
@@ -123,12 +139,30 @@ export const configSchemas = {
     view: z.enum(["cards", "list", "icons"]).default("cards"),
   }),
   note: z.object({
+    /** Light markdown text (bold, italic, code, links, lists, headings). */
     text: z.string().max(4000),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  checklist: z.object({
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    items: z
+      .array(
+        z.object({
+          text: z.string().trim().max(300),
+          done: z.boolean().default(false),
+        }),
+      )
+      .max(100)
+      .default([]),
   }),
   clock: z.object({
     tz: z.string().trim().max(64).optional(),
     format: z.enum(["24", "12"]).optional(),
     view: z.enum(["digital", "analog"]).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
   }),
   status: z.object({
     /** checks: a list of addresses · service: one service through a connection · response: raw. */
@@ -152,9 +186,16 @@ export const configSchemas = {
     label: z.string().trim().max(120).optional(),
     method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
     expectStatus: z.number().int().min(100).max(599).optional(),
+    /** response: the JSON path whose value is shown (dot notation, e.g. "data.temp"); empty = raw. */
+    jsonPath: z.string().trim().max(200).optional(),
+    /** The caption above the widget (the "label" above keeps its per-mode meaning). */
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
   }),
   container: z.object({
     connectionId: z.string().trim().min(1).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
     mode: z.enum(["single", "grid"]).default("single"),
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     items: z
@@ -175,6 +216,10 @@ export const configSchemas = {
     metrics: z.array(z.enum(SYSTEM_METRICS)).default([...SYSTEM_METRICS]),
     /** The host to show: empty is the local host, otherwise an agent connection id. */
     connectionId: z.string().trim().max(64).optional(),
+    /** Several hosts to show stacked, each entry a connection id ("" is the local host). */
+    connectionIds: z.array(z.string().trim().max(64)).max(10).default([]),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
   }),
   familee: z.object({
     connectionId: z.string().trim().min(1).optional(),
@@ -191,14 +236,20 @@ export const configSchemas = {
     entity: haEntityId,
     resources: z.enum(["numbers", "charts"]).default("numbers"),
   }),
-  /** Several entities as rows; sensors may carry a mini-chart. */
+  /** Several entities as rows; sensors may carry a mini-chart, rows may group by domain kind. */
   "homeassistant-list": z.object({
     ...haWidgetBase,
     entities: haEntities,
     resources: z.enum(["numbers", "charts"]).default("numbers"),
+    groupByDomain: z.boolean().optional(),
   }),
-  /** Several entities as tiles, tinted by their state. */
-  "homeassistant-icons": z.object({ ...haWidgetBase, entities: haEntities }),
+  /** Several entities as tiles, tinted by their state; sensors may carry a mini-chart. */
+  "homeassistant-icons": z.object({
+    ...haWidgetBase,
+    entities: haEntities,
+    resources: z.enum(["numbers", "charts"]).default("numbers"),
+    groupByDomain: z.boolean().optional(),
+  }),
   /** One camera's snapshot, refreshed on a timer. */
   "homeassistant-camera": z.object({ ...haWidgetBase, entity: haEntityId }),
   weather: z.object({
@@ -212,8 +263,12 @@ export const configSchemas = {
     connectionId: z.string().trim().max(64).optional(),
     entityId: z.string().trim().max(255).optional(),
     title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** The temperature unit to display: Celsius or Fahrenheit (wind follows it). */
+    unit: z.enum(["c", "f"]).default("c"),
   }),
   "finapp-balance": finappBlockConfig,
+  "finapp-accounts": finappBlockConfig,
   "finapp-month": finappBlockConfig,
   "finapp-categories": finappBlockConfig,
   "finapp-budgets": finappBlockConfig,
@@ -265,7 +320,9 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "link":
       return { links: [{ url: "", title: "", icon: "" }], view: "cards" };
     case "note":
-      return { text: "" };
+      return { text: "", showTitle: true };
+    case "checklist":
+      return { items: [{ text: "", done: false }], showTitle: true };
     case "clock":
       return { format: "24", view: "digital" };
     case "status":
@@ -284,10 +341,11 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "homeassistant-list":
       return { connectionId: "", entities: [], resources: "numbers", showTitle: true };
     case "homeassistant-icons":
-      return { connectionId: "", entities: [], showTitle: true };
+      return { connectionId: "", entities: [], resources: "numbers", showTitle: true };
     case "weather":
       return { source: "openmeteo", view: "large" };
     case "finapp-balance":
+    case "finapp-accounts":
     case "finapp-month":
     case "finapp-categories":
     case "finapp-budgets":

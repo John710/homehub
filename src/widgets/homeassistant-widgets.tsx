@@ -58,6 +58,7 @@ import {
   useHaEntities,
 } from "@/widgets/homeassistant-shared";
 import { Sparkline } from "@/widgets/sparkline";
+import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 type Translator = ReturnType<typeof useTranslations>;
 
@@ -198,6 +199,8 @@ function reading(entity: HaEntity, t: Translator, locale: string): string {
       const percentage = numAttr(entity, "percentage");
       return percentage !== null ? `${Math.round(percentage)}%` : t("homeassistant.on");
     }
+    case "camera":
+      return entity.state === "idle" ? t("homeassistant.idle") : entity.state;
     case "light": {
       if (!isOnState(entity.state)) return t("homeassistant.off");
       const brightness = numAttr(entity, "brightness");
@@ -230,7 +233,8 @@ function useWidgetConfig(config: Record<string, unknown>) {
     [config.entities],
   );
   const resources = config.resources === "charts" ? "charts" : "numbers";
-  return { connectionId, title, showTitle, entity, entities, resources };
+  const groupByDomain = config.groupByDomain === true;
+  return { connectionId, title, showTitle, entity, entities, resources, groupByDomain };
 }
 
 // ── One control entity, shown large ────────────────────────────────────────────────────────────
@@ -240,7 +244,7 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
   const t = useTranslations();
   const locale = useLocale();
   const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
-  const { entities, error, load } = useHaEntities(connectionId, entityId);
+  const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
   const [pending, setPending] = useState(false);
   const entity = entities[0] ?? null;
 
@@ -262,7 +266,23 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
 
   if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
   if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
-  if (!entity) return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (!entity) {
+    if (loading) {
+      return (
+        <div className="flex h-full flex-col gap-1">
+          <HaCaption
+            title={title || t("widgetType.homeassistant-switch")}
+            showTitle={showTitle}
+            onRefresh={load}
+          />
+          <div className="min-h-0 flex-1">
+            <WidgetSkeleton rows={3} />
+          </div>
+        </div>
+      );
+    }
+    return <Centered>{t("homeassistant.empty")}</Centered>;
+  }
 
   const unavailable = isUnavailable(entity);
   const on = isOnState(entity.state);
@@ -327,6 +347,26 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
         }
       }
       if (entity.domain === "fan") {
+        const presets = strListAttr(entity, "preset_modes");
+        if (presets.length > 0) {
+          extras.push(
+            <select
+              aria-label={entity.name}
+              className="select select-sm w-full"
+              value={strAttr(entity, "preset_mode") ?? ""}
+              disabled={disabled}
+              onChange={(event) =>
+                void call("set_preset_mode", { preset_mode: event.target.value })
+              }
+            >
+              {presets.map((preset) => (
+                <option key={preset} value={preset}>
+                  {preset}
+                </option>
+              ))}
+            </select>,
+          );
+        }
         const percentage = numAttr(entity, "percentage");
         if (percentage !== null) {
           extras.push(
@@ -427,6 +467,7 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
           entity.domain === "climate" ? "hvac_modes" : "operation_list",
         );
         const modeKey = entity.domain === "climate" ? "hvac_mode" : "operation_mode";
+        const fanModes = entity.domain === "climate" ? strListAttr(entity, "fan_modes") : [];
         const setTarget = (value: number) => {
           const clamped = Math.min(max, Math.max(min, Math.round(value * 100) / 100));
           void call("set_temperature", { temperature: clamped });
@@ -484,6 +525,21 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
                 {modes.map((mode) => (
                   <option key={mode} value={mode}>
                     {entity.domain === "climate" ? hvacLabel(mode, t) : mode}
+                  </option>
+                ))}
+              </select>
+            )}
+            {fanModes.length > 1 && (
+              <select
+                aria-label={t("homeassistant.fanOnly")}
+                className="select select-sm w-auto max-w-44"
+                value={strAttr(entity, "fan_mode") ?? ""}
+                disabled={disabled}
+                onChange={(event) => void call("set_fan_mode", { fan_mode: event.target.value })}
+              >
+                {fanModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode}
                   </option>
                 ))}
               </select>
@@ -675,7 +731,11 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
 
   return (
     <div className="flex h-full flex-col gap-1 p-2">
-      <HaCaption title={title || t("widgetType.homeassistant-switch")} showTitle={showTitle} />
+      <HaCaption
+        title={title || t("widgetType.homeassistant-switch")}
+        showTitle={showTitle}
+        onRefresh={load}
+      />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto">
         <Tooltip label={entity.entityId}>
           <span className="max-w-full truncate text-base-content/60 text-sm">{entity.name}</span>
@@ -702,7 +762,7 @@ export function HaSensorWidget({ config }: { config: Record<string, unknown> }) 
   const t = useTranslations();
   const locale = useLocale();
   const { connectionId, title, showTitle, entity: entityId, resources } = useWidgetConfig(config);
-  const { entities, error } = useHaEntities(connectionId, entityId);
+  const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
   const [history, setHistory] = useState<number[]>([]);
   const entity = entities[0] ?? null;
 
@@ -733,11 +793,31 @@ export function HaSensorWidget({ config }: { config: Record<string, unknown> }) 
 
   if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
   if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
-  if (!entity) return <Centered>{t("homeassistant.empty")}</Centered>;
+  if (!entity) {
+    if (loading) {
+      return (
+        <div className="flex h-full flex-col gap-1">
+          <HaCaption
+            title={title || t("widgetType.homeassistant-sensor")}
+            showTitle={showTitle}
+            onRefresh={load}
+          />
+          <div className="min-h-0 flex-1">
+            <WidgetSkeleton rows={3} />
+          </div>
+        </div>
+      );
+    }
+    return <Centered>{t("homeassistant.empty")}</Centered>;
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1 p-2">
-      <HaCaption title={title || t("widgetType.homeassistant-sensor")} showTitle={showTitle} />
+      <HaCaption
+        title={title || t("widgetType.homeassistant-sensor")}
+        showTitle={showTitle}
+        onRefresh={load}
+      />
       <Tooltip label={entity.entityId}>
         <span className="max-w-full shrink-0 truncate text-center text-base-content/60 text-sm">
           {entity.name}
@@ -766,46 +846,76 @@ export function HaSensorWidget({ config }: { config: Record<string, unknown> }) 
   );
 }
 
-// ── Several entities as rows ───────────────────────────────────────────────────────────────────
+/** The domain kinds the list and tiles can group by, in display order (labels are message keys). */
+const DOMAIN_GROUPS: Array<{ key: string; labelKey: string; domains: string[] }> = [
+  {
+    key: "power",
+    labelKey: "homeassistant.groupPower",
+    domains: ["switch", "light", "input_boolean", "fan", "siren"],
+  },
+  {
+    key: "climate",
+    labelKey: "homeassistant.groupClimate",
+    domains: ["climate", "water_heater", "humidifier"],
+  },
+  { key: "covers", labelKey: "homeassistant.groupCovers", domains: ["cover", "valve"] },
+  { key: "media", labelKey: "homeassistant.groupMedia", domains: ["media_player"] },
+  { key: "locks", labelKey: "homeassistant.groupLocks", domains: ["lock"] },
+  {
+    key: "scenes",
+    labelKey: "homeassistant.groupScenes",
+    domains: ["scene", "script", "button", "automation"],
+  },
+  {
+    key: "sensors",
+    labelKey: "homeassistant.groupSensors",
+    domains: ["sensor", "binary_sensor", "device_tracker"],
+  },
+  {
+    key: "controls",
+    labelKey: "homeassistant.groupControls",
+    domains: ["input_select", "select", "number", "input_number"],
+  },
+  { key: "vacuums", labelKey: "homeassistant.groupVacuum", domains: ["vacuum"] },
+  { key: "cameras", labelKey: "homeassistant.groupCameras", domains: ["camera"] },
+];
 
-/** The "homeassistant-list" widget: rows with a small control, sensors optionally with a mini-chart. */
-export function HaListWidget({ config }: { config: Record<string, unknown> }) {
-  const t = useTranslations();
-  const locale = useLocale();
-  const {
-    connectionId,
-    title,
-    showTitle,
-    entities: configEntities,
-    resources,
-  } = useWidgetConfig(config);
-  const ids = configEntities.join(",");
-  const { entities, error, load } = useHaEntities(connectionId, ids);
-  const [pending, setPending] = useState<string | null>(null);
+interface EntitySection {
+  key: string;
+  label: string;
+  entities: HaEntity[];
+}
+
+/** Splits entities into their domain-kind sections, in group order (unknown domains last, by name). */
+function groupSections(entities: HaEntity[], t: Translator): EntitySection[] {
+  const byKey = new Map<string, EntitySection>();
+  for (const entity of entities) {
+    const group = DOMAIN_GROUPS.find((candidate) => candidate.domains.includes(entity.domain));
+    const key = group?.key ?? entity.domain;
+    let section = byKey.get(key);
+    if (!section) {
+      section = { key, label: group ? t(group.labelKey) : entity.domain, entities: [] };
+      byKey.set(key, section);
+    }
+    section.entities.push(entity);
+  }
+  const order = (key: string) => {
+    const index = DOMAIN_GROUPS.findIndex((group) => group.key === key);
+    return index === -1 ? DOMAIN_GROUPS.length : index;
+  };
+  return [...byKey.values()].sort((a, b) => order(a.key) - order(b.key));
+}
+
+/** The batched histories of the numeric sensors among `entities`, refreshed every five minutes. */
+function useHaSeries(connectionId: string, entities: HaEntity[], enabled: boolean) {
   const [series, setSeries] = useState<Record<string, number[]>>({});
-
-  const call = useCallback(
-    async (entity: HaEntity, service: string, data?: Record<string, string | number | boolean>) => {
-      setPending(entity.entityId);
-      try {
-        await callHaService(connectionId, entity.entityId, service, data);
-        await load();
-      } catch {
-        // The next poll shows the real state.
-      } finally {
-        setPending(null);
-      }
-    },
-    [connectionId, load],
-  );
-
-  // The mini-charts: one batched history call for the numeric sensors, refreshed every five minutes.
   const sensorIds = entities
     .filter((entity) => entity.domain === "sensor")
     .map((entity) => entity.entityId)
     .join(",");
+
   useEffect(() => {
-    if (resources !== "charts" || !connectionId || !sensorIds) {
+    if (!enabled || !connectionId || !sensorIds) {
       setSeries({});
       return;
     }
@@ -832,11 +942,62 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
       active = false;
       window.clearInterval(timer);
     };
-  }, [resources, connectionId, sensorIds]);
+  }, [enabled, connectionId, sensorIds]);
+
+  return series;
+}
+
+// ── Several entities as rows ───────────────────────────────────────────────────────────────────
+
+/** The "homeassistant-list" widget: rows with a small control, sensors optionally with a mini-chart. */
+export function HaListWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entities: configEntities,
+    resources,
+    groupByDomain,
+  } = useWidgetConfig(config);
+  const ids = configEntities.join(",");
+  const { entities, error, loading, load } = useHaEntities(connectionId, ids);
+  const [pending, setPending] = useState<string | null>(null);
+  const series = useHaSeries(connectionId, entities, resources === "charts");
+
+  const call = useCallback(
+    async (entity: HaEntity, service: string, data?: Record<string, string | number | boolean>) => {
+      setPending(entity.entityId);
+      try {
+        await callHaService(connectionId, entity.entityId, service, data);
+        await load();
+      } catch {
+        // The next poll shows the real state.
+      } finally {
+        setPending(null);
+      }
+    },
+    [connectionId, load],
+  );
 
   if (!connectionId || configEntities.length === 0)
     return <Centered>{t("homeassistant.empty")}</Centered>;
   if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (loading && entities.length === 0) {
+    return (
+      <div className="flex h-full flex-col gap-1">
+        <HaCaption
+          title={title || t("widgetType.homeassistant-list")}
+          showTitle={showTitle}
+          onRefresh={load}
+        />
+        <div className="min-h-0 flex-1">
+          <WidgetSkeleton rows={4} />
+        </div>
+      </div>
+    );
+  }
 
   const rowControl = (entity: HaEntity): ReactNode => {
     const unavailable = isUnavailable(entity);
@@ -970,35 +1131,52 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
     );
   };
 
+  const rowFor = (entity: HaEntity) => {
+    const unavailable = isUnavailable(entity);
+    const on = isOnState(entity.state);
+    const points = series[entity.entityId] ?? [];
+    return (
+      <li key={entity.entityId} className="flex items-center gap-2 rounded-field px-1 py-1">
+        {isToggleDomain(entity.domain) ? (
+          <span
+            className={`inline-block size-2.5 shrink-0 rounded-full ${
+              unavailable ? "bg-error" : on ? "bg-success" : "bg-base-content/30"
+            }`}
+            aria-hidden
+          />
+        ) : (
+          <DomainIcon entity={entity} className="size-4 shrink-0 text-base-content/45" />
+        )}
+        <Tooltip label={entity.entityId} className="min-w-0 flex-1">
+          <span className="block truncate text-sm">{entity.name}</span>
+        </Tooltip>
+        {resources === "charts" && <MiniSpark points={points} />}
+        {rowControl(entity)}
+      </li>
+    );
+  };
+
   return (
     <div className="flex h-full flex-col gap-1">
-      <HaCaption title={title || t("widgetType.homeassistant-list")} showTitle={showTitle} />
-      <ul className="hh-links flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto">
-        {entities.map((entity) => {
-          const unavailable = isUnavailable(entity);
-          const on = isOnState(entity.state);
-          const points = series[entity.entityId] ?? [];
-          return (
-            <li key={entity.entityId} className="flex items-center gap-2 rounded-field px-1 py-1">
-              {isToggleDomain(entity.domain) ? (
-                <span
-                  className={`inline-block size-2.5 shrink-0 rounded-full ${
-                    unavailable ? "bg-error" : on ? "bg-success" : "bg-base-content/30"
-                  }`}
-                  aria-hidden
-                />
-              ) : (
-                <DomainIcon entity={entity} className="size-4 shrink-0 text-base-content/45" />
-              )}
-              <Tooltip label={entity.entityId} className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{entity.name}</span>
-              </Tooltip>
-              {resources === "charts" && <MiniSpark points={points} />}
-              {rowControl(entity)}
-            </li>
-          );
-        })}
-      </ul>
+      <HaCaption
+        title={title || t("widgetType.homeassistant-list")}
+        showTitle={showTitle}
+        onRefresh={load}
+      />
+      <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
+        {groupByDomain ? (
+          groupSections(entities, t).map((section) => (
+            <div key={section.key} className="flex flex-col">
+              <p className="px-1 pt-1 font-medium text-[10px] text-base-content/45 uppercase tracking-wide">
+                {section.label}
+              </p>
+              <ul className="flex flex-col gap-0.5">{section.entities.map(rowFor)}</ul>
+            </div>
+          ))
+        ) : (
+          <ul className="flex flex-col gap-0.5">{entities.map(rowFor)}</ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -1036,10 +1214,26 @@ function tileTint(entity: HaEntity, t: Translator): { tile: string; icon: string
 export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
-  const { connectionId, title, showTitle, entities: configEntities } = useWidgetConfig(config);
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entities: configEntities,
+    resources,
+    groupByDomain,
+  } = useWidgetConfig(config);
   const ids = configEntities.join(",");
-  const { entities, error, load } = useHaEntities(connectionId, ids);
+  const { entities, error, loading, load } = useHaEntities(connectionId, ids);
   const [pending, setPending] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const [failedCameras, setFailedCameras] = useState<Record<string, boolean>>({});
+  const series = useHaSeries(connectionId, entities, resources === "charts");
+
+  // Camera snapshots refresh on the same half-minute cadence as the camera widget.
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((value) => value + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const call = useCallback(
     async (entity: HaEntity, service: string) => {
@@ -1059,6 +1253,20 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
   if (!connectionId || configEntities.length === 0)
     return <Centered>{t("homeassistant.empty")}</Centered>;
   if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (loading && entities.length === 0) {
+    return (
+      <div className="flex h-full flex-col gap-1">
+        <HaCaption
+          title={title || t("widgetType.homeassistant-icons")}
+          showTitle={showTitle}
+          onRefresh={load}
+        />
+        <div className="min-h-0 flex-1">
+          <WidgetSkeleton rows={4} />
+        </div>
+      </div>
+    );
+  }
 
   /** What a press on the tile does, per domain — or null when the tile is only a reading. */
   const pressService = (entity: HaEntity): string | null => {
@@ -1078,42 +1286,76 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
     }
   };
 
+  const tileFor = (entity: HaEntity) => {
+    const tint = tileTint(entity, t);
+    const unavailable = isUnavailable(entity);
+    const service = pressService(entity);
+    const points = series[entity.entityId] ?? [];
+    const isCamera = entity.domain === "camera" && !failedCameras[entity.entityId];
+    const tileClass = `widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center ${tint.tile} ${service && !tint.tile ? "hover:bg-base-200" : ""} ${service ? "cursor-pointer" : ""}`;
+    const inner = (
+      <>
+        <Tooltip label={entity.entityId} className="w-full">
+          <span className="block truncate text-xs">{entity.name}</span>
+        </Tooltip>
+        {isCamera ? (
+          // biome-ignore lint/performance/noImgElement: our own route serves the snapshot
+          <img
+            src={`/api/homeassistant/camera?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entity.entityId)}&t=${tick}`}
+            alt={entity.name}
+            className="h-12 w-full rounded-field object-cover"
+            onError={() => setFailedCameras((prev) => ({ ...prev, [entity.entityId]: true }))}
+          />
+        ) : (
+          <DomainIcon entity={entity} className={`size-7 shrink-0 ${tint.icon}`} />
+        )}
+        <span className="w-full truncate font-medium text-xs">{reading(entity, t, locale)}</span>
+        {resources === "charts" && entity.domain === "sensor" && (
+          <MiniSpark points={points} className="h-5 w-full text-primary" />
+        )}
+      </>
+    );
+    return service ? (
+      <button
+        key={entity.entityId}
+        type="button"
+        className={tileClass}
+        disabled={unavailable || pending === entity.entityId}
+        onClick={() => void call(entity, service)}
+      >
+        {inner}
+      </button>
+    ) : (
+      <div key={entity.entityId} className={tileClass}>
+        {inner}
+      </div>
+    );
+  };
+
+  const gridFor = (list: HaEntity[]) => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] content-start gap-1">
+      {list.map(tileFor)}
+    </div>
+  );
+
   return (
     <div className="flex h-full flex-col gap-1">
-      <HaCaption title={title || t("widgetType.homeassistant-icons")} showTitle={showTitle} />
-      <div className="hh-links grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(76px,1fr))] content-start gap-1 overflow-auto p-1">
-        {entities.map((entity) => {
-          const tint = tileTint(entity, t);
-          const unavailable = isUnavailable(entity);
-          const service = pressService(entity);
-          const tileClass = `widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center ${tint.tile} ${service && !tint.tile ? "hover:bg-base-200" : ""} ${service ? "cursor-pointer" : ""}`;
-          const inner = (
-            <>
-              <Tooltip label={entity.entityId} className="w-full">
-                <span className="block truncate text-xs">{entity.name}</span>
-              </Tooltip>
-              <DomainIcon entity={entity} className={`size-7 shrink-0 ${tint.icon}`} />
-              <span className="w-full truncate font-medium text-xs">
-                {reading(entity, t, locale)}
-              </span>
-            </>
-          );
-          return service ? (
-            <button
-              key={entity.entityId}
-              type="button"
-              className={tileClass}
-              disabled={unavailable || pending === entity.entityId}
-              onClick={() => void call(entity, service)}
-            >
-              {inner}
-            </button>
-          ) : (
-            <div key={entity.entityId} className={tileClass}>
-              {inner}
-            </div>
-          );
-        })}
+      <HaCaption
+        title={title || t("widgetType.homeassistant-icons")}
+        showTitle={showTitle}
+        onRefresh={load}
+      />
+      <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-1">
+        {groupByDomain
+          ? groupSections(entities, t).map((section) => (
+              <div key={section.key} className="flex flex-col gap-1">
+                <p className="px-1 font-medium text-[10px] text-base-content/45 uppercase tracking-wide">
+                  {section.label}
+                </p>
+                {gridFor(section.entities)}
+              </div>
+            ))
+          : gridFor(entities)}
       </div>
     </div>
   );
@@ -1141,7 +1383,11 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1 p-1">
-      <HaCaption title={title || t("widgetType.homeassistant-camera")} showTitle={showTitle} />
+      <HaCaption
+        title={title || t("widgetType.homeassistant-camera")}
+        showTitle={showTitle}
+        onRefresh={() => setTick((value) => value + 1)}
+      />
       {failed ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-box bg-base-200/60 p-3 text-center">
           <Camera className="size-8 text-base-content/40" />

@@ -1,9 +1,11 @@
 "use client";
 
+import { Clock as ClockIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
+import { WidgetCaption } from "@/widgets/widget-caption";
 
 /** Clock tick angles (12 ticks at 30°). The key is the angle itself, to avoid using the index. */
 const TICKS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
@@ -41,6 +43,15 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   const hour12 = config.format === "12";
   const view = config.view === "analog" ? "analog" : "digital";
   const city = cityFromZone(typeof config.tz === "string" ? config.tz : undefined);
+  const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
+  const caption = (
+    <WidgetCaption
+      icon={<ClockIcon className="size-4" aria-hidden="true" />}
+      title={title || t("widgetType.clock")}
+      showTitle={showTitle}
+    />
+  );
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -72,82 +83,85 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     const marker = hourPosition(dialIndex);
 
     return (
-      <Tooltip label={tooltip} className="block h-full w-full">
-        <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
-          {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
-          <svg
-            viewBox="0 0 100 100"
-            role="img"
-            aria-label={city || t("widgetType.clock")}
-            className="min-h-0 w-full flex-1"
-          >
-            <circle
-              cx="50"
-              cy="50"
-              r="48"
-              className="fill-base-200 stroke-base-300"
-              strokeWidth="1"
-            />
-            {TICKS.map((angle) =>
-              // The current hour's tick is replaced by a number.
-              angle === dialIndex * 30 ? null : (
-                <line
-                  key={angle}
-                  x1="50"
-                  y1="8"
-                  x2="50"
-                  y2="14"
-                  className={tickClass(angle)}
-                  strokeWidth="2"
-                  transform={`rotate(${angle} 50 50)`}
-                />
-              ),
-            )}
-            <text
-              x={marker.x}
-              y={marker.y}
-              textAnchor="middle"
-              dominantBaseline="central"
-              fontSize="11"
-              fontWeight="700"
-              className={numberClass(dialIndex)}
+      <div className="flex h-full flex-col">
+        {caption}
+        <Tooltip label={tooltip} className="block min-h-0 flex-1">
+          <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
+            {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
+            <svg
+              viewBox="0 0 100 100"
+              role="img"
+              aria-label={city || t("widgetType.clock")}
+              className="min-h-0 w-full flex-1"
             >
-              {hourNumber}
-            </text>
-            <line
-              x1="50"
-              y1="50"
-              x2="50"
-              y2="28"
-              className="stroke-base-content"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-              transform={`rotate(${hourAngle} 50 50)`}
-            />
-            <line
-              x1="50"
-              y1="50"
-              x2="50"
-              y2="18"
-              className="stroke-base-content"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              transform={`rotate(${minuteAngle} 50 50)`}
-            />
-            <line
-              x1="50"
-              y1="56"
-              x2="50"
-              y2="14"
-              className="stroke-primary"
-              strokeWidth="1"
-              strokeLinecap="round"
-              transform={`rotate(${secondAngle} 50 50)`}
-            />
-            <circle cx="50" cy="50" r="2.6" className="fill-primary" />
-          </svg>
-        </div>
-      </Tooltip>
+              <circle
+                cx="50"
+                cy="50"
+                r="48"
+                className="fill-base-200 stroke-base-300"
+                strokeWidth="1"
+              />
+              {TICKS.map((angle) =>
+                // The current hour's tick is replaced by a number.
+                angle === dialIndex * 30 ? null : (
+                  <line
+                    key={angle}
+                    x1="50"
+                    y1="8"
+                    x2="50"
+                    y2="14"
+                    className={tickClass(angle)}
+                    strokeWidth="2"
+                    transform={`rotate(${angle} 50 50)`}
+                  />
+                ),
+              )}
+              <text
+                x={marker.x}
+                y={marker.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize="11"
+                fontWeight="700"
+                className={numberClass(dialIndex)}
+              >
+                {hourNumber}
+              </text>
+              <line
+                x1="50"
+                y1="50"
+                x2="50"
+                y2="28"
+                className="stroke-base-content"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                transform={`rotate(${hourAngle} 50 50)`}
+              />
+              <line
+                x1="50"
+                y1="50"
+                x2="50"
+                y2="18"
+                className="stroke-base-content"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                transform={`rotate(${minuteAngle} 50 50)`}
+              />
+              <line
+                x1="50"
+                y1="56"
+                x2="50"
+                y2="14"
+                className="stroke-primary"
+                strokeWidth="1"
+                strokeLinecap="round"
+                transform={`rotate(${secondAngle} 50 50)`}
+              />
+              <circle cx="50" cy="50" r="2.6" className="fill-primary" />
+            </svg>
+          </div>
+        </Tooltip>
+      </div>
     );
   }
 
@@ -166,12 +180,15 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   }).format(now);
 
   return (
-    <Tooltip label={tooltip} className="block h-full w-full">
-      <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
-        {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
-        <span className="hh-clock-time font-semibold tabular-nums">{time}</span>
-        <span className="hh-clock-extra text-base-content/60 text-xs">{date}</span>
-      </div>
-    </Tooltip>
+    <div className="flex h-full flex-col">
+      {caption}
+      <Tooltip label={tooltip} className="block min-h-0 flex-1">
+        <div className="hh-clock flex h-full w-full flex-col items-center justify-center gap-1 p-1">
+          {city && <span className="hh-clock-extra text-base-content/60 text-xs">{city}</span>}
+          <span className="hh-clock-time font-semibold tabular-nums">{time}</span>
+          <span className="hh-clock-extra text-base-content/60 text-xs">{date}</span>
+        </div>
+      </Tooltip>
+    </div>
   );
 }

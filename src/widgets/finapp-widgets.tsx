@@ -12,6 +12,7 @@ import { CloudOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { FinappMetric } from "@/lib/widgets";
 import {
+  AccountsBlock,
   BalanceBlock,
   BrandHeader,
   BudgetsBlock,
@@ -39,7 +40,7 @@ function FinappBlockWidget({
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
-  const { data, error } = useFinappSummary(connectionId);
+  const { data, error, load } = useFinappSummary(connectionId);
 
   if (!connectionId) {
     return (
@@ -59,8 +60,9 @@ function FinappBlockWidget({
 
   return (
     <div className="flex h-full flex-col gap-2.5 overflow-auto p-2">
-      {showTitle && <BrandHeader title={title || t(`finapp.${metric}`)} />}
+      {showTitle && <BrandHeader title={title || t(`finapp.${metric}`)} onRefresh={load} />}
       {metric === "balance" && <BalanceBlock data={data} money={money} showLabel={false} />}
+      {metric === "accounts" && <AccountsBlock data={data} heading={false} />}
       {metric === "month" && <MonthBlock data={data} money={money} heading={false} />}
       {metric === "categories" && <CategoriesBlock data={data} money={money} heading={false} />}
       {metric === "budgets" && <BudgetsBlock data={data} money={money} heading={false} />}
@@ -73,6 +75,11 @@ function FinappBlockWidget({
 /** The balance on its own: the hero card, nothing else. */
 export function FinappBalanceWidget({ config }: { config: Record<string, unknown> }) {
   return <FinappBlockWidget config={config} metric="balance" />;
+}
+
+/** The accounts on their own: every account with its balance. */
+export function FinappAccountsWidget({ config }: { config: Record<string, unknown> }) {
+  return <FinappBlockWidget config={config} metric="accounts" />;
 }
 
 /** The month on its own: income, expense and the net. */
@@ -130,6 +137,7 @@ export function FinappAddWidget({ config }: { config: Record<string, unknown> })
       data={data}
       money={money}
       onSaved={load}
+      onRefresh={load}
     />
   );
 }

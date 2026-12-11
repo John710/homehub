@@ -18,8 +18,29 @@ versions — [Semantic Versioning](https://semver.org/).
   widget works with, and every service call is allowlisted per domain on the server.
 - **The old combined finapp and Home Assistant widgets are removed from the code**: pages still
   holding them show an empty card that can be deleted in edit mode.
+- **Grouped links, a markdown note and a checklist**: links can carry a group name and sit under
+  its subheading; the note renders light markdown (bold, italic, code, links, lists, headings);
+  and a new checklist widget ticks items off right on the dashboard (saved back to its config).
+- **Richer status, container, system and weather widgets**: checks show the last response time
+  and, for https, the days left on the certificate; the response mode can extract one JSON path
+  and the service mode shows the version a service reports; container tiles gained their
+  start/stop/restart menu and the single container gained a logs viewer; the system widget can
+  stack several hosts and shows network throughput and CPU temperature where the host reports
+  them; the weather widget gained an hourly strip, a week of forecast and a °C/°F choice.
+- **FinApp accounts as their own widget**, next to the other blocks.
+- **Home Assistant extras**: list and tiles can group devices by kind (power, climate, covers,
+  media, locks, scenes, sensors, …), tiles can show camera snapshots and sensor mini-charts, and
+  the control widget gained fan preset modes and climate fan modes.
 
-### Changed
+- **One caption everywhere**: links, note, checklist, clock, status, container, system and weather
+  share the same small caption (mark plus the owner's label or the widget name) with the same
+  "Show label" toggle the project widgets already had; data widgets also gained a manual-refresh
+  button in the caption and skeleton placeholders while loading instead of "Loading…" lines.
+- **Smarter starting sizes and auto-height**: widgets are added at a size that suits them (a
+  camera and a list start bigger than a balance), and list-like widgets (links, Home Assistant
+  list/tiles, checklist) fit their height to their content.
+- **Duplicate a widget** from its card in edit mode, and **refreshed picker previews** for the
+  system, sensor and note widgets (plus new ones for checklist and FinApp accounts).
 
 - **The add-a-transaction form fits a standard widget**: its fields, the expense/income switch
   and the submit button use the compact height now, so the whole form fits the default 3x2 card

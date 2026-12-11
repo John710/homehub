@@ -1,11 +1,15 @@
 "use client";
 
+import { Container as ContainerMark, MoreVertical, ScrollText } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { formatBytes } from "@/lib/format";
 import { useDismissable } from "@/lib/use-dismissable";
 import { Sparkline } from "@/widgets/sparkline";
+import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 interface ContainerItem {
   id: string;
@@ -93,6 +97,97 @@ function ContainerIcon({ item, className }: { item: ContainerItem; className: st
   );
 }
 
+/** One tile of the grid mode, with its own start/stop/restart menu (when the container is found). */
+function GridTile({
+  item,
+  container,
+  updateAvailable,
+  stateLabel,
+  pending,
+  onAction,
+}: {
+  item: ContainerItem;
+  container: ContainerInfo | undefined;
+  updateAvailable: boolean;
+  stateLabel: string;
+  pending: boolean;
+  onAction: (action: "start" | "stop" | "restart", container: ContainerInfo) => void;
+}) {
+  const t = useTranslations();
+  const { open, toggle, close, ref } = useDismissable();
+  const state = container?.state ?? "unknown";
+  const inner = (
+    <>
+      <span className="relative">
+        <ContainerIcon item={item} className="size-8" />
+        <Tooltip label={stateLabel} className="absolute -right-0.5 -bottom-0.5 inline-flex">
+          <span
+            className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(state)}`}
+          />
+        </Tooltip>
+        {updateAvailable && (
+          <Tooltip
+            label={t("container.updateAvailable")}
+            className="absolute -top-0.5 -right-0.5 inline-flex"
+          >
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100" />
+          </Tooltip>
+        )}
+      </span>
+      <span className="line-clamp-2 text-xs">{item.name || container?.name || item.id}</span>
+    </>
+  );
+  const tileClass =
+    "widget-no-drag relative flex h-full flex-col items-center justify-center gap-1 rounded-field p-1 text-center";
+  return (
+    <div className="relative">
+      {item.url ? (
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${tileClass} hover:bg-base-200`}
+        >
+          {inner}
+        </a>
+      ) : (
+        <div className={tileClass}>{inner}</div>
+      )}
+      {container && (
+        <div ref={ref} className="absolute top-0.5 right-0.5 z-10">
+          <button
+            type="button"
+            aria-label={t("container.actions")}
+            className="widget-no-drag flex size-5 items-center justify-center rounded-full text-base-content/50 hover:bg-base-300 hover:text-base-content"
+            disabled={pending}
+            onClick={toggle}
+          >
+            <MoreVertical className="size-3.5" />
+          </button>
+          {open && (
+            <div className="absolute top-full right-0 z-20 mt-0.5 flex min-w-24 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-lg">
+              {(["start", "stop", "restart"] as const).map((action) => (
+                <button
+                  key={action}
+                  type="button"
+                  className="widget-no-drag px-2.5 py-1 text-left text-xs hover:bg-base-200"
+                  disabled={pending}
+                  onClick={() => {
+                    close();
+                    onAction(action, container);
+                  }}
+                >
+                  {t(`container.${action}`)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
@@ -122,6 +217,11 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const [updates, setUpdates] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsText, setLogsText] = useState<string | null>(null);
+  const title = typeof config.title === "string" ? config.title : "";
+  const showTitle = config.showTitle !== false;
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
   // Containers for which a check already ran in this session (so we do not hammer the registry).
   const checkedRef = useRef<Set<string>>(new Set());
@@ -191,6 +291,8 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
+    } finally {
+      setLoaded(true);
     }
   }, [connectionId, mode, target, items]);
 
@@ -213,6 +315,27 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     }
   }
 
+  async function openLogs() {
+    if (!target) return;
+    setLogsOpen(true);
+    setLogsText(null);
+    try {
+      const data = await dockerOp({ connectionId, op: "logs", id: target.id });
+      setLogsText(String(data.logs ?? ""));
+    } catch {
+      setLogsText(t("common.genericError"));
+    }
+  }
+
+  const caption = (
+    <WidgetCaption
+      icon={<ContainerMark className="size-4" aria-hidden="true" />}
+      title={title || t("widgetType.container")}
+      showTitle={showTitle}
+      onRefresh={refresh}
+    />
+  );
+
   if (!connectionId) {
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
@@ -231,56 +354,21 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
 
   if (mode === "grid") {
     return (
-      <div className="hh-links grid h-full grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start gap-1 p-1">
-        {items.map((item) => {
-          const container = findContainer(item);
-          const state = container?.state ?? "unknown";
-          const inner = (
-            <>
-              <span className="relative">
-                <ContainerIcon item={item} className="size-8" />
-                <Tooltip
-                  label={stateText(state)}
-                  className="absolute -right-0.5 -bottom-0.5 inline-flex"
-                >
-                  <span
-                    className={`inline-block h-2.5 w-2.5 rounded-full ring-2 ring-base-100 ${stateColor(
-                      state,
-                    )}`}
-                  />
-                </Tooltip>
-                {updates[item.id] && (
-                  <Tooltip
-                    label={t("container.updateAvailable")}
-                    className="absolute -top-0.5 -right-0.5 inline-flex"
-                  >
-                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-base-100" />
-                  </Tooltip>
-                )}
-              </span>
-              <span className="line-clamp-2 text-xs">
-                {item.name || container?.name || item.id}
-              </span>
-            </>
-          );
-          const tileClass =
-            "widget-no-drag relative flex flex-col items-center justify-center gap-1 rounded-field p-1 text-center";
-          return item.url ? (
-            <a
+      <div className="flex h-full flex-col gap-1 p-1">
+        {caption}
+        <div className="hh-links grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start gap-1 overflow-auto">
+          {items.map((item) => (
+            <GridTile
               key={item.id}
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${tileClass} hover:bg-base-200`}
-            >
-              {inner}
-            </a>
-          ) : (
-            <div key={item.id} className={tileClass}>
-              {inner}
-            </div>
-          );
-        })}
+              item={item}
+              container={findContainer(item)}
+              updateAvailable={Boolean(updates[item.id])}
+              stateLabel={stateText(findContainer(item)?.state ?? "unknown")}
+              pending={pending}
+              onAction={(action, containerFound) => void runAction(action, containerFound)}
+            />
+          ))}
+        </div>
       </div>
     );
   }
@@ -293,12 +381,25 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     );
   }
   const container = findContainer(target);
+  if (!loaded) {
+    return (
+      <div className="flex h-full flex-col gap-1">
+        {caption}
+        <div className="min-h-0 flex-1">
+          <WidgetSkeleton rows={3} />
+        </div>
+      </div>
+    );
+  }
   if (!container) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-1 p-2 text-center">
-        <span className="inline-block h-3 w-3 rounded-full bg-error" aria-hidden />
-        <span className="text-sm">{target.name || target.id}</span>
-        <span className="text-base-content/60 text-xs">{error ?? t("container.notFound")}</span>
+      <div className="flex h-full flex-col gap-1">
+        {caption}
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 p-2 text-center">
+          <span className="inline-block h-3 w-3 rounded-full bg-error" aria-hidden />
+          <span className="text-sm">{target.name || target.id}</span>
+          <span className="text-base-content/60 text-xs">{error ?? t("container.notFound")}</span>
+        </div>
       </div>
     );
   }
@@ -307,6 +408,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
 
   return (
     <div className="flex h-full flex-col gap-2 p-2">
+      {caption}
       <div className="flex items-start gap-2">
         {target.url ? (
           <a
@@ -338,6 +440,16 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
             </span>
           </span>
         )}
+        <Tooltip label={t("container.logs")}>
+          <button
+            type="button"
+            aria-label={t("container.logs")}
+            className="widget-no-drag flex size-7 shrink-0 items-center justify-center rounded-full text-base-content/60 hover:bg-base-200"
+            onClick={() => void openLogs()}
+          >
+            <ScrollText className="size-4" />
+          </button>
+        </Tooltip>
         <div ref={menuRef} className="widget-no-drag relative shrink-0">
           <Tooltip label={stateText(container.state)}>
             <button
@@ -401,6 +513,18 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
           <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" aria-hidden />
           {t("container.updateAvailable")}
         </div>
+      )}
+
+      {logsOpen && (
+        <Modal
+          title={`${t("container.logs")} · ${target.name || container.name}`}
+          size="lg"
+          onClose={() => setLogsOpen(false)}
+        >
+          <pre className="widget-no-drag max-h-[60vh] overflow-auto whitespace-pre-wrap break-words text-xs">
+            {logsText ?? "…"}
+          </pre>
+        </Modal>
       )}
     </div>
   );

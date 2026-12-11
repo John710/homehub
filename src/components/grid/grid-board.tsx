@@ -145,7 +145,56 @@ export function GridBoard({
     refreshAutoHeight();
   }, [widgets]);
 
-  /** Grows (or shrinks) the height of link widgets to the actual content height. */
+  /** The content signature an auto-height fit watches, or null for widgets that keep their height. */
+  function autoHeightKey(item: WidgetData): string | null {
+    switch (item.type) {
+      case "link":
+        return `${item.config.view ?? "cards"}:${Array.isArray(item.config.links) ? item.config.links.length : 0}`;
+      case "homeassistant-list":
+      case "homeassistant-icons":
+        return `entities:${Array.isArray(item.config.entities) ? item.config.entities.length : 0}:${item.config.groupByDomain === true ? "g" : ""}`;
+      case "checklist":
+        return `items:${Array.isArray(item.config.items) ? item.config.items.length : 0}`;
+      default:
+        return null;
+    }
+  }
+
+  /** The height (grid rows) the auto-height types want for their current content and width. */
+  function autoHeightRows(item: WidgetData, widthPx: number): number {
+    const CELL = 90;
+    const MARGIN = 8;
+    const ROW_PX = CELL + MARGIN;
+    if (item.type === "link") {
+      const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
+      return item.config.view === "list" ? linkListHeight(count) : cardsHeight(count, widthPx);
+    }
+    if (item.type === "checklist") {
+      const count = Array.isArray(item.config.items) ? item.config.items.length : 0;
+      return Math.max(2, Math.ceil((count * 32 + 48) / ROW_PX));
+    }
+    // Home Assistant list/icons: the count is in the config, the rows/tile rows follow from it.
+    const entities = (Array.isArray(item.config.entities) ? item.config.entities : []).filter(
+      (entity): entity is string => typeof entity === "string",
+    );
+    const grouped = item.config.groupByDomain === true;
+    const sectionCount = grouped ? new Set(entities.map((id) => id.split(".")[0] ?? "")).size : 0;
+    if (item.type === "homeassistant-list") {
+      return Math.max(2, Math.ceil((entities.length * 36 + sectionCount * 22 + 56) / ROW_PX));
+    }
+    const cols = Math.max(1, Math.floor((widthPx + 4) / 80));
+    const perSection = grouped
+      ? [...new Set(entities.map((id) => id.split(".")[0] ?? ""))].reduce(
+          (rows, domain) =>
+            rows +
+            Math.ceil(entities.filter((id) => (id.split(".")[0] ?? "") === domain).length / cols),
+          0,
+        )
+      : Math.ceil(entities.length / cols);
+    return Math.max(2, Math.ceil((perSection * 68 + sectionCount * 22 + 40) / ROW_PX));
+  }
+
+  /** Grows (or shrinks) the height of the auto-height widgets to fit their content. */
   function refreshAutoHeight() {
     const instance = grid.current;
     if (!instance || !gridEl.current) return;
@@ -156,25 +205,27 @@ export function GridBoard({
     const MARGIN = 8;
     const CONTENT_PADDING = 8;
     for (const item of widgetsRef.current) {
-      if (item.type !== "link") continue;
+      const key = autoHeightKey(item);
+      if (!key) continue;
       const el = gridEl.current.querySelector<HTMLElement>(`[gs-id="${item.id}"]`);
       if (!el) continue;
       const node = instance.engine.nodes.find((n) => n.el === el);
       if (!node || typeof node.w !== "number") continue;
-      const count = Array.isArray(item.config.links) ? item.config.links.length : 0;
-      const key = `${item.config.view ?? "cards"}:${count}`;
       const last = fitRef.current.get(item.id);
       // We fit only when the width or content changes; we do not override a manual height.
       if (last && last.w === node.w && last.key === key) continue;
       fitRef.current.set(item.id, { w: node.w, key });
-      const inner = el.querySelector<HTMLElement>(".hh-links");
-      const measured = inner ? Math.ceil(inner.getBoundingClientRect().height) : 0;
-      const desired =
-        measured > 0
-          ? Math.max(1, Math.ceil((measured + CONTENT_PADDING + MARGIN) / (CELL + MARGIN)))
-          : item.config.view === "list"
-            ? linkListHeight(count)
-            : cardsHeight(count, node.w * colWidth);
+      let desired: number;
+      if (item.type === "link") {
+        const inner = el.querySelector<HTMLElement>(".hh-links");
+        const measured = inner ? Math.ceil(inner.getBoundingClientRect().height) : 0;
+        desired =
+          measured > 0
+            ? Math.max(1, Math.ceil((measured + CONTENT_PADDING + MARGIN) / (CELL + MARGIN)))
+            : autoHeightRows(item, node.w * colWidth);
+      } else {
+        desired = autoHeightRows(item, node.w * colWidth);
+      }
       if (node.h !== desired) instance.update(el, { h: desired });
     }
   }
@@ -237,9 +288,47 @@ export function GridBoard({
       w: w.layout.w,
       h: w.layout.h,
     }));
-    // The clock's card is square; the container needs a bit more room.
-    const [w, h] = type === "clock" ? [3, 3] : type === "container" ? [4, 3] : [3, 2];
+    // A sensible starting size per type; the owner resizes from there.
+    const sizes: Partial<Record<WidgetType, [number, number]>> = {
+      clock: [3, 3],
+      container: [4, 3],
+      system: [4, 3],
+      weather: [4, 3],
+      status: [4, 3],
+      familee: [3, 3],
+      checklist: [3, 3],
+      "finapp-accounts": [3, 3],
+      "finapp-categories": [3, 3],
+      "finapp-budgets": [3, 3],
+      "finapp-upcoming": [3, 3],
+      "homeassistant-switch": [3, 3],
+      "homeassistant-sensor": [3, 2],
+      "homeassistant-list": [4, 4],
+      "homeassistant-icons": [4, 3],
+      "homeassistant-camera": [4, 3],
+    };
+    const [w, h] = sizes[type] ?? [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });
+  }
+
+  /** Duplicates a widget at the first free cell, with the same type and settings. */
+  async function duplicateWidget(source: WidgetData) {
+    const existing = widgetsRef.current.map((w) => ({
+      x: w.layout.x,
+      y: w.layout.y,
+      w: w.layout.w,
+      h: w.layout.h,
+    }));
+    const layout = findFreeSlot(existing, source.layout.w, source.layout.h);
+    const res = await fetch(`/api/pages/${pageId}/widgets`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: source.type, config: source.config, layout }),
+    });
+    if (!res.ok) return;
+    const { widget: saved } = (await res.json()) as { widget: WidgetData };
+    setWidgets((prev) => [...prev, saved]);
+    setDirty(true);
   }
 
   async function deleteWidget(id: string) {
@@ -369,6 +458,7 @@ export function GridBoard({
                       editing={editing}
                       onUpdate={updateWidget}
                       onDelete={(id) => void deleteWidget(id)}
+                      onDuplicate={(widget) => void duplicateWidget(widget)}
                     />
                   </div>
                 </div>

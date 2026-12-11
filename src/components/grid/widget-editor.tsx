@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { HostIcon } from "@/components/host-icon";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -12,7 +11,7 @@ import {
   isHaPickableDomain,
   isHaSensorDomain,
 } from "@/lib/homeassistant";
-import { AGENT_PROVIDER_ID, INFRA_PROVIDERS, isHostType } from "@/lib/infra";
+import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
@@ -153,22 +152,54 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         view: get("view") || "cards",
         title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
         links: JSON.stringify(
           (Array.isArray(config.links) ? config.links : []).map((l) => {
-            const item = (l ?? {}) as { url?: unknown; title?: unknown; icon?: unknown };
+            const item = (l ?? {}) as {
+              url?: unknown;
+              title?: unknown;
+              icon?: unknown;
+              group?: unknown;
+            };
             return {
               id: uid(),
               url: item.url ? String(item.url) : "",
               title: item.title ? String(item.title) : "",
               icon: item.icon ? String(item.icon) : "",
+              group: item.group ? String(item.group) : "",
             };
           }),
         ),
       };
     case "note":
-      return { text: get("text") };
+      return {
+        text: get("text"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
+    case "checklist":
+      return {
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+        items: JSON.stringify(
+          (Array.isArray(config.items) ? config.items : []).map((it) => {
+            const item = (it ?? {}) as { text?: unknown; done?: unknown };
+            return {
+              id: uid(),
+              text: item.text ? String(item.text) : "",
+              done: item.done === true,
+            };
+          }),
+        ),
+      };
     case "clock":
-      return { tz: get("tz"), format: get("format") || "24", view: get("view") || "digital" };
+      return {
+        tz: get("tz"),
+        format: get("format") || "24",
+        view: get("view") || "digital",
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     case "status": {
       const legacyUrl = get("url");
       const rows = (Array.isArray(config.items) ? config.items : []).map((it) => {
@@ -192,11 +223,16 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         label: get("label"),
         method: get("method") || "GET",
         expectStatus: get("expectStatus") || "200",
+        jsonPath: get("jsonPath"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
       };
     }
     case "container":
       return {
         connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
         mode: get("mode") || "single",
         resources: get("resources") || "numbers",
         items: JSON.stringify(
@@ -218,12 +254,21 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
           }),
         ),
       };
-    case "system":
+    case "system": {
+      const hostIds = (
+        Array.isArray(config.connectionIds) && config.connectionIds.length > 0
+          ? config.connectionIds
+          : [typeof config.connectionId === "string" ? config.connectionId : ""]
+      ).map((id) => (id === "" ? "local" : String(id)));
       return {
         resources: get("resources") || "numbers",
         metrics: (Array.isArray(config.metrics) ? config.metrics : SYSTEM_METRICS).join(","),
         connectionId: get("connectionId"),
+        connectionIds: hostIds.join(","),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
       };
+    }
     case "familee":
       return {
         connectionId: get("connectionId"),
@@ -252,6 +297,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
         resources: get("resources") || "numbers",
+        groupByDomain: config.groupByDomain === true ? "true" : "false",
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -259,6 +305,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
+        resources: get("resources") || "numbers",
+        groupByDomain: config.groupByDomain === true ? "true" : "false",
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -272,8 +320,11 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         connectionId: get("connectionId"),
         entityId: get("entityId"),
         title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+        unit: get("unit") || "c",
       };
     case "finapp-balance":
+    case "finapp-accounts":
     case "finapp-month":
     case "finapp-categories":
     case "finapp-budgets":
@@ -292,7 +343,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
   const optional = (value: string) => (value.trim() ? value : undefined);
   switch (type) {
     case "link": {
-      let rows: Array<{ url?: string; title?: string; icon?: string }> = [];
+      let rows: Array<{ url?: string; title?: string; icon?: string; group?: string }> = [];
       try {
         const parsed = JSON.parse(form.links || "[]");
         if (Array.isArray(parsed)) rows = parsed;
@@ -304,14 +355,47 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           url: normalizeUrl(row.url ?? ""),
           title: row.title?.trim() ? row.title : undefined,
           icon: row.icon?.trim() ? row.icon : undefined,
+          group: row.group?.trim() ? row.group.trim() : undefined,
         }))
         .filter((row) => row.url.length > 0);
-      return { links, view: form.view, title: optional(form.title) };
+      return {
+        links,
+        view: form.view,
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     }
     case "note":
-      return { text: form.text };
+      return {
+        text: form.text,
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
+    case "checklist": {
+      let rows: Array<{ text?: string; done?: boolean }> = [];
+      try {
+        const parsed = JSON.parse(form.items || "[]");
+        if (Array.isArray(parsed)) rows = parsed;
+      } catch {
+        rows = [];
+      }
+      const items = rows
+        .map((row) => ({ text: (row.text ?? "").trim(), done: row.done === true }))
+        .filter((row) => row.text.length > 0);
+      return {
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+        items,
+      };
+    }
     case "clock":
-      return { tz: optional(form.tz), format: form.format, view: form.view };
+      return {
+        tz: optional(form.tz),
+        format: form.format,
+        view: form.view,
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     case "status": {
       const mode = form.mode === "service" || form.mode === "response" ? form.mode : "checks";
 
@@ -323,6 +407,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           label: optional(form.label),
           method: form.method,
           expectStatus: Number(form.expectStatus) || 200,
+          title: optional(form.title),
+          showTitle: form.showTitle !== "false",
         };
       }
 
@@ -334,6 +420,9 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           method: form.method,
           body: optional(form.body),
           label: optional(form.label),
+          jsonPath: optional(form.jsonPath),
+          title: optional(form.title),
+          showTitle: form.showTitle !== "false",
         };
       }
 
@@ -350,7 +439,14 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           label: row.label?.trim() ? row.label : undefined,
         }))
         .filter((row) => row.url.length > 0);
-      return { mode, items, method: form.method, expectStatus: Number(form.expectStatus) || 200 };
+      return {
+        mode,
+        items,
+        method: form.method,
+        expectStatus: Number(form.expectStatus) || 200,
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     }
     case "container": {
       let rows: ContainerRow[] = [];
@@ -371,19 +467,28 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         }));
       return {
         connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
         mode: form.mode || "single",
         resources: form.resources || "numbers",
         items,
       };
     }
-    case "system":
+    case "system": {
+      const connectionIds = (form.connectionIds ? form.connectionIds.split(",") : []).map((id) =>
+        id === "local" ? "" : id,
+      );
       return {
         resources: form.resources || "numbers",
         metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
           (SYSTEM_METRICS as readonly string[]).includes(metric),
         ),
-        connectionId: optional(form.connectionId),
+        connectionId: optional(connectionIds.find((id) => id) ?? ""),
+        connectionIds,
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
+    }
     case "familee":
       return {
         connectionId: optional(form.connectionId),
@@ -412,6 +517,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         resources: form.resources || "numbers",
+        groupByDomain: form.groupByDomain === "true",
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -419,6 +525,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
       return {
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
+        resources: form.resources || "numbers",
+        groupByDomain: form.groupByDomain === "true",
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -432,6 +540,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
           connectionId: optional(form.connectionId),
           entityId: optional(form.entityId),
           title: optional(form.title),
+          showTitle: form.showTitle !== "false",
+          unit: form.unit === "f" ? "f" : "c",
         };
       }
       const latitude = Number(form.latitude);
@@ -443,9 +553,12 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         latitude: form.latitude.trim() && Number.isFinite(latitude) ? latitude : undefined,
         longitude: form.longitude.trim() && Number.isFinite(longitude) ? longitude : undefined,
         title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+        unit: form.unit === "f" ? "f" : "c",
       };
     }
     case "finapp-balance":
+    case "finapp-accounts":
     case "finapp-month":
     case "finapp-categories":
     case "finapp-budgets":
@@ -465,6 +578,101 @@ interface LinkRow {
   url: string;
   title: string;
   icon: string;
+  group?: string;
+}
+
+interface ChecklistRow {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+/** Checklist editor: text rows with a done checkbox, added and removed like the link rows. */
+function ChecklistFields({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  let rows: ChecklistRow[] = [];
+  try {
+    const parsed = JSON.parse(form.items || "[]");
+    if (Array.isArray(parsed)) rows = parsed as ChecklistRow[];
+  } catch {
+    rows = [];
+  }
+
+  function update(next: ChecklistRow[]) {
+    set("items", JSON.stringify(next));
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
+      </label>
+      <div className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            className="flex items-center gap-2 rounded-box border border-base-300 p-2"
+          >
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm shrink-0"
+              checked={row.done}
+              onChange={(e) =>
+                update(
+                  rows.map((one) => (one.id === row.id ? { ...one, done: e.target.checked } : one)),
+                )
+              }
+            />
+            <input
+              className={`${inputClass} min-w-0 flex-1`}
+              placeholder={t("checklist.item")}
+              value={row.text}
+              onChange={(e) =>
+                update(
+                  rows.map((one) => (one.id === row.id ? { ...one, text: e.target.value } : one)),
+                )
+              }
+            />
+            <button
+              type="button"
+              className={`${ghostButtonClass} shrink-0 text-error`}
+              onClick={() => update(rows.filter((one) => one.id !== row.id))}
+              disabled={rows.length <= 1}
+            >
+              {t("builder.delete")}
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className={`${ghostButtonClass} self-start`}
+          onClick={() => update([...rows, { id: uid(), text: "", done: false }])}
+        >
+          {t("checklist.add")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** Link list editor: rows can be added and removed. */
@@ -488,7 +696,7 @@ function LinkRows({
     set("links", JSON.stringify(next));
   }
 
-  function change(id: string, key: "url" | "title" | "icon", value: string) {
+  function change(id: string, key: "url" | "title" | "icon" | "group", value: string) {
     update(links.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
   }
 
@@ -517,6 +725,14 @@ function LinkRows({
             <span className="text-base-content/60">{t("field.icon")}</span>
             <ImageField value={row.icon} onChange={(url) => change(row.id, "icon", url)} />
           </div>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.group")}</span>
+            <input
+              className={inputClass}
+              value={row.group ?? ""}
+              onChange={(e) => change(row.id, "group", e.target.value)}
+            />
+          </label>
           <button
             type="button"
             className={`${ghostButtonClass} self-end text-error`}
@@ -530,7 +746,7 @@ function LinkRows({
       <button
         type="button"
         className={`${ghostButtonClass} self-start`}
-        onClick={() => update([...links, { id: uid(), url: "", title: "", icon: "" }])}
+        onClick={() => update([...links, { id: uid(), url: "", title: "", icon: "", group: "" }])}
       >
         {t("field.addLink")}
       </button>
@@ -581,21 +797,52 @@ function Fields({
               onChange={(e) => set("title", e.target.value)}
             />
           </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
           <LinkRows form={form} set={set} />
         </>
       );
     case "note":
       return (
-        <label className={labelClass}>
-          <span className="text-base-content/60">{t("field.text")}</span>
-          <textarea
-            className={textareaClass}
-            rows={6}
-            value={form.text}
-            onChange={(e) => set("text", e.target.value)}
-          />
-        </label>
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.text")}</span>
+            <textarea
+              className={textareaClass}
+              rows={6}
+              value={form.text}
+              onChange={(e) => set("text", e.target.value)}
+            />
+          </label>
+          <p className="text-base-content/50 text-xs">{t("note.markdownHint")}</p>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
       );
+    case "checklist":
+      return <ChecklistFields form={form} set={set} />;
     case "clock":
       return (
         <>
@@ -637,6 +884,23 @@ function Fields({
               <option value="12">12</option>
             </select>
           </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
         </>
       );
     case "status":
@@ -653,6 +917,23 @@ function Fields({
               <option value="service">{t("status.modeService")}</option>
               <option value="response">{t("status.modeResponse")}</option>
             </select>
+          </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
           </label>
 
           {form.mode === "service" && (
@@ -776,6 +1057,15 @@ function Fields({
                   onChange={(e) => set("body", e.target.value)}
                 />
               </label>
+              <label className={labelClass}>
+                <span className="text-base-content/60">{t("status.jsonPath")}</span>
+                <input
+                  className={inputClass}
+                  placeholder="data.temp"
+                  value={form.jsonPath}
+                  onChange={(e) => set("jsonPath", e.target.value)}
+                />
+              </label>
             </>
           )}
 
@@ -822,46 +1112,60 @@ function Fields({
         // At least one metric stays: otherwise the widget would show nothing at all.
         if (next.length > 0) set("metrics", next.join(","));
       };
+      const selectedHosts = form.connectionIds
+        ? form.connectionIds.split(",").filter(Boolean)
+        : ["local"];
+      const toggleHost = (id: string) => {
+        const next = selectedHosts.includes(id)
+          ? selectedHosts.filter((host) => host !== id)
+          : [...selectedHosts, id];
+        if (next.length > 0) set("connectionIds", next.join(","));
+      };
       return (
         <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("system.host")}</span>
-            <select
-              className={inputClass}
-              value={form.connectionId}
-              onChange={(e) => set("connectionId", e.target.value)}
-            >
-              <option value="">{t("system.hostLocal")}</option>
-              {hostConnections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
-                </option>
-              ))}
-            </select>
-          </label>
-          {form.connectionId && (
-            <div className="flex items-center gap-2 text-base-content/70">
-              {(() => {
-                const host = hostConnections.find((c) => c.id === form.connectionId);
-                if (!host) return null;
-                if (host.icon) {
-                  return (
-                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
-                    <img src={host.icon} alt="" className="size-6 rounded object-contain" />
-                  );
-                }
-                return (
-                  <HostIcon
-                    type={isHostType(host.hostType) ? host.hostType : "server"}
-                    className="size-6"
-                  />
-                );
-              })()}
-            </div>
-          )}
+          <div className="flex flex-col gap-1 text-sm">
+            <span className="text-base-content/60">{t("system.hosts")}</span>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={selectedHosts.includes("local")}
+                onChange={() => toggleHost("local")}
+              />
+              <span>{t("system.hostLocal")}</span>
+            </label>
+            {hostConnections.map((c) => (
+              <label key={c.id} className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={selectedHosts.includes(c.id)}
+                  onChange={() => toggleHost(c.id)}
+                />
+                <span>{c.name || c.baseUrl}</span>
+              </label>
+            ))}
+          </div>
           {hostConnections.length === 0 && (
             <p className="text-base-content/60 text-xs">{t("system.noHosts")}</p>
           )}
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
           <label className={labelClass}>
             <span className="text-base-content/60">{t("system.resources")}</span>
             <select
@@ -883,6 +1187,8 @@ function Fields({
                   ["disk", t("system.disk")],
                   ["load", t("system.load")],
                   ["uptime", t("system.uptime")],
+                  ["network", t("system.network")],
+                  ["temp", t("system.temp")],
                 ] as const
               ).map(([metric, label]) => (
                 <label key={metric} className="flex items-center gap-1.5">
@@ -964,6 +1270,7 @@ function Fields({
     case "weather":
       return <WeatherFields form={form} set={set} connections={connections} />;
     case "finapp-balance":
+    case "finapp-accounts":
     case "finapp-month":
     case "finapp-categories":
     case "finapp-budgets":
@@ -1191,6 +1498,26 @@ function WeatherFields({
           <option value="large">{t("weather.viewLarge")}</option>
           <option value="small">{t("weather.viewSmall")}</option>
         </select>
+      </label>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("weather.unit")}</span>
+        <select
+          className={inputClass}
+          value={form.unit}
+          onChange={(e) => set("unit", e.target.value)}
+        >
+          <option value="c">°C</option>
+          <option value="f">°F</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
       </label>
 
       {/* The source is a choice only when Home Assistant is connected; otherwise Open-Meteo. */}
@@ -1588,6 +1915,15 @@ function HaMultiFields({
       <HaConnectionField form={form} set={set} connections={connections} />
       {resources && <HaResourcesField form={form} set={set} />}
       <HaTitleFields form={form} set={set} />
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.groupByDomain === "true"}
+          onChange={(e) => set("groupByDomain", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("homeassistant.groupByDomain")}</span>
+      </label>
 
       {form.connectionId && (
         <div className="flex flex-col gap-2">
@@ -1727,7 +2063,8 @@ function HaIconsFields({
       form={form}
       set={set}
       connections={connections}
-      filter={(entity) => isHaPickableDomain(entity.domain)}
+      filter={(entity) => isHaPickableDomain(entity.domain) || isHaCameraDomain(entity.domain)}
+      resources
     />
   );
 }
@@ -1854,6 +2191,23 @@ function ContainerFields({
       {dockerConnections.length === 0 && (
         <p className="text-base-content/60 text-xs">{t("container.dockerConnectionHint")}</p>
       )}
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-1.5 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm"
+          checked={form.showTitle !== "false"}
+          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+        />
+        <span>{t("field.showTitle")}</span>
+      </label>
 
       <label className={labelClass}>
         <span className="text-base-content/60">{t("container.mode")}</span>

@@ -30,6 +30,40 @@ export interface DockerStats {
   memPercent: number;
 }
 
+/**
+ * Demultiplexes a Docker log stream (`/containers/{id}/logs` without a TTY): every frame is an
+ * 8-byte header (stream type, three zero bytes, payload size big-endian) followed by the payload.
+ * A TTY container's output has no frames at all — when the first frame does not parse as one, the
+ * buffer is returned as plain text.
+ */
+export function demuxDockerLogs(buffer: Uint8Array): string {
+  const parts: string[] = [];
+  let offset = 0;
+  let framed = false;
+  while (offset < buffer.length) {
+    if (buffer.length - offset < 8) {
+      parts.push(new TextDecoder().decode(buffer.subarray(offset)));
+      break;
+    }
+    const type = buffer[offset] ?? 0;
+    const size =
+      ((buffer[offset + 4] ?? 0) << 24) |
+      ((buffer[offset + 5] ?? 0) << 16) |
+      ((buffer[offset + 6] ?? 0) << 8) |
+      (buffer[offset + 7] ?? 0);
+    if (type > 2 || size < 0 || offset + 8 + size > buffer.length) {
+      // Not a frame (a TTY stream, or a truncated tail): the rest is plain text.
+      if (!framed) return new TextDecoder().decode(buffer);
+      parts.push(new TextDecoder().decode(buffer.subarray(offset)));
+      break;
+    }
+    framed = true;
+    parts.push(new TextDecoder().decode(buffer.subarray(offset + 8, offset + 8 + size)));
+    offset += 8 + size;
+  }
+  return parts.join("");
+}
+
 interface RawPort {
   PrivatePort?: number;
   PublicPort?: number;

@@ -22,6 +22,8 @@ export interface UptimeSample {
   state: UptimeState;
   /** Response code; null — the request failed. */
   status: number | null;
+  /** How long the check took, ms; null on samples stored before it was recorded. */
+  latencyMs: number | null;
   /** Check moment, epoch ms. */
   at: number;
 }
@@ -33,6 +35,8 @@ export interface UptimeHistoryItem {
   percent: number;
   total: number;
   up: number;
+  /** Days until the TLS certificate expires (https addresses), or null when unknown or not https. */
+  certDaysLeft: number | null;
   samples: UptimeSample[];
 }
 

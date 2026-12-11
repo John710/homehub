@@ -1,5 +1,6 @@
 "use client";
 
+import { Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -22,12 +23,14 @@ export function WidgetCard({
   editing,
   onUpdate,
   onDelete,
+  onDuplicate,
 }: {
   widget: WidgetData;
   connections: ConnectionOption[];
   editing: boolean;
   onUpdate: (widget: WidgetData) => void;
   onDelete: (id: string) => void;
+  onDuplicate?: (widget: WidgetData) => void;
 }) {
   const t = useTranslations();
   const confirm = useConfirm();
@@ -67,6 +70,18 @@ export function WidgetCard({
                 ✎
               </button>
             </Tooltip>
+            {onDuplicate && (
+              <Tooltip label={t("builder.duplicate")}>
+                <button
+                  type="button"
+                  aria-label={t("builder.duplicate")}
+                  className={actionButtonClass}
+                  onClick={() => onDuplicate(widget)}
+                >
+                  <Copy className="size-3.5" />
+                </button>
+              </Tooltip>
+            )}
             <Tooltip label={t("builder.delete")}>
               <button
                 type="button"

@@ -45,9 +45,21 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
     case "note":
       return (
         <div className="flex flex-col gap-1.5">
+          <Line className="w-5" />
           <Line className="w-full" />
-          <Line className="w-5/6" />
-          <Line className="w-2/3" />
+          <Line className="w-4/5" />
+          <Line className="w-3/5" />
+        </div>
+      );
+    case "checklist":
+      return (
+        <div className="flex flex-col gap-1.5">
+          {[0, 1, 2].map((row) => (
+            <span key={row} className="flex items-center gap-1.5">
+              <span className="size-3 shrink-0 rounded-[4px] bg-base-content/25" />
+              <Line className="w-full" />
+            </span>
+          ))}
         </div>
       );
     case "clock":
@@ -96,8 +108,11 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
     case "homeassistant-sensor":
       return (
         <div className="flex flex-col items-center gap-1.5">
-          <Line className="w-8" />
-          <Bars />
+          <Line className="w-6" />
+          <span className="flex items-center gap-1.5">
+            <span className="size-4 shrink-0 rounded-full bg-base-content/25" />
+            <span className="h-3.5 w-8 rounded bg-base-content/20" />
+          </span>
         </div>
       );
     case "homeassistant-list":
@@ -145,6 +160,14 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <Line className="w-6" />
           <Line className="w-10" />
           <Line className="w-5" />
+        </div>
+      );
+    case "finapp-accounts":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
         </div>
       );
     case "finapp-month":
@@ -224,10 +247,16 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
       );
     case "system":
       return (
-        <div className="flex items-end gap-1.5">
-          <span className="h-6 flex-1 rounded bg-base-content/20" />
-          <span className="h-4 flex-1 rounded bg-base-content/25" />
-          <span className="h-8 flex-1 rounded bg-base-content/20" />
+        <div className="grid w-full grid-cols-2 gap-1">
+          {[0, 1, 2, 3].map((card) => (
+            <span
+              key={card}
+              className="flex h-5 flex-col justify-center gap-1 rounded bg-base-content/15 p-1"
+            >
+              <Line className="w-4" />
+              <Line className="w-6" />
+            </span>
+          ))}
         </div>
       );
   }

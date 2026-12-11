@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { connect as tlsConnect } from "node:tls";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { statusSample, widget } from "@/db/schema";
 import { httpRequest } from "@/lib/http";
+import { assertAddressAllowed } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
 import {
   classifyStatus,
@@ -21,6 +24,54 @@ const BAR_SAMPLES = 60;
 
 function expectOf(config: Record<string, unknown>): number | undefined {
   return typeof config.expectStatus === "number" ? config.expectStatus : undefined;
+}
+
+/** Certificate lifetimes change daily, not per poll: one lookup per host per hour is plenty. */
+const CERT_CACHE_MS = 3_600_000;
+const certCache = new Map<string, { days: number | null; at: number }>();
+
+/**
+ * Days left on the TLS certificate of an https address, or null. The host is resolved and every
+ * address checked against the SSRF rules first, exactly as the HTTP check itself is guarded;
+ * the certificate is only read (expiry), never trusted for a request.
+ */
+async function certDaysLeft(rawUrl: string): Promise<number | null> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  const host = url.hostname;
+  const cached = certCache.get(host);
+  if (cached && Date.now() - cached.at < CERT_CACHE_MS) return cached.days;
+
+  let days: number | null = null;
+  try {
+    const records = await lookup(host, { all: true });
+    for (const record of records) assertAddressAllowed(record.address, host);
+    const port = url.port ? Number(url.port) : 443;
+    days = await new Promise<number | null>((resolve) => {
+      const socket = tlsConnect(
+        { host, port, servername: host, rejectUnauthorized: false, timeout: 5000 },
+        () => {
+          const expiry = Date.parse(socket.getPeerCertificate().valid_to ?? "");
+          socket.end();
+          resolve(Number.isFinite(expiry) ? Math.ceil((expiry - Date.now()) / 86_400_000) : null);
+        },
+      );
+      socket.on("error", () => resolve(null));
+      socket.on("timeout", () => {
+        socket.destroy();
+        resolve(null);
+      });
+    });
+  } catch {
+    days = null;
+  }
+  certCache.set(host, { days, at: Date.now() });
+  return days;
 }
 
 /** Checks the widget's addresses and stores the results in the DB. */
@@ -75,6 +126,7 @@ export async function widgetHistory(row: WidgetRow): Promise<UptimeHistoryItem[]
       .select({
         ok: statusSample.ok,
         statusCode: statusSample.statusCode,
+        latencyMs: statusSample.latencyMs,
         at: statusSample.checkedAt,
       })
       .from(statusSample)
@@ -95,10 +147,12 @@ export async function widgetHistory(row: WidgetRow): Promise<UptimeHistoryItem[]
       percent: uptimePercent(total, up),
       total,
       up,
+      certDaysLeft: await certDaysLeft(item.url),
       samples: recent.reverse().map((r) => ({
         ok: r.ok,
         state: classifyStatus(r.statusCode, expect),
         status: r.statusCode,
+        latencyMs: r.latencyMs ?? null,
         at: r.at.getTime(),
       })),
     });

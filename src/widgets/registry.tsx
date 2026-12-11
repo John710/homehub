@@ -2,10 +2,12 @@
 
 import type { ConnectionOption } from "@/components/grid/grid-board";
 import type { WidgetType } from "@/lib/widgets";
+import { ChecklistWidget } from "@/widgets/checklist";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { FamileeWidget } from "@/widgets/familee";
 import {
+  FinappAccountsWidget,
   FinappAddWidget,
   FinappBalanceWidget,
   FinappBudgetsWidget,
@@ -44,6 +46,8 @@ export function WidgetView({
       return <LinkWidget config={config} />;
     case "note":
       return <NoteWidget config={config} />;
+    case "checklist":
+      return <ChecklistWidget config={config} id={id} />;
     case "clock":
       return <ClockWidget config={config} />;
     case "status":
@@ -68,6 +72,8 @@ export function WidgetView({
       return <WeatherWidget config={config} />;
     case "finapp-balance":
       return <FinappBalanceWidget config={config} />;
+    case "finapp-accounts":
+      return <FinappAccountsWidget config={config} />;
     case "finapp-month":
       return <FinappMonthWidget config={config} />;
     case "finapp-categories":

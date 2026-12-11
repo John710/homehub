@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { matchServiceIcon } from "@/lib/service-icons";
 import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
+import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 /**
  * "familee" widget — a familee data container through a connection (API key).
@@ -82,9 +83,10 @@ export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
   }
 
   if (items.length === 0) {
+    if (loading) return <WidgetSkeleton rows={3} />;
     return (
       <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        {loading ? t("common.loading") : t("birthdays.empty")}
+        {t("birthdays.empty")}
       </div>
     );
   }
@@ -95,6 +97,7 @@ export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
       title={title}
       showTitle={showTitle}
       icon={matchServiceIcon("familee")}
+      onRefresh={load}
     />
   );
 }
