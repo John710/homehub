@@ -133,6 +133,89 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <Row />
         </div>
       );
+    case "finapp-balance":
+      return (
+        <div className="flex w-full flex-col gap-1 rounded bg-base-content/15 p-1.5">
+          <Line className="w-6" />
+          <Line className="w-10" />
+          <Line className="w-5" />
+        </div>
+      );
+    case "finapp-month":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="flex gap-1">
+            {[0, 1].map((card) => (
+              <span
+                key={card}
+                className="flex h-5 flex-1 flex-col justify-center gap-1 rounded bg-base-content/15 p-1"
+              >
+                <Line className="w-5" />
+                <Line className="w-7" />
+              </span>
+            ))}
+          </span>
+          <Bars />
+        </div>
+      );
+    case "finapp-categories":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "finapp-budgets":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="flex flex-col gap-1 rounded bg-base-content/15 p-1.5">
+            <Line className="w-8" />
+            <Bars />
+          </span>
+          <span className="flex flex-col gap-1 rounded bg-base-content/15 p-1.5">
+            <Line className="w-6" />
+            <Bars />
+          </span>
+        </div>
+      );
+    case "finapp-debts":
+      return (
+        <span className="flex w-full gap-1">
+          {[0, 1].map((card) => (
+            <span
+              key={card}
+              className="flex h-6 flex-1 flex-col justify-center gap-1 rounded bg-base-content/15 p-1"
+            >
+              <Line className="w-5" />
+              <Line className="w-7" />
+            </span>
+          ))}
+        </span>
+      );
+    case "finapp-upcoming":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          {[0, 1, 2].map((row) => (
+            <span key={row} className="flex items-center gap-1.5">
+              <span className="size-3.5 shrink-0 rounded bg-base-content/25" />
+              <Line className="w-full" />
+            </span>
+          ))}
+        </div>
+      );
+    case "finapp-add":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="flex h-3 overflow-hidden rounded bg-base-content/20">
+            <span className="flex-1 bg-base-content/25" />
+            <span className="flex-1" />
+          </span>
+          <span className="h-3 rounded bg-base-content/15" />
+          <span className="h-3 rounded bg-base-content/15" />
+          <span className="h-3 w-2/3 self-center rounded bg-base-content/25" />
+        </div>
+      );
     case "system":
       return (
         <div className="flex items-end gap-1.5">

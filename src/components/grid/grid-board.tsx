@@ -367,9 +367,12 @@ export function GridBoard({
           <div className="grid grid-cols-3 gap-2">
             {WIDGET_TYPES.filter((type) => {
               // The familee, Home Assistant and finapp widgets are offered only with a connection.
+              // The combined finapp widget is not offered any more — each finapp block is its
+              // own widget now; pages already built with the combined one keep working.
               if (type === "familee") return hasFamilee;
               if (type === "homeassistant") return hasHomeAssistant;
-              if (type === "finapp") return hasFinapp;
+              if (type === "finapp") return false;
+              if (type.startsWith("finapp-")) return hasFinapp;
               return true;
             }).map((type) => (
               <button

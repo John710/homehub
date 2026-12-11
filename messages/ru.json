@@ -481,7 +481,9 @@
     "added": "Добавлено",
     "accountsCount": "{count, plural, one {# счёт} few {# счёта} other {# счетов}}",
     "remaining": "Осталось {value}",
-    "overBy": "Превышено на {value}"
+    "overBy": "Превышено на {value}",
+    "category": "Категория",
+    "emptyBlock": "Пока пусто"
   },
   "github": {
     "star": "Поставить звезду на GitHub",
@@ -532,7 +534,14 @@
     "familee": "Familee",
     "homeassistant": "Home Assistant",
     "weather": "Погода",
-    "finapp": "FinApp"
+    "finapp": "FinApp",
+    "finapp-balance": "FinApp · Баланс",
+    "finapp-month": "FinApp · Месяц",
+    "finapp-categories": "FinApp · Категории",
+    "finapp-budgets": "FinApp · Бюджеты",
+    "finapp-debts": "FinApp · Долги",
+    "finapp-upcoming": "FinApp · Ближайшие платежи",
+    "finapp-add": "FinApp · Новая операция"
   },
   "link": {
     "empty": "Нет ссылок"

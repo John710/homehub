@@ -6,6 +6,15 @@ import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
 import { FamileeWidget } from "@/widgets/familee";
 import { FinappWidget } from "@/widgets/finapp";
+import {
+  FinappAddWidget,
+  FinappBalanceWidget,
+  FinappBudgetsWidget,
+  FinappCategoriesWidget,
+  FinappDebtsWidget,
+  FinappMonthWidget,
+  FinappUpcomingWidget,
+} from "@/widgets/finapp-widgets";
 import { HomeAssistantWidget } from "@/widgets/homeassistant";
 import { LinkWidget } from "@/widgets/link";
 import { NoteWidget } from "@/widgets/note";
@@ -46,5 +55,19 @@ export function WidgetView({
       return <WeatherWidget config={config} />;
     case "finapp":
       return <FinappWidget config={config} />;
+    case "finapp-balance":
+      return <FinappBalanceWidget config={config} />;
+    case "finapp-month":
+      return <FinappMonthWidget config={config} />;
+    case "finapp-categories":
+      return <FinappCategoriesWidget config={config} />;
+    case "finapp-budgets":
+      return <FinappBudgetsWidget config={config} />;
+    case "finapp-debts":
+      return <FinappDebtsWidget config={config} />;
+    case "finapp-upcoming":
+      return <FinappUpcomingWidget config={config} />;
+    case "finapp-add":
+      return <FinappAddWidget config={config} />;
   }
 }

@@ -481,7 +481,9 @@
     "added": "Added",
     "accountsCount": "{count, plural, one {# account} other {# accounts}}",
     "remaining": "{value} left",
-    "overBy": "Over by {value}"
+    "overBy": "Over by {value}",
+    "category": "Category",
+    "emptyBlock": "Nothing here yet"
   },
   "github": {
     "star": "Star on GitHub",
@@ -532,7 +534,14 @@
     "familee": "Familee",
     "homeassistant": "Home Assistant",
     "weather": "Weather",
-    "finapp": "FinApp"
+    "finapp": "FinApp",
+    "finapp-balance": "FinApp · Balance",
+    "finapp-month": "FinApp · Month",
+    "finapp-categories": "FinApp · Categories",
+    "finapp-budgets": "FinApp · Budgets",
+    "finapp-debts": "FinApp · Debts",
+    "finapp-upcoming": "FinApp · Upcoming payments",
+    "finapp-add": "FinApp · New transaction"
   },
   "link": {
     "empty": "No links"

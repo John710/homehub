@@ -39,7 +39,7 @@
 - Widgets: link, note, clock, status (checks · service · response), container (Docker),
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (devices),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
-  debts, upcoming payments).
+  debts, upcoming payments — combined, and each block as its own widget).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.

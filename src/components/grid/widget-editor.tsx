@@ -248,6 +248,14 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         metrics: (Array.isArray(config.metrics) ? config.metrics : FINAPP_METRICS).join(","),
         title: get("title"),
       };
+    case "finapp-balance":
+    case "finapp-month":
+    case "finapp-categories":
+    case "finapp-budgets":
+    case "finapp-debts":
+    case "finapp-upcoming":
+    case "finapp-add":
+      return { connectionId: get("connectionId"), title: get("title") };
   }
 }
 
@@ -391,6 +399,17 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         metrics: (form.metrics ? form.metrics.split(",") : []).filter((metric) =>
           (FINAPP_METRICS as readonly string[]).includes(metric),
         ),
+        title: optional(form.title),
+      };
+    case "finapp-balance":
+    case "finapp-month":
+    case "finapp-categories":
+    case "finapp-budgets":
+    case "finapp-debts":
+    case "finapp-upcoming":
+    case "finapp-add":
+      return {
+        connectionId: optional(form.connectionId),
         title: optional(form.title),
       };
   }
@@ -884,6 +903,14 @@ function Fields({
       return <WeatherFields form={form} set={set} connections={connections} />;
     case "finapp":
       return <FinappFields form={form} set={set} connections={connections} />;
+    case "finapp-balance":
+    case "finapp-month":
+    case "finapp-categories":
+    case "finapp-budgets":
+    case "finapp-debts":
+    case "finapp-upcoming":
+    case "finapp-add":
+      return <FinappBlockFields form={form} set={set} connections={connections} />;
   }
 }
 
@@ -1291,6 +1318,52 @@ function FinappFields({
             ))}
           </div>
         </div>
+      )}
+
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.label")}</span>
+        <input
+          className={inputClass}
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+        />
+      </label>
+    </div>
+  );
+}
+
+/** A standalone finapp block widget's fields: just the connection and the caption. */
+function FinappBlockFields({
+  form,
+  set,
+  connections,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const finappConnections = connections.filter((c) => c.providerId === "finapp");
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => set("connectionId", e.target.value)}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {finappConnections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {finappConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t("finapp.noConnection")}</p>
       )}
 
       <label className={labelClass}>

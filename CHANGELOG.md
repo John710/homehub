@@ -5,6 +5,22 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.4] — 2026-12-11
+
+### Added
+
+- **Each finapp block is now its own widget**: balance, month, categories, budgets, debts and
+  upcoming payments can be added separately (plus the add-a-transaction form as its own widget),
+  each with just a connection and an optional caption to choose. The picker offers the seven
+  standalone widgets; pages already built with the combined "FinApp" widget keep working and keep
+  their chosen blocks and mode.
+
+### Changed
+
+- **The add-a-transaction fields are labeled and filled**: every field now carries its caption
+  above it and a leading icon, on a softly filled background at full height, instead of bare
+  small inputs with placeholder-only labels.
+
 ## [0.6.3] — 2026-12-11
 
 ### Changed

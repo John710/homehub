@@ -11,6 +11,13 @@ export const WIDGET_TYPES = [
   "homeassistant",
   "weather",
   "finapp",
+  "finapp-balance",
+  "finapp-month",
+  "finapp-categories",
+  "finapp-budgets",
+  "finapp-debts",
+  "finapp-upcoming",
+  "finapp-add",
   "system",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
@@ -33,6 +40,16 @@ export const FINAPP_METRICS = [
   "upcoming",
 ] as const;
 export type FinappMetric = (typeof FINAPP_METRICS)[number];
+
+/**
+ * The config of one standalone finapp block widget (balance, month, …) and of the
+ * add-a-transaction widget: just the connection and an optional caption, as in "familee".
+ * The combined "finapp" widget above keeps its blocks choice for the pages already built.
+ */
+const finappBlockConfig = z.object({
+  connectionId: z.string().trim().max(64).optional(),
+  title: z.string().trim().max(120).optional(),
+});
 
 const httpUrl = z
   .string()
@@ -146,6 +163,13 @@ export const configSchemas = {
       .default(["balance", "month", "categories", "budgets", "debts", "upcoming"]),
     title: z.string().trim().max(120).optional(),
   }),
+  "finapp-balance": finappBlockConfig,
+  "finapp-month": finappBlockConfig,
+  "finapp-categories": finappBlockConfig,
+  "finapp-budgets": finappBlockConfig,
+  "finapp-debts": finappBlockConfig,
+  "finapp-upcoming": finappBlockConfig,
+  "finapp-add": finappBlockConfig,
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -208,6 +232,14 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { source: "openmeteo", view: "large" };
     case "finapp":
       return { connectionId: "", mode: "summary", metrics: [...FINAPP_METRICS] };
+    case "finapp-balance":
+    case "finapp-month":
+    case "finapp-categories":
+    case "finapp-budgets":
+    case "finapp-debts":
+    case "finapp-upcoming":
+    case "finapp-add":
+      return { connectionId: "" };
   }
 }
 

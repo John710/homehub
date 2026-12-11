@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateWidgetConfig } from "@/lib/widgets";
+import { defaultWidgetConfig, validateWidgetConfig, WIDGET_TYPES } from "@/lib/widgets";
 
 /**
  * The config of the two widgets that grew a third arrangement: the buttons ("link") and the Home
@@ -52,5 +52,32 @@ describe("home assistant widget config", () => {
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.config.mode, "single");
+  });
+});
+
+describe("standalone finapp widget config", () => {
+  const blockTypes = WIDGET_TYPES.filter((type) => type.startsWith("finapp-"));
+
+  it("has a block widget for every summary block, plus the form", () => {
+    assert.deepEqual([...blockTypes].sort(), [
+      "finapp-add",
+      "finapp-balance",
+      "finapp-budgets",
+      "finapp-categories",
+      "finapp-debts",
+      "finapp-month",
+      "finapp-upcoming",
+    ]);
+  });
+
+  it("takes the connection and the caption, and nothing else is required", () => {
+    for (const type of blockTypes) {
+      const result = validateWidgetConfig(type, { connectionId: "conn-1", title: "  Деньги  " });
+      assert.equal(result.ok, true, type);
+      if (!result.ok) continue;
+      assert.equal(result.config.connectionId, "conn-1");
+      assert.equal(result.config.title, "Деньги");
+      assert.equal(defaultWidgetConfig(type).connectionId, "");
+    }
   });
 });
