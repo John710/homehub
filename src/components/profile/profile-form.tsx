@@ -16,6 +16,7 @@ import { authClient } from "@/lib/auth-client";
 import { LinkedAccountSection } from "./linked-account";
 import { NotificationPrefsSection } from "./notification-prefs-section";
 import { PushSection } from "./push-section";
+import { SessionsSection } from "./sessions-section";
 import { TwoFactorSection } from "./two-factor-section";
 
 const PASSWORD_MIN = 8;
@@ -225,6 +226,8 @@ export function ProfileForm({
           hasPassword={hasPassword}
         />
       )}
+
+      <SessionsSection />
 
       <TwoFactorSection enabled={twoFactorEnabled} hasPassword={hasPassword} />
 

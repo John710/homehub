@@ -9,7 +9,7 @@
  * only as a mask. Test buttons send a push / a bell entry to prove the wiring.
  */
 
-import { Bell } from "lucide-react";
+import { Bell, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -40,6 +40,7 @@ export function PushSection() {
   const [vapidEmail, setVapidEmail] = useState("");
   const [vapidSubjectEmail, setVapidSubjectEmail] = useState<string | null>(null);
   const [shoutrrrUrl, setShoutrrrUrl] = useState("");
+  const [shoutrrrSaved, setShoutrrrSaved] = useState(false);
   const [shoutrrrProvider, setShoutrrrProvider] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -81,6 +82,7 @@ export function PushSection() {
         };
         if (!active) return;
         setShoutrrrUrl(data.shoutrrrUrl ?? "");
+        setShoutrrrSaved(Boolean(data.shoutrrrUrl));
         setVapidSubjectEmail(data.vapidSubjectEmail ?? null);
         if (data.vapidSubjectEmail) setVapidEmail(data.vapidSubjectEmail);
       } catch {
@@ -301,6 +303,7 @@ export function PushSection() {
       });
       if (!res.ok) throw new Error("save failed");
       setShoutrrrUrl(normalized);
+      setShoutrrrSaved(normalized !== "");
       setMessage(t("common.saved"));
       return true;
     } catch {
@@ -314,6 +317,35 @@ export function PushSection() {
     setBusy(true);
     try {
       await persistShoutrrr();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disableShoutrrr() {
+    const ok = await confirm({
+      title: t("profile.shoutrrrDisable"),
+      description: t("profile.shoutrrrDisableConfirm"),
+      confirmLabel: t("profile.shoutrrrDisable"),
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/profile/notifications", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ shoutrrrUrl: null }),
+      });
+      if (!res.ok) throw new Error("disable failed");
+      setShoutrrrUrl("");
+      setShoutrrrProvider("");
+      setShoutrrrSaved(false);
+      setMessage(t("profile.shoutrrrDisabledMsg"));
+    } catch {
+      setError(t("common.genericError"));
     } finally {
       setBusy(false);
     }
@@ -351,42 +383,41 @@ export function PushSection() {
           <p className="text-sm">{t("profile.pushCardTitle")}</p>
           <p className="text-base-content/60 text-xs">{t("profile.pushCardDesc")}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {subscription ? (
+        {!supported ? (
+          <span className="text-base-content/60 text-sm">{t("profile.pushUnsupported")}</span>
+        ) : subscription ? (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+              onClick={() => void sendTestPush()}
+            >
+              <Send className="size-4" />
+              {t("profile.pushTest")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-error btn-sm"
               disabled={busy}
               onClick={() => void disablePush()}
             >
               {t("profile.pushDisable")}
             </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={busy || !supported}
-              onClick={() => void enablePush()}
-            >
-              {t("profile.pushEnable")}
-            </button>
-          )}
+          </div>
+        ) : !vapidKey ? (
+          <span className="text-warning text-sm">{t("notifications.pushNotConfigured")}</span>
+        ) : (
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy || !vapidKey}
-            onClick={() => void sendTestPush()}
+            className="btn btn-primary btn-sm"
+            disabled={busy}
+            onClick={() => void enablePush()}
           >
-            {t("profile.pushTest")}
+            {t("profile.pushEnable")}
           </button>
-        </div>
+        )}
       </div>
-      {!supported && (
-        <p className="text-base-content/60 text-xs">{t("notifications.pushRequireHttps")}</p>
-      )}
-      {supported && vapidKey && !subscription && (
-        <p className="text-base-content/60 text-xs">{t("profile.pushNotEnabledHere")}</p>
-      )}
 
       <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
         <div>
@@ -476,34 +507,46 @@ export function PushSection() {
             {shoutrrrProblemMessage}
           </p>
         )}
-        <span className="text-base-content/50 text-xs">{t("profile.shoutrrrHint")}</span>
-        {selectedShoutrrr?.docsUrl && (
-          <a
-            className="link text-xs"
-            href={selectedShoutrrr.docsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("profile.shoutrrrDocs")}
-          </a>
-        )}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={busy || Boolean(shoutrrrProblem)}
-            onClick={() => void saveShoutrrr()}
-          >
-            {t("profile.shoutrrrSave")}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy || !shoutrrrUrl.trim()}
-            onClick={() => void sendTestShoutrrr()}
-          >
-            {t("profile.shoutrrrTest")}
-          </button>
+          {!shoutrrrSaved || shoutrrrEditing ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy || !shoutrrrTrimmed || Boolean(shoutrrrProblem)}
+              onClick={() => void saveShoutrrr()}
+            >
+              {t("profile.shoutrrrSave")}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busy}
+                onClick={() => void sendTestShoutrrr()}
+              >
+                {t("profile.shoutrrrTest")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={busy}
+                onClick={() => void disableShoutrrr()}
+              >
+                {t("profile.shoutrrrDisable")}
+              </button>
+            </>
+          )}
+          {selectedShoutrrr?.docsUrl && (
+            <a
+              className="link text-sm"
+              href={selectedShoutrrr.docsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("profile.shoutrrrDocs")}
+            </a>
+          )}
         </div>
       </div>
 

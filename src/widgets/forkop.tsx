@@ -153,48 +153,52 @@ export function ForkopWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
+  // The active protocol leads the grid (top-left), the rest follow in selector order.
+  const ordered = [
+    ...state.options.filter((option) => option.current),
+    ...state.options.filter((option) => !option.current),
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
-      <p className="flex items-center gap-2 px-1 text-xs">
-        <span className="text-base-content/60">{t("forkop.current")}:</span>
-        <span className="min-w-0 flex-1 truncate font-medium text-sm text-base-content">
-          {labelOf(state.current, t)}
-        </span>
-        {state.currentDelay !== null && (
-          <span className={`shrink-0 tabular-nums ${delayClass(state.currentDelay)}`}>
-            {t("forkop.delayMs", { ms: state.currentDelay })}
-          </span>
-        )}
-      </p>
       {error && <p className="px-1 text-error text-xs">{error}</p>}
       {state.options.length === 0 ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
           {t("forkop.empty")}
         </p>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-          {state.options.map((option) => (
+        <ul className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-auto pr-0.5">
+          {ordered.map((option) => (
             <li key={option.name}>
               <button
                 type="button"
-                className={`widget-no-drag flex w-full items-center gap-2 rounded-field px-1 py-1 text-left transition-colors hover:bg-base-200/70 ${
-                  option.current ? "bg-base-200/70" : ""
+                className={`widget-no-drag flex w-full flex-col gap-0.5 rounded-box border px-2 py-1.5 text-left transition-colors ${
+                  option.current
+                    ? "border-success/60 bg-success/10"
+                    : "border-base-300 bg-base-200/50 hover:bg-base-200"
                 } ${switching === option.name ? "opacity-60" : ""}`}
                 disabled={Boolean(switching) || option.current}
                 onClick={() => void switchTo(option)}
               >
-                <span
-                  className={`size-2 shrink-0 rounded-full ${option.current ? "bg-success" : "bg-base-content/25"}`}
-                  aria-hidden
-                />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm">{labelOf(option.name, t)}</span>
-                  {option.type && (
-                    <span className="truncate text-[10px] text-base-content/45">{option.type}</span>
+                <span className="flex w-full items-center gap-1.5">
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${option.current ? "bg-success" : "bg-base-content/25"}`}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    {labelOf(option.name, t)}
+                  </span>
+                  {option.current && (
+                    <span className="shrink-0 rounded-full bg-success/15 px-1.5 py-0.5 font-medium text-[9px] text-success uppercase tracking-wide">
+                      {t("forkop.current")}
+                    </span>
                   )}
                 </span>
-                <span className={`shrink-0 text-xs tabular-nums ${delayClass(option.delay)}`}>
+                {option.type && (
+                  <span className="truncate text-[10px] text-base-content/45">{option.type}</span>
+                )}
+                <span className={`text-xs tabular-nums ${delayClass(option.delay)}`}>
                   {option.delay !== null ? t("forkop.delayMs", { ms: option.delay }) : "—"}
                 </span>
               </button>

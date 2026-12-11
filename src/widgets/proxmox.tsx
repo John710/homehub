@@ -45,24 +45,32 @@ function GuestRow({ guest }: { guest: ProxmoxResource }) {
       ? Math.round((guest.mem / guest.maxmem) * 100)
       : null;
   return (
-    <li className="flex items-center gap-2 py-0.5">
-      <StatusDot running={guest.status === "running"} />
-      <span className="min-w-0 flex-1 truncate text-sm">{guest.name}</span>
-      {guest.cpu !== null && (
-        <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-          {Math.round(guest.cpu * 100)}%
-        </span>
-      )}
+    <li className="py-0.5">
+      <div className="flex items-center gap-2">
+        <StatusDot running={guest.status === "running"} />
+        <span className="min-w-0 flex-1 truncate text-sm">{guest.name}</span>
+        {guest.cpu !== null && (
+          <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+            CPU{" "}
+            <span className="font-medium text-base-content">{Math.round(guest.cpu * 100)}%</span>
+          </span>
+        )}
+      </div>
       {memPercent !== null && (
-        <span className="flex shrink-0 items-center gap-1">
-          <span className="h-1 w-10 overflow-hidden rounded-full bg-base-300">
+        <div className="flex items-center gap-1.5 pt-0.5 pl-4">
+          <span className="shrink-0 text-[9px] text-base-content/45 uppercase tracking-wide">
+            MEM
+          </span>
+          <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-base-300">
             <span
               className={`block h-full ${memPercent >= 90 ? "bg-error" : memPercent >= 70 ? "bg-warning" : "bg-success"}`}
               style={{ width: `${Math.min(100, memPercent)}%` }}
             />
           </span>
-          <span className="text-[11px] text-base-content/60 tabular-nums">{memPercent}%</span>
-        </span>
+          <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+            {memPercent}%
+          </span>
+        </div>
       )}
     </li>
   );

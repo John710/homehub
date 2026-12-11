@@ -5,6 +5,17 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Profile notifications and active sessions, as in FinApp**: the push card now follows
+  FinApp's state machine (unsupported / subscribed with test+disable / no keys hint /
+  enable), the shoutrrr card swaps Save for Test+Disable once stored, and an "Active
+  sessions" section lists the user's sessions with per-session and terminate-others
+  actions.
+- **Notifications actualized for the new widgets**: full Proxmox storages (90% latch),
+  failed backup runs, failed replication syncs and HA resources that won't start now
+  ring too, the 3x-ui panel going silent or Xray stopping is watched, and an
+  unreachable OpenWrt router rings after several failed polls (the node-down edge
+  also accepts PVE's "online" state now). Forkop became protocol cards with the
+  active one first, and cluster guest bars are labelled CPU/MEM.
 - **Infra widgets restyled like System**: Proxmox node/guest cards use System-style
   metric tiles, storages became bordered cards with full-width bars, the RRD charts
   match the System chart height, the 3x-ui panel snapshot uses the same metric tiles,

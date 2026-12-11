@@ -145,17 +145,6 @@ function barClass(percent: number): string {
   return percent >= 90 ? "bg-error" : percent >= 70 ? "bg-warning" : "bg-success";
 }
 
-function RatioBar({ percent }: { percent: number }) {
-  return (
-    <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-base-300">
-      <span
-        className={`block h-full ${barClass(percent)}`}
-        style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-      />
-    </span>
-  );
-}
-
 /** A metric card in the System widget's numbers style: label, value, optional sub and bar. */
 function StatCard({
   label,

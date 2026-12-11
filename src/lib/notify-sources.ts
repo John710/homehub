@@ -43,10 +43,11 @@ import {
 import { getNotifyState, setNotifyState } from "@/lib/notify-state";
 import { HA_UNAVAILABLE_ALL_KEY, parseNotificationPrefs } from "@/lib/notify-types";
 import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
-import { fetchProxmoxResources } from "@/lib/proxmox-api";
+import { fetchHa, fetchProxmoxResources, fetchReplication, fetchTasks } from "@/lib/proxmox-api";
 import { fetchLatestReleaseVersion } from "@/lib/release-check";
 import type { DiskUsage } from "@/lib/system-metrics";
 import { safeJson } from "@/lib/tenant";
+import { fetchXuiStatus } from "@/lib/three-x-ui";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
@@ -723,9 +724,11 @@ async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
   }
 
   // First sighting only seeds the map — a guest already stopped is not news.
+  // Node entries report "online" (guests report "running") — both mean up here.
+  const nodeUp = (s: string) => s === "running" || s === "online";
   if (prev) {
     for (const [name, status] of Object.entries(nodes)) {
-      if (prev.nodes?.[name] === "running" && status !== "running") {
+      if (prev.nodes?.[name] !== undefined && nodeUp(prev.nodes[name]) && !nodeUp(status)) {
         await notifyUser(conn.userId, {
           type: "proxmox_node",
           titleKey: "notifications.items.proxmoxNode",
@@ -737,7 +740,7 @@ async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
       }
     }
     for (const [name, was] of Object.entries(prev.nodes ?? {})) {
-      if (was === "running" && !(name in nodes)) {
+      if (nodeUp(was) && !(name in nodes)) {
         await notifyUser(conn.userId, {
           type: "proxmox_node",
           titleKey: "notifications.items.proxmoxNode",
@@ -763,6 +766,109 @@ async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
     }
   }
   await setNotifyState(key, { nodes, guests });
+
+  // A storage crossing the alert level (latched per storage, re-arms below it).
+  for (const storage of resources.filter((r) => r.kind === "storage")) {
+    if (storage.disk === null || storage.maxdisk === null || storage.maxdisk <= 0) continue;
+    const percent = Math.round((storage.disk / storage.maxdisk) * 100);
+    const skey = `proxmox-storage:${conn.id}:${storage.id}`;
+    const prevStorage = await getNotifyState<{ alerted?: boolean }>(skey);
+    const step = latchStep(prevStorage?.alerted ?? false, percent >= 90);
+    if (step.fire) {
+      await notifyUser(conn.userId, {
+        type: "proxmox_storage",
+        titleKey: "notifications.items.proxmoxStorage",
+        bodyKey: "notifications.items.proxmoxStorageBody",
+        params: { storage: storage.name, node: storage.node, percent },
+        dedupeKey: skey,
+        channels: ALL_CHANNELS,
+      });
+    }
+    if (prevStorage?.alerted !== step.alerted) {
+      await setNotifyState(skey, { alerted: step.alerted });
+    }
+  }
+
+  // Failed backup runs (vzdump tasks that ended in an error) — once per run.
+  try {
+    const tasks = await fetchTasks(conn, 25);
+    for (const task of tasks) {
+      if (
+        task.type !== "vzdump" ||
+        task.status === "running" ||
+        !task.exitstatus ||
+        task.exitstatus === "OK"
+      ) {
+        continue;
+      }
+      const bkey = `proxmox-backup:${task.upid}`;
+      const prevBackup = await getNotifyState<{ alerted?: boolean }>(bkey);
+      if (prevBackup?.alerted) continue;
+      await setNotifyState(bkey, { alerted: true });
+      await notifyUser(conn.userId, {
+        type: "proxmox_backup",
+        titleKey: "notifications.items.proxmoxBackup",
+        bodyKey: "notifications.items.proxmoxBackupBody",
+        params: {
+          name: `vzdump ${task.guestId}`.trim(),
+          status: task.exitstatus.slice(0, 80),
+        },
+        dedupeKey: bkey,
+        channels: ALL_CHANNELS,
+      });
+    }
+  } catch {
+    // The next poll retries.
+  }
+
+  // Replication jobs whose last sync failed.
+  try {
+    const jobs = await fetchReplication(conn);
+    for (const job of jobs) {
+      if (!job.enabled || !job.lastExitStatus || job.lastExitStatus === "OK") continue;
+      const rkey = `proxmox-replication:${conn.id}:${job.id}:${job.lastSync ?? ""}`;
+      const prevReplication = await getNotifyState<{ alerted?: boolean }>(rkey);
+      if (prevReplication?.alerted) continue;
+      await setNotifyState(rkey, { alerted: true });
+      await notifyUser(conn.userId, {
+        type: "proxmox_replication",
+        titleKey: "notifications.items.proxmoxReplication",
+        bodyKey: "notifications.items.proxmoxReplicationBody",
+        params: { job: job.id, status: job.lastExitStatus.slice(0, 80) },
+        dedupeKey: rkey,
+        channels: ALL_CHANNELS,
+      });
+    }
+  } catch {
+    // The next poll retries.
+  }
+
+  // HA resources that are not started (latched per resource while it stays down).
+  try {
+    const ha = await fetchHa(conn);
+    for (const res of ha.resources) {
+      if (!res.sid) continue;
+      const hkey = `proxmox-ha:${conn.id}:${res.sid}`;
+      const prevHa = await getNotifyState<{ alerted?: boolean; state?: string }>(hkey);
+      const active = res.state !== "" && res.state !== "started";
+      const step = latchStep(prevHa?.alerted ?? false, active);
+      if (step.fire) {
+        await notifyUser(conn.userId, {
+          type: "proxmox_ha",
+          titleKey: "notifications.items.proxmoxHa",
+          bodyKey: "notifications.items.proxmoxHaBody",
+          params: { sid: res.sid, node: res.node, state: res.state },
+          dedupeKey: hkey,
+          channels: ALL_CHANNELS,
+        });
+      }
+      if (prevHa?.alerted !== step.alerted || prevHa?.state !== res.state) {
+        await setNotifyState(hkey, { alerted: step.alerted, state: res.state });
+      }
+    }
+  } catch {
+    // The next poll retries.
+  }
 }
 
 async function watchProxmox(): Promise<void> {
@@ -998,6 +1104,104 @@ async function watchAppUpdate(): Promise<void> {
 // ── The tick ──────────────────────────────────────────────────────────────────────────────────
 
 /** One pass over every watcher (the scheduler calls this once a minute; throttles inside). */
+// ── 3x-ui panel and Xray availability ─────────────────────────────────────────────────────────
+
+async function watch3xui(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "3x-ui"));
+  for (const conn of connections) {
+    const key = `xui:${conn.id}`;
+    const prev = await getNotifyState<{
+      failures?: number;
+      downAlerted?: boolean;
+      xrayAlerted?: boolean;
+    }>(key);
+    let status: Awaited<ReturnType<typeof fetchXuiStatus>> | null = null;
+    try {
+      status = await fetchXuiStatus(conn);
+    } catch {
+      status = null;
+    }
+    if (!status) {
+      const failures = (prev?.failures ?? 0) + 1;
+      const downAlerted = prev?.downAlerted ?? false;
+      if (!downAlerted && failures >= HOST_DOWN_AFTER_FAILURES) {
+        await notifyUser(conn.userId, {
+          type: "xui_down",
+          titleKey: "notifications.items.xuiDown",
+          bodyKey: "notifications.items.xuiDownBody",
+          params: { host: hostLabel(conn) },
+          dedupeKey: `xui-down:${conn.id}`,
+          channels: ALL_CHANNELS,
+        });
+        await setNotifyState(key, {
+          failures,
+          downAlerted: true,
+          xrayAlerted: prev?.xrayAlerted ?? false,
+        });
+      } else if (prev?.failures !== failures) {
+        await setNotifyState(key, {
+          failures,
+          downAlerted,
+          xrayAlerted: prev?.xrayAlerted ?? false,
+        });
+      }
+      continue;
+    }
+    const xrayStopped = status.xrayState !== null && !/run|start|active/i.test(status.xrayState);
+    if (xrayStopped && !prev?.xrayAlerted) {
+      await notifyUser(conn.userId, {
+        type: "xui_down",
+        titleKey: "notifications.items.xuiStopped",
+        bodyKey: "notifications.items.xuiStoppedBody",
+        params: { host: hostLabel(conn) },
+        dedupeKey: `xui-xray:${conn.id}`,
+        channels: ALL_CHANNELS,
+      });
+    }
+    const next = { failures: 0, downAlerted: false, xrayAlerted: xrayStopped };
+    if (JSON.stringify(prev) !== JSON.stringify(next)) await setNotifyState(key, next);
+  }
+}
+
+// ── OpenWrt router availability ─────────────────────────────────────────────────────────────────
+
+async function watchOpenwrtDown(): Promise<void> {
+  const connections = await db
+    .select()
+    .from(integrationConnection)
+    .where(eq(integrationConnection.providerId, "openwrt"));
+  for (const conn of connections) {
+    if (!(await due(`openwrt-down-poll:${conn.id}`, 60_000))) continue;
+    const key = `openwrt-down:${conn.id}`;
+    const prev = await getNotifyState<{ failures?: number; alerted?: boolean }>(key);
+    try {
+      await fetchOpenwrtLeases(conn);
+      if (prev?.failures || prev?.alerted) {
+        await setNotifyState(key, { failures: 0, alerted: false });
+      }
+    } catch {
+      const failures = (prev?.failures ?? 0) + 1;
+      const alerted = prev?.alerted ?? false;
+      if (!alerted && failures >= HOST_DOWN_AFTER_FAILURES) {
+        await notifyUser(conn.userId, {
+          type: "openwrt_down",
+          titleKey: "notifications.items.openwrtDown",
+          bodyKey: "notifications.items.openwrtDownBody",
+          params: { host: hostLabel(conn) },
+          dedupeKey: key,
+          channels: ALL_CHANNELS,
+        });
+        await setNotifyState(key, { failures, alerted: true });
+      } else if (prev?.failures !== failures) {
+        await setNotifyState(key, { failures, alerted });
+      }
+    }
+  }
+}
+
 export async function runNotificationWatchers(): Promise<void> {
   await guard(watchContainers);
   await guard(watchHomeAssistant);
@@ -1005,6 +1209,8 @@ export async function runNotificationWatchers(): Promise<void> {
   await guard(watchFamilee);
   await guard(watchProxmox);
   await guard(watchOpenwrt);
+  await guard(watchOpenwrtDown);
+  await guard(watch3xui);
   await guard(watchNewUsers);
   await guard(watchNewLogins);
   await guard(watchPasswordChanges);

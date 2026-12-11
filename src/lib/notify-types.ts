@@ -47,6 +47,7 @@ export const NOTIFICATION_SOURCES: NotificationSourceDef[] = [
   source("host_down", "services"),
   source("disk_full", "services"),
   source("app_update", "services"),
+  source("xui_down", "services"),
   // Home Assistant.
   source("ha_unavailable", "homeassistant"),
   source("ha_battery", "homeassistant"),
@@ -68,6 +69,11 @@ export const NOTIFICATION_SOURCES: NotificationSourceDef[] = [
   source("proxmox_node", "network"),
   source("proxmox_vm", "network"),
   source("network_new_device", "network"),
+  source("openwrt_down", "network"),
+  source("proxmox_storage", "network"),
+  source("proxmox_backup", "network"),
+  source("proxmox_replication", "network"),
+  source("proxmox_ha", "network"),
 ];
 
 const KNOWN_TYPES = new Set(NOTIFICATION_SOURCES.map((entry) => entry.type));

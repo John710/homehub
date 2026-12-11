@@ -11,17 +11,21 @@
 
 import {
   Activity,
+  Archive,
   BatteryLow,
   Bell,
   Cake,
   CircleCheck,
   Container,
   Gauge,
+  Globe,
   HardDrive,
+  HeartPulse,
   Home,
   KeyRound,
   Package,
   PiggyBank,
+  Repeat,
   Router,
   Scale,
   Server,
@@ -103,7 +107,18 @@ function TypeIcon({ type }: { type: string }) {
     case "proxmox_vm":
       return <Server className={className} />;
     case "network_new_device":
+    case "openwrt_down":
       return <Router className={className} />;
+    case "proxmox_storage":
+      return <HardDrive className={className} />;
+    case "proxmox_backup":
+      return <Archive className={className} />;
+    case "proxmox_replication":
+      return <Repeat className={className} />;
+    case "proxmox_ha":
+      return <HeartPulse className={className} />;
+    case "xui_down":
+      return <Globe className={className} />;
     default:
       return <Bell className={className} />;
   }
