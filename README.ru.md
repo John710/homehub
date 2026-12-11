@@ -40,7 +40,6 @@ next-themes · zod · Vitest · Biome.
 
 Node.js: **26 LTS** в контейнере (`node:26-alpine`). На хостах разработки/сборки
 сейчас Node 24 (нужен другому проекту) — `engines` допускает `>=24`.
-TypeScript 7 пока не используется: eslint-config-next требует `typescript <6.1.0`.
 
 ## Быстрый старт
 

@@ -5,6 +5,14 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.31] — 2026-12-11
+
+### Changed
+
+- **Suite hygiene, aligned with familee and finapp**: a public `GET /api/health` liveness probe
+  and a matching compose healthcheck; ESLint (and its config) removed — Biome is the only linter,
+  as in the other apps, and `format` now runs `biome check --write .` like `npm run format` there.
+
 ## [0.4.30] — 2026-12-11
 
 ### Changed
