@@ -563,7 +563,7 @@
       "proxmox": {
         "description": "Виртуализация",
         "secretLabel": "API-токен",
-        "secretHelp": "Datacenter → Permissions → API Tokens. Вставьте строку целиком, начиная с PVEAPIToken=."
+        "secretHelp": "Proxmox → Datacenter → Permissions → API Tokens → «Добавить»: Пользователь — например root@pam, ID токена — любое имя без пробелов (homehub), галочку «Разделение привилегий» лучше снять (токен наследует права пользователя), срок — never. После создания скопируйте показанный секрет и вставьте сюда строку целиком: PVEAPIToken=root@pam!homehub=секрет. Если разделение привилегий включено, токену нужны права: здесь же Permissions → Add → API Token, путь / и роль PVEAuditor."
       },
       "openwrt": {
         "description": "Роутер",
@@ -880,10 +880,13 @@
     "finapp-upcoming": "FinApp · Ближайшие платежи",
     "finapp-add": "FinApp · Новая операция",
     "proxmox": "Proxmox",
-    "openwrt": "OpenWrt",
-    "3x-ui": "3x-ui",
+    "openwrt": "OpenWrt · Роутер",
+    "openwrt-devices": "OpenWrt",
+    "3x-ui": "3x-ui · Панель",
+    "3x-ui-stats": "3x-ui · Трафик и соединения",
+    "three-x-ui": "3x-ui",
     "immich": "Immich",
-    "forkop": "Forkop"
+    "forkop": "OpenWrt · Forkop"
   },
   "proxmox": {
     "noConnection": "Добавьте подключение Proxmox в «Настройки → Подключения».",
@@ -903,7 +906,16 @@
     "empty": "В панели нет ни одного inbound.",
     "memory": "Память",
     "disk": "Диск",
-    "showInbounds": "Показывать список inbound"
+    "showInbounds": "Показывать список inbound",
+    "trafficTitle": "Общая скорость трафика",
+    "connectionsTitle": "Количество соединений",
+    "sent": "Отправлено",
+    "received": "Получено",
+    "average": "Среднее за период: {value}",
+    "totals": "Всего ↑ {sent} · ↓ {received}",
+    "tcp": "TCP",
+    "udp": "UDP",
+    "noTrafficData": "Панель не отдаёт скорости трафика."
   },
   "immich": {
     "noConnection": "Добавьте подключение Immich в «Настройки → Подключения».",

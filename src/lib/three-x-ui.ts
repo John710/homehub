@@ -38,8 +38,14 @@ export interface XuiServerStatus {
   xrayState: string | null;
   xrayVersion: string | null;
   uptime: number | null;
+  /** Current throughput in bytes/s (netIO). */
   netUp: number | null;
   netDown: number | null;
+  /** Cumulative traffic in bytes since the panel's counter started (netTraffic). */
+  totalSent: number | null;
+  totalReceived: number | null;
+  tcpCount: number | null;
+  udpCount: number | null;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -94,6 +100,7 @@ export function normalizeXuiStatus(obj: unknown): XuiServerStatus {
   const memory = recordOf(row.memory ?? row.mem);
   const disk = recordOf(row.disk);
   const network = recordOf(row.network ?? row.netIO);
+  const netTraffic = recordOf(row.netTraffic);
   const xray = recordOf(row.xray);
   const cpuRaw = typeof row.cpu === "number" ? row.cpu : numOf(cpu, "percent", "usage", "value");
   return {
@@ -107,6 +114,10 @@ export function normalizeXuiStatus(obj: unknown): XuiServerStatus {
     uptime: numOf(row, "uptime"),
     netUp: numOf(network, "up", "upBytes", "tx", "send"),
     netDown: numOf(network, "down", "downBytes", "rx", "receive"),
+    totalSent: numOf(netTraffic, "sent", "up"),
+    totalReceived: numOf(netTraffic, "recv", "received", "down"),
+    tcpCount: numOf(row, "tcpCount"),
+    udpCount: numOf(row, "udpCount"),
   };
 }
 

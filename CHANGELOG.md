@@ -5,6 +5,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Second 3x-ui widget, and grouped pickers**: the picker now shows one 3x-ui card
+  opening into the panel widget and a new traffic widget (total-speed chart with
+  sent/received rates, period average and cumulative totals, plus a connections chart
+  with TCP/UDP counts), and one OpenWrt card opening into the router widget and Forkop.
 - **Forkop widget for OpenWrt**: a second widget beside the router one, over sing-box's
   Clash API — it shows the selector group's current connection type and its measured
   delay, lists every protocol with its delay, and switches the group on click (with a

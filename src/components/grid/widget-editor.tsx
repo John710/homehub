@@ -372,6 +372,12 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         showTitle: config.showTitle === false ? "false" : "true",
         showInbounds: config.showInbounds === false ? "false" : "true",
       };
+    case "3x-ui-stats":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     case "immich":
       return {
         connectionId: get("connectionId"),
@@ -657,6 +663,12 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
         showInbounds: form.showInbounds !== "false",
+      };
+    case "3x-ui-stats":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
       };
     case "immich":
       return {
@@ -1623,6 +1635,46 @@ function Fields({
             />
             <span>{t("xui.showInbounds")}</span>
           </label>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.label")}</span>
+            <input
+              className={inputClass}
+              value={form.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={form.showTitle !== "false"}
+              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
+            />
+            <span>{t("field.showTitle")}</span>
+          </label>
+        </>
+      );
+    case "3x-ui-stats":
+      return (
+        <>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={form.connectionId}
+              onChange={(e) => set("connectionId", e.target.value)}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {xuiConnections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+                </option>
+              ))}
+            </select>
+          </label>
+          {xuiConnections.length === 0 && (
+            <p className="text-base-content/60 text-xs">{t("xui.addConnectionHint")}</p>
+          )}
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.label")}</span>
             <input

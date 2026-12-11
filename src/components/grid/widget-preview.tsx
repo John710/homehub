@@ -302,5 +302,12 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <Row />
         </div>
       );
+    case "3x-ui-stats":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Bars />
+          <Bars />
+        </div>
+      );
   }
 }

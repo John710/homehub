@@ -563,7 +563,7 @@
       "proxmox": {
         "description": "Virtualization",
         "secretLabel": "API token",
-        "secretHelp": "Datacenter → Permissions → API Tokens. Paste the whole line starting with PVEAPIToken=."
+        "secretHelp": "Proxmox → Datacenter → Permissions → API Tokens → Add: User — e.g. root@pam, Token ID — any name without spaces (homehub), uncheck “privilege separation” (the token then inherits the user's rights), expiry — never. After creating it, copy the shown secret and paste the whole string here: PVEAPIToken=root@pam!homehub=secret. If privilege separation is on, grant the token rights under Permissions → Add → API Token, path / and role PVEAuditor."
       },
       "openwrt": {
         "description": "Router",
@@ -880,10 +880,13 @@
     "finapp-upcoming": "FinApp · Upcoming payments",
     "finapp-add": "FinApp · New transaction",
     "proxmox": "Proxmox",
-    "openwrt": "OpenWrt",
-    "3x-ui": "3x-ui",
+    "openwrt": "OpenWrt · Router",
+    "openwrt-devices": "OpenWrt",
+    "3x-ui": "3x-ui · Panel",
+    "3x-ui-stats": "3x-ui · Traffic & connections",
+    "three-x-ui": "3x-ui",
     "immich": "Immich",
-    "forkop": "Forkop"
+    "forkop": "OpenWrt · Forkop"
   },
   "proxmox": {
     "noConnection": "Add a Proxmox connection under Settings → Connections.",
@@ -903,7 +906,16 @@
     "empty": "The panel has no inbounds.",
     "memory": "Memory",
     "disk": "Disk",
-    "showInbounds": "Show the inbound list"
+    "showInbounds": "Show the inbound list",
+    "trafficTitle": "Total traffic speed",
+    "connectionsTitle": "Number of connections",
+    "sent": "Sent",
+    "received": "Received",
+    "average": "Period average: {value}",
+    "totals": "Total ↑ {sent} · ↓ {received}",
+    "tcp": "TCP",
+    "udp": "UDP",
+    "noTrafficData": "The panel does not report traffic rates."
   },
   "immich": {
     "noConnection": "Add an Immich connection under Settings → Connections.",

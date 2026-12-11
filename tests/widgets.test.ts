@@ -148,6 +148,16 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(validateWidgetConfig("forkop", { clashPort: 70000 }).ok, false);
   });
 
+  it("groups 3x-ui and openwrt+forkop under single picker cards", () => {
+    const xui = WIDGET_GROUPS.find((g) => g.id === "three-x-ui");
+    assert.deepEqual(xui ? [...xui.types] : [], ["3x-ui", "3x-ui-stats"]);
+    const router = WIDGET_GROUPS.find((g) => g.id === "openwrt-devices");
+    assert.deepEqual(router ? [...router.types] : [], ["openwrt", "forkop"]);
+    const stats = validateWidgetConfig("3x-ui-stats", { connectionId: "conn-1" });
+    assert.equal(stats.ok, true);
+    assert.equal(defaultWidgetConfig("3x-ui-stats").showTitle, true);
+  });
+
   it("immich rotates through an album or a person every few minutes by default", () => {
     const result = validateWidgetConfig("immich", {
       connectionId: "conn-9",

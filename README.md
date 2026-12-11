@@ -42,7 +42,7 @@
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
   debts, upcoming payments — combined, and each block as its own widget), proxmox (nodes and
   guests), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
-  delays, switching), 3x-ui (panel snapshot and inbounds), immich
+  delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,

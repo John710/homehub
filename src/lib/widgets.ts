@@ -27,6 +27,7 @@ export const WIDGET_TYPES = [
   "proxmox",
   "openwrt",
   "3x-ui",
+  "3x-ui-stats",
   "immich",
   "forkop",
 ] as const;
@@ -86,9 +87,17 @@ export const HOMEASSISTANT_WIDGET_TYPES = [
  * second picker with the group's own widgets. The group id names the group in the translations
  * (`widgetType.finapp`, `widgetType.homeassistant`).
  */
+/** The 3x-ui widgets, grouped under one picker card: the panel snapshot and the traffic charts. */
+export const THREE_XUI_WIDGET_TYPES = ["3x-ui", "3x-ui-stats"] as const;
+
+/** The OpenWrt widgets, grouped under one picker card: the router itself and Forkop. */
+export const OPENWRT_WIDGET_TYPES = ["openwrt", "forkop"] as const;
+
 export const WIDGET_GROUPS = [
   { id: "finapp", types: FINAPP_WIDGET_TYPES },
   { id: "homeassistant", types: HOMEASSISTANT_WIDGET_TYPES },
+  { id: "three-x-ui", types: THREE_XUI_WIDGET_TYPES },
+  { id: "openwrt-devices", types: OPENWRT_WIDGET_TYPES },
 ] as const;
 export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 
@@ -310,6 +319,12 @@ export const configSchemas = {
     /** The inbound list under the server snapshot; off shows the snapshot only. */
     showInbounds: z.boolean().optional(),
   }),
+  /** 3x-ui traffic charts: total throughput and connection counts over time. */
+  "3x-ui-stats": z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
   /** Immich: one photo at a time from an album or a person, rotating on a timer. */
   immich: z.object({
     connectionId: z.string().trim().max(64).optional(),
@@ -416,6 +431,8 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
       return { connectionId: "", showTitle: true };
     case "3x-ui":
       return { connectionId: "", showTitle: true, showInbounds: true };
+    case "3x-ui-stats":
+      return { connectionId: "", showTitle: true };
     case "immich":
       return {
         connectionId: "",

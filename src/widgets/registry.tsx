@@ -32,6 +32,7 @@ import { ProxmoxWidget } from "@/widgets/proxmox";
 import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
 import { ThreeXuiWidget } from "@/widgets/three-x-ui";
+import { ThreeXuiStatsWidget } from "@/widgets/three-x-ui-stats";
 import { WeatherWidget } from "@/widgets/weather";
 
 export function WidgetView({
@@ -97,6 +98,8 @@ export function WidgetView({
       return <OpenwrtWidget config={config} />;
     case "3x-ui":
       return <ThreeXuiWidget config={config} />;
+    case "3x-ui-stats":
+      return <ThreeXuiStatsWidget config={config} />;
     case "immich":
       return <ImmichWidget config={config} />;
     case "forkop":

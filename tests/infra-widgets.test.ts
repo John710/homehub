@@ -91,13 +91,20 @@ describe("normalizeXuiStatus", () => {
       disk: { current: 9, total: 10 },
       xray: { state: "running", version: "25.1" },
       uptime: 42,
-      network: { up: 111, down: 222 },
+      netIO: { up: 111, down: 222 },
+      netTraffic: { sent: 58185689843, recv: 55881961710 },
+      tcpCount: 171,
+      udpCount: 14,
     });
     assert.equal(status.cpuPercent, 25);
     assert.equal(status.memUsed, 500);
     assert.equal(status.diskTotal, 10);
     assert.equal(status.xrayState, "running");
     assert.equal(status.netDown, 222);
+    assert.equal(status.totalSent, 58185689843);
+    assert.equal(status.totalReceived, 55881961710);
+    assert.equal(status.tcpCount, 171);
+    assert.equal(status.udpCount, 14);
   });
 
   it("tolerates a flat/foreign shape as all-null", () => {
