@@ -592,7 +592,7 @@
       "immich": {
         "description": "Photos",
         "secretLabel": "API key",
-        "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read and asset.read permissions)."
+        "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read, asset.read and asset.view permissions)."
       }
     },
     "packs": {
@@ -917,6 +917,7 @@
     "rotateMinutes": "Photo rotation, minutes",
     "rotateHint": "0 — the photo never changes on its own; clicking it shows the next one.",
     "empty": "This collection has no photos yet.",
+    "imageError": "Failed to load the photo. Check the Immich API key permissions (asset.view is required).",
     "next": "Next photo"
   },
   "forkop": {

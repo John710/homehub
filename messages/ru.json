@@ -592,7 +592,7 @@
       "immich": {
         "description": "Фото",
         "secretLabel": "API-ключ",
-        "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read)."
+        "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read, asset.view)."
       }
     },
     "packs": {
@@ -917,6 +917,7 @@
     "rotateMinutes": "Смена фото, минут",
     "rotateHint": "0 — фото не меняется само; клик по фото показывает следующее.",
     "empty": "В этой коллекции пока нет фото.",
+    "imageError": "Не удалось загрузить фото. Проверьте права API-ключа Immich (нужно право asset.view).",
     "next": "Следующее фото"
   },
   "forkop": {

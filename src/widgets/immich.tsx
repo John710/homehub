@@ -36,6 +36,7 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
   const [assetIds, setAssetIds] = useState<string[] | null>(null);
   const [current, setCurrent] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [imgError, setImgError] = useState(false);
   const assetIdsRef = useRef<string[]>([]);
   assetIdsRef.current = assetIds ?? [];
 
@@ -137,20 +138,29 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
-      <button
-        type="button"
-        className="widget-no-drag relative min-h-0 flex-1 cursor-pointer overflow-hidden rounded-field"
-        onClick={rotate}
-        aria-label={t("immich.next")}
-      >
-        {/* biome-ignore lint/performance/noImgElement: our own route serves the photo with the connection key */}
-        <img
-          src={`/api/immich/image?connectionId=${encodeURIComponent(connectionId)}&assetId=${assetId}`}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          draggable={false}
-        />
-      </button>
+      {imgError ? (
+        <p className="flex flex-1 items-center justify-center px-2 text-center text-error text-sm">
+          {t("immich.imageError")}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="widget-no-drag relative min-h-0 flex-1 cursor-pointer overflow-hidden rounded-field"
+          onClick={rotate}
+          aria-label={t("immich.next")}
+        >
+          {/* biome-ignore lint/performance/noImgElement: our own route serves the photo with the connection key */}
+          <img
+            key={assetId}
+            src={`/api/immich/image?connectionId=${encodeURIComponent(connectionId)}&assetId=${assetId}`}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            draggable={false}
+            onError={() => setImgError(true)}
+            onLoad={() => setImgError(false)}
+          />
+        </button>
+      )}
     </div>
   );
 }
