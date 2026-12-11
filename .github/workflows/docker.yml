@@ -93,10 +93,13 @@ jobs:
       - name: The tag matches package.json
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          case "$GITHUB_REF_NAME" in
+            "v$version"|"v$version"-*) ;;
+            *)
               echo "The ref $GITHUB_REF_NAME does not match package.json version $version."
               exit 1
-          fi
+              ;;
+          esac
 
       # Registry paths must be lowercase; the owner's login may contain capitals.
       - name: Image name
