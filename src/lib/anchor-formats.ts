@@ -3,11 +3,11 @@ import type Quill from "quill";
 import type { Delta } from "quill";
 
 export const highlightColors: Record<string, string> = {
-  yellow: "#f4d45c",
-  green: "#9ccc8a",
-  blue: "#89b9e8",
-  pink: "#e8a1be",
-  purple: "#c2a0df",
+  yellow: "var(--hh-anchor-hl-yellow)",
+  green: "var(--hh-anchor-hl-green)",
+  blue: "var(--hh-anchor-hl-blue)",
+  pink: "var(--hh-anchor-hl-pink)",
+  purple: "var(--hh-anchor-hl-purple)",
 };
 
 export function registerAnchorFormats(QuillClass: typeof Quill) {

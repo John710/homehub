@@ -172,6 +172,16 @@ describe("Anchor editing", () => {
         assert.equal(quill().getFormat(0, 3).italic, undefined);
         await act(async () => button("anchor.tools.redo").click());
         assert.equal(quill().getFormat(0, 3).italic, true);
+        await act(async () => {
+          quill().setSelection(0, 3, "user");
+        });
+        await act(async () => button("anchor.tools.highlightColors").click());
+        assert.equal(document.querySelectorAll(".hh-anchor-color").length, 5);
+        await act(async () => button("anchor.tools.green").click());
+        assert.equal(quill().getFormat(0, 3).highlight, "green");
+        await act(async () => button("anchor.tools.highlightColors").click());
+        await act(async () => button("anchor.tools.green").click());
+        assert.equal(quill().getFormat(0, 3).highlight, undefined);
       },
     );
   });

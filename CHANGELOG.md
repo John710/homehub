@@ -5,6 +5,12 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Responsive Anchor tools**: wrap controls onto additional rows in narrow widgets,
+  use Anchor's original light/dark highlight colors and slanted marker swatches,
+  and keep the palette below the full toolbar. Editor and display share the same colors.
+- **Corner resize grip**: anchor the diagonal handle to the card corner and override
+  GridStack's rotation, which turned the custom diagonal grip into vertical lines.
+
 - **Anchor editor appearance**: match Anchor's compact icon toolbar and grouped controls,
   use a highlight split button, and make the empty-note hint readable in both themes.
 - **Speedtest history**: draw smooth curves through measured points without adding

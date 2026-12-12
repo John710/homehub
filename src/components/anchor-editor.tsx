@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type Quill from "quill";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { editorDelta, highlightColors, registerAnchorFormats } from "@/lib/anchor-formats";
@@ -228,7 +228,10 @@ export function AnchorEditor({
                 <Highlighter />
                 <span
                   className="hh-anchor-highlight-swatch"
-                  style={{ background: highlightColors[highlight] }}
+                  style={{
+                    background: highlightColors[highlight],
+                    boxShadow: `inset 0 0 0 1px var(--hh-anchor-ink-${highlight})`,
+                  }}
                 />
               </>,
               () => apply("highlight", highlight),
@@ -290,29 +293,23 @@ export function AnchorEditor({
                 <button
                   type="button"
                   className="hh-anchor-color"
-                  style={{ background: value }}
+                  style={
+                    {
+                      "--hh-anchor-swatch-fill": value,
+                      "--hh-anchor-swatch-ink": `var(--hh-anchor-ink-${color})`,
+                    } as CSSProperties
+                  }
                   aria-label={t(`anchor.tools.${color}`)}
                   aria-pressed={formats.highlight === color}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     setHighlight(color);
-                    apply("highlight", color, false);
+                    apply("highlight", color);
                     palette.close();
                   }}
                 />
               </Tooltip>
             ))}
-            <button
-              type="button"
-              className="hh-anchor-tool"
-              aria-label={t("anchor.tools.noHighlight")}
-              onClick={() => {
-                apply("highlight", false, false);
-                palette.close();
-              }}
-            >
-              ×
-            </button>
           </fieldset>
         )}
       </div>

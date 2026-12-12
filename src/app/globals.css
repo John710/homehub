@@ -231,15 +231,18 @@ select option {
 
 /* Resize handles: big enough to grab (also on touch) and visible in edit mode.
    GridStack's defaults are a tiny invisible SE corner — easy to lose entirely. */
-.grid-stack-item > .ui-resizable-se,
+.grid-stack .grid-stack-item > .ui-resizable-handle.ui-resizable-se,
 .grid-stack-item > .ui-resizable-e,
 .grid-stack-item > .ui-resizable-s {
   z-index: 30;
   touch-action: none;
 }
-.grid-stack-item > .ui-resizable-se {
+.grid-stack .grid-stack-item > .ui-resizable-handle.ui-resizable-se {
   width: 24px;
   height: 24px;
+  right: var(--gs-item-margin-right, 8px);
+  bottom: var(--gs-item-margin-bottom, 8px);
+  transform: none;
   cursor: nwse-resize;
 }
 .grid-stack-item > .ui-resizable-e {
@@ -250,13 +253,14 @@ select option {
   height: 14px;
   cursor: ns-resize;
 }
-.grid-stack:not(.grid-stack-static) .grid-stack-item > .ui-resizable-se {
+.grid-stack:not(.grid-stack-static) .grid-stack-item > .ui-resizable-handle.ui-resizable-se {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2 L2 12'/%3E%3Cpath d='M12 7 L7 12'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: bottom right;
+  background-position: right 2px bottom 2px;
+  background-size: 14px 14px;
   opacity: 0.55;
 }
-.grid-stack:not(.grid-stack-static) .grid-stack-item:hover > .ui-resizable-se {
+.grid-stack:not(.grid-stack-static) .grid-stack-item:hover > .ui-resizable-handle.ui-resizable-se {
   opacity: 1;
 }
 
@@ -375,31 +379,57 @@ body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
   padding: 0.3em 0.5em;
 }
 
-/* Paint Anchor highlights via CSS so Quill does not add background/color attributes. */
-.hh-anchor-editor mark[data-hl] {
-  color: #181818;
+/* Anchor's original highlight palette; named Deltas follow the current theme. */
+:root {
+  --hh-anchor-hl-yellow: #feea74;
+  --hh-anchor-hl-green: #aaf5b9;
+  --hh-anchor-hl-blue: #aae6ff;
+  --hh-anchor-hl-pink: #ffc4e1;
+  --hh-anchor-hl-purple: #eccfff;
+  --hh-anchor-ink-yellow: #90800f;
+  --hh-anchor-ink-green: #009343;
+  --hh-anchor-ink-blue: #0d8aaf;
+  --hh-anchor-ink-pink: #d7469c;
+  --hh-anchor-ink-purple: #ad59db;
+}
+.dark {
+  --hh-anchor-hl-yellow: #805c03;
+  --hh-anchor-hl-green: #047239;
+  --hh-anchor-hl-blue: #0a6899;
+  --hh-anchor-hl-pink: #9f436b;
+  --hh-anchor-hl-purple: #7850a1;
+  --hh-anchor-ink-yellow: #b18001;
+  --hh-anchor-ink-green: #039e51;
+  --hh-anchor-ink-blue: #0293d8;
+  --hh-anchor-ink-pink: #e34991;
+  --hh-anchor-ink-purple: #a863ea;
+}
+/* CSS paint keeps Quill from adding background/color attributes to the Delta. */
+.hh-anchor-editor mark[data-hl],
+.hh-anchor-mark {
+  color: inherit;
 }
 .hh-anchor-editor mark[data-hl="yellow"] {
-  background-color: #f4d45c;
+  background-color: var(--hh-anchor-hl-yellow);
 }
 .hh-anchor-editor mark[data-hl="green"] {
-  background-color: #9ccc8a;
+  background-color: var(--hh-anchor-hl-green);
 }
 .hh-anchor-editor mark[data-hl="blue"] {
-  background-color: #89b9e8;
+  background-color: var(--hh-anchor-hl-blue);
 }
 .hh-anchor-editor mark[data-hl="pink"] {
-  background-color: #e8a1be;
+  background-color: var(--hh-anchor-hl-pink);
 }
 .hh-anchor-editor mark[data-hl="purple"] {
-  background-color: #c2a0df;
+  background-color: var(--hh-anchor-hl-purple);
 }
 
 /* Anchor's compact toolbar uses the same Lucide silhouettes and grouping as Anchor. */
 .hh-anchor-toolbar {
   position: relative;
   flex-shrink: 0;
-  height: 36px;
+  min-height: 36px;
   border: 1px solid var(--color-base-300);
   border-radius: 14px;
   background: var(--color-base-200);
@@ -413,13 +443,10 @@ body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
 .hh-anchor-toolbar-row {
   display: flex;
   align-items: center;
-  height: 100%;
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 34px;
   padding: 4px 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.hh-anchor-toolbar-row::-webkit-scrollbar {
-  display: none;
 }
 .hh-anchor-toolbar-row > span {
   display: inline-flex;
@@ -478,34 +505,63 @@ body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
 .hh-anchor-highlight-swatch {
   position: absolute;
   width: 12px;
-  height: 3px;
+  height: 5px;
   bottom: 3px;
-  border-radius: 1px;
+  border-radius: 2px;
+  transform: skewX(-20deg);
 }
 .hh-anchor-palette {
   position: absolute;
-  top: 40px;
-  left: clamp(0px, 180px, calc(100% - 208px));
+  top: calc(100% + 4px);
+  left: clamp(0px, 180px, calc(100% - 202px));
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
-  gap: 8px;
-  padding: 8px;
+  gap: 2px;
+  padding: 6px;
   border: 1px solid var(--color-base-300);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--color-base-100);
   box-shadow: 0 4px 12px #0003;
   z-index: 40;
 }
+.dark .hh-anchor-palette {
+  background: #1c1d21;
+  border-color: #2e2f33;
+}
 .hh-anchor-color {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid transparent;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
+.hh-anchor-color::before {
+  content: "";
+  width: 24px;
+  height: 13px;
+  border-radius: 3px;
+  transform: skewX(-20deg);
+  background: var(--hh-anchor-swatch-fill);
+  box-shadow: inset 0 0 0 1.5px var(--hh-anchor-swatch-ink);
+}
 .hh-anchor-color[aria-pressed="true"] {
-  outline: 2px solid var(--color-base-content);
-  outline-offset: 2px;
+  background: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px #9aa7b8;
+}
+.dark .hh-anchor-color[aria-pressed="true"] {
+  background: #2e2f33;
+}
+.hh-anchor-color:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 .hh-anchor-editor.ql-container.ql-snow {
   border-color: var(--color-base-300);

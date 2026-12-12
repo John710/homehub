@@ -108,8 +108,8 @@ function renderSegment(segment: Segment, key: number): ReactNode {
   if (typeof a.highlight === "string" && a.highlight) {
     node = (
       <mark
-        style={{ backgroundColor: highlightColors[a.highlight] ?? a.highlight, color: "#181818" }}
-        className="rounded px-0.5"
+        style={{ backgroundColor: highlightColors[a.highlight] ?? a.highlight }}
+        className="hh-anchor-mark rounded px-0.5"
       >
         {node}
       </mark>

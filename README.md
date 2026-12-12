@@ -28,6 +28,8 @@ staging includes only the native binding for the image platform.
 
 The Anchor toolbar follows the compact icon layout of Anchor; its empty-note hint follows the active theme. Speed history uses smooth curves without altering measured values.
 
+Anchor controls wrap in narrow widgets. Highlight swatches and text use Anchor’s original light/dark palettes; the corner resize grip follows the card corner.
+
 ## Screenshots
 
 <table>
