@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { mysqlTable, varchar } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql-proxy";
 
-it("does not return another user's row after an ownership-filtered MySQL update", async () => {
+it("keeps MySQL ownership checks and reports actual write outcomes", async (test) => {
   const sqlite = new Database(":memory:");
   sqlite.exec("CREATE TABLE objects (id TEXT PRIMARY KEY, user_id TEXT, title TEXT)");
   sqlite.exec("INSERT INTO objects VALUES ('owned', 'alice', 'A'), ('foreign', 'bob', 'B')");
@@ -16,9 +16,14 @@ it("does not return another user's row after an ownership-filtered MySQL update"
     userId: varchar("user_id", { length: 64 }),
     title: varchar("title", { length: 191 }),
   });
+  let skipUpdate = false;
+  let raceDelete = false;
   const driver = drizzle(async (sql, params, method) => {
     const statement = sqlite.prepare(sql);
     if (method === "all") return { rows: statement.raw().all(...params) };
+    if (skipUpdate && /^update /i.test(sql)) return { rows: [{ affectedRows: 0 }] };
+    if (raceDelete && /^delete /i.test(sql))
+      sqlite.prepare("DELETE FROM objects WHERE id='owned'").run();
     const result = statement.run(...params);
     return { rows: [{ insertId: Number(result.lastInsertRowid), affectedRows: result.changes }] };
   });
@@ -36,7 +41,7 @@ it("does not return another user's row after an ownership-filtered MySQL update"
     },
   });
   try {
-    const { updateReturning } = await import("@/db/helpers");
+    const { updateReturning, deleteReturning } = await import("@/db/helpers");
     assert.equal(
       await updateReturning(
         objects,
@@ -58,6 +63,51 @@ it("does not return another user's row after an ownership-filtered MySQL update"
     assert.deepEqual(sqlite.prepare("SELECT title FROM objects WHERE id = 'foreign'").get(), {
       title: "B",
     });
+    await test.test(
+      "a zero-row update never reports an existing selected row as success",
+      async () => {
+        skipUpdate = true;
+        assert.equal(
+          await updateReturning(
+            objects,
+            objects.id,
+            "owned",
+            { title: "lost" },
+            eq(objects.userId, "alice"),
+          ),
+          undefined,
+        );
+        skipUpdate = false;
+        assert.deepEqual(sqlite.prepare("SELECT title FROM objects WHERE id='owned'").get(), {
+          title: "updated",
+        });
+      },
+    );
+    await test.test("a delete lost after the preliminary read returns undefined", async () => {
+      raceDelete = true;
+      assert.equal(
+        await deleteReturning(objects, objects.id, "owned", eq(objects.userId, "alice")),
+        undefined,
+      );
+      raceDelete = false;
+    });
+    await test.test(
+      "an actual conditional delete returns only the deleted owner's row",
+      async () => {
+        assert.equal(
+          await deleteReturning(objects, objects.id, "foreign", eq(objects.userId, "alice")),
+          undefined,
+        );
+        const deleted = await deleteReturning(
+          objects,
+          objects.id,
+          "foreign",
+          eq(objects.userId, "bob"),
+        );
+        assert.equal(deleted?.userId, "bob");
+        assert.equal(sqlite.prepare("SELECT * FROM objects WHERE id='foreign'").get(), undefined);
+      },
+    );
   } finally {
     hook.deregister();
     Reflect.deleteProperty(globalThis, key);

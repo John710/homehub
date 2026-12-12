@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Conditional MySQL writes check affected rows without dropping ownership filters. Deletions preserve the driver's method binding and report a lost delete race honestly; shared driver-result regressions cover the supported dialect result shapes.
+
 - Forwarded client IPs now require explicit trusted proxy IPs/CIDRs; authentication uses the same proxy-chain policy as the suite. Add shared bounded-counter and proxy regression contracts.
 
 - Align the suite text/binary Git attributes so Windows checkouts keep LF without changing binary assets.

@@ -7,6 +7,7 @@ import {
   type SQL,
   type Table,
 } from "drizzle-orm";
+import { affectedRows } from "@/lib/db-result";
 import { db, dialect } from "./index";
 
 /** Recognize only uniqueness conflicts, including errors wrapped by Drizzle. */
@@ -42,6 +43,7 @@ function runnableDb() {
     update: (table: never) => {
       set: (patch: never) => { where: (cond: never) => AnyRunnable };
     };
+    delete: (table: never) => { where: (cond: never) => AnyRunnable };
     select: (fields?: never) => {
       from: (table: never) => { where: (cond: never) => Promise<unknown[]> };
     };
@@ -80,11 +82,6 @@ export async function deleteReturning<T extends Table>(
   extraWhere?: SQL,
 ): Promise<InferSelectModel<T> | undefined> {
   const d = runnableDb();
-  const del = (
-    d as unknown as {
-      delete: (t: never) => { where: (c: never) => AnyRunnable };
-    }
-  ).delete;
   const cond = extraWhere ? and(eq(idColumn, id), extraWhere) : eq(idColumn, id);
   if (dialect === "mysql") {
     const rows = await d
@@ -92,10 +89,11 @@ export async function deleteReturning<T extends Table>(
       .from(table as never)
       .where(cond as never);
     if (rows.length === 0) return undefined;
-    await del(table as never).where(cond as never);
+    const result = await d.delete(table as never).where(cond as never);
+    if (affectedRows(result) === 0) return undefined;
     return rows[0] as InferSelectModel<T>;
   }
-  const rows = await returningRows(del(table as never).where(cond as never));
+  const rows = await returningRows(d.delete(table as never).where(cond as never));
   return rows[0] as InferSelectModel<T> | undefined;
 }
 
@@ -109,10 +107,11 @@ export async function updateReturning<T extends Table>(
   const d = runnableDb();
   const cond = extraWhere ? and(eq(idColumn, id), extraWhere) : eq(idColumn, id);
   if (dialect === "mysql") {
-    await d
+    const result = await d
       .update(table as never)
       .set(patch as never)
       .where(cond as never);
+    if (affectedRows(result) === 0) return undefined;
     const rows = await d
       .select()
       .from(table as never)

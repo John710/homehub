@@ -249,6 +249,8 @@ MIT.
 
 ## Development conventions
 
+Conditional database state transitions use affected-row counts; ordinary row readbacks retain their ownership predicates. MySQL row readback is not an atomic `RETURNING` operation.
+
 Forwarded client addresses are used only with explicit `TRUSTED_PROXIES` IPs/CIDRs. Keep the origin accessible only through those proxies, which must overwrite or append the real sender to `X-Forwarded-For`; an arbitrary leftmost address is never trusted. Empty configuration ignores forwarded IPs.
 
 The suite uses the same `.gitattributes`: text files use LF on every platform, while binary assets remain byte-for-byte unchanged.
