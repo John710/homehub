@@ -1,23 +1,24 @@
 "use client";
 
 /**
- * HomeHub — the "Speedtest" widget: measure this server's uplink on demand.
+ * HomeHub — the "Speedtest" widget: measure this server's uplink on demand (or on the
+ * configured interval, by the server-side scheduler) and chart the history.
  *
  * The button POSTs /api/speedtest (the measurement runs server-side against Cloudflare's
- * edge, a few seconds), shows ping/download/upload as System-style metric cards and
- * persists the last result into the widget config so it survives a reload.
+ * edge, a few seconds); results persist in the widget config server-side, so the history
+ * chart below survives reloads and keeps filling while the panel is closed.
  */
 
 import { Gauge } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 interface SpeedResult {
   pingMs: number | null;
   downMbps: number | null;
   upMbps: number | null;
-  provider?: string;
   at: number;
 }
 
@@ -33,37 +34,87 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
   );
 }
 
+function initialResults(config: Record<string, unknown>): SpeedResult[] {
+  const raw = Array.isArray(config.results) ? config.results : [];
+  const out: SpeedResult[] = [];
+  for (const entry of raw) {
+    if (entry === null || typeof entry !== "object") continue;
+    const row = entry as Record<string, unknown>;
+    if (typeof row.at !== "number") continue;
+    out.push({
+      pingMs: typeof row.pingMs === "number" ? row.pingMs : null,
+      downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
+      upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
+      at: row.at,
+    });
+  }
+  if (out.length > 0) return out;
+  const last = config.lastResult;
+  if (last !== null && typeof last === "object") {
+    const row = last as Record<string, unknown>;
+    if (typeof row.at === "number") {
+      return [
+        {
+          pingMs: typeof row.pingMs === "number" ? row.pingMs : null,
+          downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
+          upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
+          at: row.at,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
 export function SpeedtestWidget({ config, id }: { config: Record<string, unknown>; id?: string }) {
   const t = useTranslations();
   const locale = useLocale();
   const title =
     typeof config.title === "string" && config.title ? config.title : t("widgetType.speedtest");
   const showTitle = config.showTitle !== false;
-  const saved =
-    config.lastResult !== null && typeof config.lastResult === "object"
-      ? (config.lastResult as SpeedResult)
-      : null;
 
-  const [result, setResult] = useState<SpeedResult | null>(saved);
+  const [results, setResults] = useState<SpeedResult[]>(() => initialResults(config));
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    if (!id) return;
+    try {
+      const res = await fetch(`/api/speedtest?widgetId=${encodeURIComponent(id)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { results?: SpeedResult[] };
+      if (Array.isArray(data.results) && data.results.length > 0) setResults(data.results);
+    } catch {
+      // The next poll retries.
+    }
+  }, [id]);
+
+  // Scheduled measurements land in the config server-side; pull them in once a minute.
+  useEffect(() => {
+    if (!id) return;
+    const timer = window.setInterval(() => void loadHistory(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [id, loadHistory]);
 
   async function run() {
     if (running) return;
     setRunning(true);
     setError(null);
     try {
-      const res = await fetch("/api/speedtest", { method: "POST" });
-      const data = (await res.json()) as SpeedResult & { message?: string };
+      const res = await fetch("/api/speedtest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(id ? { widgetId: id } : {}),
+      });
+      const data = (await res.json()) as SpeedResult & {
+        results?: SpeedResult[];
+        message?: string;
+      };
       if (!res.ok) throw new Error(data.message ?? "error");
-      setResult(data);
-      if (id) {
-        // Persist into the widget config so the last measurement survives a reload.
-        void fetch(`/api/widgets/${id}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ config: { ...config, lastResult: data } }),
-        }).catch(() => {});
+      if (Array.isArray(data.results) && data.results.length > 0) {
+        setResults(data.results);
+      } else {
+        setResults((prev) => [...prev, data].slice(-50));
       }
     } catch (err) {
       setError((err as Error).message);
@@ -72,6 +123,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
     }
   }
 
+  const latest = results[results.length - 1] ?? null;
   const fmtMbps = (v: number | null) =>
     v === null ? "—" : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
 
@@ -81,35 +133,50 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         icon={<Gauge className="size-4" />}
         title={title}
         showTitle={showTitle}
-        onRefresh={run}
+        onRefresh={loadHistory}
       />
       <div className="grid grid-cols-3 gap-1.5">
         <StatCard
           label={t("speedtest.ping")}
-          value={result?.pingMs != null ? `${Math.round(result.pingMs)}` : "—"}
-          sub={result?.pingMs != null ? "ms" : undefined}
+          value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
+          sub={latest?.pingMs != null ? "ms" : undefined}
         />
         <StatCard
           label={t("speedtest.download")}
-          value={result?.downMbps != null ? fmtMbps(result.downMbps) : "—"}
-          sub={result?.downMbps != null ? "Mbps ↓" : undefined}
+          value={latest ? fmtMbps(latest.downMbps) : "—"}
+          sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
         />
         <StatCard
           label={t("speedtest.upload")}
-          value={result?.upMbps != null ? fmtMbps(result.upMbps) : "—"}
-          sub={result?.upMbps != null ? "Mbps ↑" : undefined}
+          value={latest ? fmtMbps(latest.upMbps) : "—"}
+          sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
         />
       </div>
-      {result && (
+      {results.length > 1 && (
+        <div className="flex min-h-0 flex-col gap-1.5 overflow-auto pr-0.5">
+          <Sparkline
+            label={t("speedtest.download")}
+            value={latest?.downMbps != null ? `${fmtMbps(latest.downMbps)} Mbps` : "—"}
+            points={results.map((r) => r.downMbps ?? 0)}
+            svgClassName="block h-6 w-full"
+          />
+          <Sparkline
+            label={t("speedtest.upload")}
+            value={latest?.upMbps != null ? `${fmtMbps(latest.upMbps)} Mbps` : "—"}
+            points={results.map((r) => r.upMbps ?? 0)}
+            svgClassName="block h-6 w-full"
+          />
+        </div>
+      )}
+      {latest && (
         <p className="px-1 text-[11px] text-base-content/50">
           {t("speedtest.lastMeasured")}:{" "}
-          {new Date(result.at).toLocaleString(locale, {
+          {new Date(latest.at).toLocaleString(locale, {
             day: "2-digit",
             month: "2-digit",
             hour: "2-digit",
             minute: "2-digit",
           })}
-          {result.provider ? ` · ${result.provider}` : ""}
         </p>
       )}
       {error && <p className="px-1 text-error text-xs">{error}</p>}

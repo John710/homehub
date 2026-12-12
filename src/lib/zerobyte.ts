@@ -1,10 +1,17 @@
 /**
- * HomeHub — the Zerobyte client for the widget.
+ * HomeHub — the Zerobyte client for the widget, over Zerobyte's own API v1.
  *
- * Zerobyte's panel session is a cookie (password sign-in can be disabled on the instance),
- * so the connection secret is the session cookie value copied from the signed-in browser
- * (sent verbatim when it already carries "=", else as the session cookie). Reads the
- * repositories and recent backups of /api/v1.
+ * Auth (per the upstream source, app/server/modules/auth + lib/auth):
+ * an organisation API key — created under Zerobyte Settings → API keys, `zb_`-prefixed —
+ * is sent as the `x-api-key` header and is honoured on /api/v1/* routes only; the org is
+ * taken from the key. As the legacy fallback a pasted browser session cookie is sent as-is
+ * (`zerobyte.session_token=…`, or a whole "name=value; …" header); a bare pasted value is
+ * sent under both the current (`zerobyte.`) and the older (`better-auth.`) cookie names.
+ *
+ * Reads GET /api/v1/repositories and GET /api/v1/backups — the latter lists backup
+ * *schedules*, whose lastBackupStatus/lastBackupAt are the widget's "recent backups rows".
+ * Field shapes follow the upstream DTOs (repositories.dto / backups.dto); a generic
+ * {id, repositoryId, status, createdAt} backup list is still accepted for older shapes.
  */
 
 import type { integrationConnection } from "@/db/schema";
@@ -15,15 +22,27 @@ type ConnectionRow = typeof integrationConnection.$inferSelect;
 
 export interface ZerobyteRepository {
   id: string;
+  shortId: string;
   name: string;
+  /** The backend type ("sftp", "s3", …) — `type` upstream, `backend` in older shapes. */
   backend: string;
+  status: string;
+  lastError: string;
 }
 
 export interface ZerobyteBackup {
   id: string;
   repositoryId: string;
+  /** Last run status ("success" | "error" | "in_progress" | "warning") or a legacy value. */
   status: string;
+  /** Last run time as an ISO string, or "" when unknown. */
   createdAt: string;
+  /** The schedule's name (empty for the legacy snapshot shape). */
+  name: string;
+  enabled: boolean;
+  /** Next scheduled run as an ISO string, or "" when unknown. */
+  nextBackupAt: string;
+  error: string;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -37,6 +56,23 @@ function strOf(row: Record<string, unknown>, ...keys: string[]): string {
     const value = row[key];
     if (typeof value === "string" && value) return value;
   }
+  return "";
+}
+
+/** A numeric id (schedules use one upstream) as a string, "" when absent. */
+function idOf(row: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = row[key];
+    if (typeof value === "string" && value) return value;
+    if (typeof value === "number") return String(value);
+  }
+  return "";
+}
+
+/** Epoch milliseconds (or an ISO string) → ISO string; "" when unknown. */
+function isoOf(value: unknown): string {
+  if (typeof value === "number" && value > 0) return new Date(value).toISOString();
+  if (typeof value === "string" && value) return value;
   return "";
 }
 
@@ -58,26 +94,55 @@ export function normalizeRepositories(raw: unknown): ZerobyteRepository[] {
     if (!id) continue;
     out.push({
       id,
+      shortId: strOf(row, "shortId"),
       name: strOf(row, "name", "title") || id,
-      backend: strOf(row, "backend", "type"),
+      backend: strOf(row, "type", "backend"),
+      status: strOf(row, "status"),
+      lastError: strOf(row, "lastError"),
     });
   }
   return out;
 }
 
-/** Pure: GET /api/v1/backups answer (array or wrapped), newest first by createdAt text. */
+/**
+ * Pure: GET /api/v1/backups answer — backup schedules upstream ({lastBackupStatus,
+ * lastBackupAt, repositoryId, …}), newest activity first; the generic snapshot shape
+ * ({id, repositoryId, status, createdAt}) is accepted as before.
+ */
 export function normalizeBackups(raw: unknown): ZerobyteBackup[] {
   const out: ZerobyteBackup[] = [];
   for (const entry of listOf(raw, "backups", "data", "items")) {
     const row = recordOf(entry);
-    const id = strOf(row, "id", "shortId", "snapshotId");
-    if (!id) continue;
-    out.push({
-      id,
-      repositoryId: strOf(row, "repositoryId", "repository_id", "repository"),
-      status: strOf(row, "status", "state"),
-      createdAt: strOf(row, "createdAt", "created_at", "startedAt", "time"),
-    });
+    const isSchedule =
+      "lastBackupStatus" in row || "lastBackupAt" in row || "cronExpression" in row;
+    if (isSchedule) {
+      const id = idOf(row, "shortId", "id");
+      if (!id) continue;
+      out.push({
+        id,
+        repositoryId:
+          strOf(row, "repositoryId") || strOf(recordOf(row.repository), "id", "shortId"),
+        status: strOf(row, "lastBackupStatus", "status"),
+        createdAt: isoOf(row.lastBackupAt),
+        name: strOf(row, "name"),
+        enabled: row.enabled === true,
+        nextBackupAt: isoOf(row.nextBackupAt),
+        error: strOf(row, "lastBackupError"),
+      });
+    } else {
+      const id = idOf(row, "id", "shortId", "snapshotId");
+      if (!id) continue;
+      out.push({
+        id,
+        repositoryId: strOf(row, "repositoryId", "repository_id", "repository"),
+        status: strOf(row, "status", "state"),
+        createdAt: isoOf(row.createdAt ?? row.created_at ?? row.startedAt ?? row.time),
+        name: strOf(row, "name"),
+        enabled: false,
+        nextBackupAt: "",
+        error: strOf(row, "lastBackupError", "error"),
+      });
+    }
   }
   out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return out.slice(0, 50);
@@ -99,18 +164,29 @@ function extraOf(conn: ConnectionRow): Record<string, unknown> {
   }
 }
 
-/** Repositories with their recent backups. */
+/** The auth headers for a secret: an API key (`zb_…`) as x-api-key, else the cookie fallback. */
+export function zerobyteAuthHeaders(secret: string): Record<string, string> {
+  const value = secret.trim();
+  if (value.startsWith("zb_")) return { "x-api-key": value };
+  const cookiePair = value.replace(/^cookie:\s*/i, "");
+  if (cookiePair.includes("=")) return { cookie: cookiePair };
+  return {
+    cookie: `zerobyte.session_token=${cookiePair}; better-auth.session_token=${cookiePair}`,
+  };
+}
+
+/** Repositories with their backup schedules (the last run of each). */
 export async function fetchZerobyte(conn: ConnectionRow): Promise<{
   repositories: ZerobyteRepository[];
   backups: ZerobyteBackup[];
 }> {
   const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
   if (!secret) throw new Error("Zerobyte connection has no secret");
-  const cookie = secret.includes("=") ? secret : `better-auth.session_token=${secret}`;
+  const headers = zerobyteAuthHeaders(secret);
   const extra = extraOf(conn);
   const get = async (path: string): Promise<unknown> => {
     const res = await httpRequest(target(conn, path), {
-      headers: { cookie },
+      headers,
       timeoutMs: 10000,
       maxBytes: 4 * 1024 * 1024,
       insecureTls: extra.allowInsecureTls === true,

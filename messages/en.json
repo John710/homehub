@@ -643,13 +643,13 @@
         "description": "Database backups",
         "secretLabel": "Email:password or session cookie",
         "secretPlaceholder": "user@example.com:password",
-        "secretHelp": "Databasus login and password joined with a colon — or the databasus_session cookie value from the browser (DevTools → Cookies)."
+        "secretHelp": "Databasus login and password joined with a colon — or the databasus_session cookie value from the browser (DevTools → Cookies). Prefer the internal panel address for the connection (e.g. http://databasus:4005), or the external domain may run into the proxy's auth."
       },
       "zerobyte": {
         "description": "Backups (Restic)",
-        "secretLabel": "Session cookie",
-        "secretPlaceholder": "better-auth.session_token=…",
-        "secretHelp": "Password login may be disabled on the instance: copy the session cookie from the browser (DevTools → Cookies, preferably the whole name=value pair)."
+        "secretLabel": "API key (zb_…) or session cookie",
+        "secretPlaceholder": "zb_…",
+        "secretHelp": "Zerobyte → Settings → API keys → create a key (shown once; a local password is required) and paste it here. Or, as before, the session cookie from the browser (DevTools → Cookies, preferably the whole name=value pair)."
       }
     },
     "packs": {
@@ -1080,11 +1080,18 @@
     "run": "Run measurement",
     "running": "Measuring…",
     "lastMeasured": "Last measured",
+    "interval": "Measurement interval",
+    "intManual": "Manual only",
+    "int15": "Every 15 minutes",
+    "int30": "Every 30 minutes",
+    "int60": "Every hour",
+    "int360": "Every 6 hours",
+    "int1440": "Once a day",
     "hint": "The measurement runs from this server to the nearest Cloudflare edge — no connection needed."
   },
   "traefik": {
     "noConnection": "Add a Traefik connection under Settings → Connections.",
-    "addConnectionHint": "No Traefik connection yet — add one in the connection settings (the API/dashboard address, e.g. http://traefik:8080).",
+    "addConnectionHint": "No Traefik connection yet — add one in the connection settings (the internal API address, not the external domain behind auth, e.g. http://traefik:8080).",
     "empty": "No routers found — the API may be disabled.",
     "routers": "Routers",
     "services": "Services",
@@ -1093,7 +1100,7 @@
   },
   "crowdsec": {
     "noConnection": "Add a CrowdSec connection under Settings → Connections.",
-    "addConnectionHint": "No CrowdSec connection yet — add one in the connection settings (a bouncer API key is needed).",
+    "addConnectionHint": "No CrowdSec connection yet — add one in the connection settings (the LAPI address, e.g. the host's published port http://<host>:8080; a bouncer API key is needed).",
     "empty": "No active decisions.",
     "decisions": "Decisions",
     "bans": "Bans",
@@ -1101,14 +1108,14 @@
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",
-    "addConnectionHint": "No Databasus connection yet — add one in the connection settings.",
+    "addConnectionHint": "No Databasus connection yet — add one in the connection settings (the internal panel address, e.g. http://databasus:4005).",
     "empty": "No databases found.",
     "noBackups": "no backups yet",
     "recent": "Recent backups"
   },
   "zerobyte": {
     "noConnection": "Add a Zerobyte connection under Settings → Connections.",
-    "addConnectionHint": "No Zerobyte connection yet — add one in the connection settings (a session cookie is needed).",
+    "addConnectionHint": "No Zerobyte connection yet — add one in the connection settings (the internal panel address, e.g. http://zerobyte:4096; an API key zb_… or a session cookie is needed).",
     "empty": "No repositories found.",
     "recent": "Recent backups"
   },

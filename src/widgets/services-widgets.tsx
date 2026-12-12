@@ -397,8 +397,21 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
 // ── Zerobyte ──────────────────────────────────────────────────────────────────────────────────
 
 interface ZerobyteData {
-  repositories: Array<{ id: string; name: string; backend: string }>;
-  backups: Array<{ id: string; repositoryId: string; status: string; createdAt: string }>;
+  repositories: Array<{
+    id: string;
+    name: string;
+    backend: string;
+    status?: string;
+    lastError?: string;
+  }>;
+  backups: Array<{
+    id: string;
+    repositoryId: string;
+    status: string;
+    createdAt: string;
+    name?: string;
+    error?: string;
+  }>;
 }
 
 export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) {
@@ -439,8 +452,13 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
             >
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-medium text-sm">{repo.name}</span>
-                {repo.backend && (
-                  <span className="truncate text-[10px] text-base-content/45">{repo.backend}</span>
+                {(repo.backend || repo.status) && (
+                  <span className="truncate text-[10px] text-base-content/45">
+                    {[repo.backend, repo.status].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+                {repo.lastError && (
+                  <span className="truncate text-[10px] text-error/80">{repo.lastError}</span>
                 )}
               </span>
             </li>
@@ -452,23 +470,36 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
               {t("zerobyte.recent")}
             </p>
             <ul>
-              {backups.slice(0, 10).map((b) => (
-                <li key={b.id} className="flex items-center gap-2 px-1 py-0.5 text-xs">
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${backupDot(b.status)}`}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {repositories.find((r) => r.id === b.repositoryId)?.name ?? b.repositoryId}
-                  </span>
-                  <span className="shrink-0 tabular-nums text-base-content/50">
-                    {b.status}
-                    {b.createdAt && !Number.isNaN(Date.parse(b.createdAt))
-                      ? ` · ${new Date(b.createdAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
-                      : ""}
-                  </span>
-                </li>
-              ))}
+              {backups.slice(0, 10).map((b) => {
+                const repoName =
+                  repositories.find((r) => r.id === b.repositoryId)?.name ?? b.repositoryId;
+                const label = b.name || repoName;
+                return (
+                  <li key={b.id} className="flex items-center gap-2 px-1 py-0.5 text-xs">
+                    <span
+                      className={`size-2 shrink-0 rounded-full ${backupDot(b.status)}`}
+                      aria-hidden
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{label}</span>
+                      {b.name && repoName && repoName !== label && (
+                        <span className="truncate text-[10px] text-base-content/45">
+                          {repoName}
+                        </span>
+                      )}
+                      {b.error && (
+                        <span className="truncate text-[10px] text-error/80">{b.error}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-base-content/50">
+                      {b.status}
+                      {b.createdAt && !Number.isNaN(Date.parse(b.createdAt))
+                        ? ` · ${new Date(b.createdAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+                        : ""}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

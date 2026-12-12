@@ -476,6 +476,20 @@ export const configSchemas = {
   speedtest: z.object({
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
+    /** Automatic re-measurement interval in minutes (0 — manual only). */
+    intervalMinutes: z.number().int().min(0).max(10080).default(0),
+    /** Measurement history, newest last (the scheduled runner and manual runs append). */
+    results: z
+      .array(
+        z.object({
+          pingMs: z.number().nullable(),
+          downMbps: z.number().nullable(),
+          upMbps: z.number().nullable(),
+          at: z.number(),
+        }),
+      )
+      .max(50)
+      .optional(),
     /** The last measurement, persisted by the widget itself after a run. */
     lastResult: z
       .object({
@@ -605,7 +619,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
         timeframe: "day",
       };
     case "speedtest":
-      return { showTitle: true };
+      return { showTitle: true, intervalMinutes: 0 };
     case "traefik":
     case "crowdsec":
     case "databasus":

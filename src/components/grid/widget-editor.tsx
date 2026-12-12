@@ -373,7 +373,13 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       return {
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
-        lastResult: config.lastResult ? JSON.stringify(config.lastResult) : "",
+        intervalMinutes:
+          typeof config.intervalMinutes === "number" ? String(config.intervalMinutes) : "0",
+        results: Array.isArray(config.results)
+          ? JSON.stringify(config.results)
+          : config.lastResult
+            ? JSON.stringify([config.lastResult])
+            : "",
       };
     case "traefik":
     case "crowdsec":
@@ -715,17 +721,18 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         showTitle: form.showTitle !== "false",
       };
     case "speedtest": {
-      // The last measurement rides along untouched (the widget persists it itself).
-      let lastResult: unknown;
+      // The measurement history rides along untouched (the server appends to it).
+      let results: unknown;
       try {
-        lastResult = form.lastResult ? JSON.parse(form.lastResult) : undefined;
+        results = form.results ? JSON.parse(form.results) : undefined;
       } catch {
-        lastResult = undefined;
+        results = undefined;
       }
       return {
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
-        lastResult,
+        intervalMinutes: Math.min(10080, Math.max(0, Number(form.intervalMinutes) || 0)),
+        results,
       };
     }
     case "traefik":
@@ -1159,9 +1166,18 @@ function Fields({
             </div>
           </div>
           {notePreview ? (
-            <div className="h-44 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
-              <NoteWidget config={{ text: form.text ?? "", showTitle: false }} />
-            </div>
+            <>
+              <textarea
+                ref={noteTextareaRef}
+                className={textareaClass}
+                rows={3}
+                value={form.text}
+                onChange={(e) => set("text", e.target.value)}
+              />
+              <div className="h-36 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
+                <NoteWidget config={{ text: form.text ?? "", showTitle: false }} />
+              </div>
+            </>
           ) : (
             <textarea
               ref={noteTextareaRef}
@@ -1727,6 +1743,21 @@ function Fields({
       return (
         <>
           <p className="text-base-content/60 text-xs">{t("speedtest.hint")}</p>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("speedtest.interval")}</span>
+            <select
+              className={inputClass}
+              value={form.intervalMinutes ?? "0"}
+              onChange={(e) => set("intervalMinutes", e.target.value)}
+            >
+              <option value="0">{t("speedtest.intManual")}</option>
+              <option value="15">{t("speedtest.int15")}</option>
+              <option value="30">{t("speedtest.int30")}</option>
+              <option value="60">{t("speedtest.int60")}</option>
+              <option value="360">{t("speedtest.int360")}</option>
+              <option value="1440">{t("speedtest.int1440")}</option>
+            </select>
+          </label>
           <ProxmoxTitleFields form={form} set={set} />
         </>
       );

@@ -13,6 +13,17 @@ versions — [Semantic Versioning](https://semver.org/).
   CrowdSec (current decisions), Databasus (databases and logical backups) and
   Zerobyte (repositories and recent backups) join the infra providers with widgets.
   The Proxmox RRD charts also read node memory/disk again (memused/rootused fields).
+- **Note typing, speedtest schedule and service-connection fixes**: the note editor
+  keeps its input field in the preview mode (typing works again) and the mint
+  highlight/text colour is a real mint instead of the theme's grey accent; the
+  Speedtest widget gains a measurement interval (15 min–daily) with server-side
+  scheduled runs and a stored history charted in the widget; Databasus reads go
+  through workspaces (`/workspaces` → `/databases?workspaceId=` →
+  `/logical-backups?databaseId=`), Zerobyte uses its official API keys (`zb_…` in the
+  `x-api-key` header, with the session-cookie fallback) and reads backup schedules
+  (last status/time), and Traefik reads the capitalised `Version` field. The service
+  widgets expect the internal service addresses (e.g. `http://traefik:8080`),
+  not the external domains behind the proxy auth.
 
 ## [0.6.15] — 2026-12-12
 

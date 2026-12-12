@@ -47,15 +47,34 @@ function numOf(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/** Pure: GET /api/v1/databases answer. */
+/** Pure: GET /api/v1/workspaces answer ({items: [...]}). */
+export function normalizeWorkspaces(raw: unknown): DatabasusDatabase[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(recordOf(raw).items)
+      ? (recordOf(raw).items as unknown[])
+      : [];
+  const out: DatabasusDatabase[] = [];
+  for (const entry of list) {
+    const row = recordOf(entry);
+    const id = strOf(row, "id");
+    if (!id) continue;
+    out.push({ id, name: strOf(row, "name") || id });
+  }
+  return out;
+}
+
+/** Pure: GET /api/v1/databases?workspaceId=… answer ({items: [...]}). */
 export function normalizeDatabases(raw: unknown): DatabasusDatabase[] {
   const list = Array.isArray(raw)
     ? raw
-    : Array.isArray(recordOf(raw).databases)
-      ? (recordOf(raw).databases as unknown[])
-      : Array.isArray(recordOf(raw).data)
-        ? (recordOf(raw).data as unknown[])
-        : [];
+    : Array.isArray(recordOf(raw).items)
+      ? (recordOf(raw).items as unknown[])
+      : Array.isArray(recordOf(raw).databases)
+        ? (recordOf(raw).databases as unknown[])
+        : Array.isArray(recordOf(raw).data)
+          ? (recordOf(raw).data as unknown[])
+          : [];
   const out: DatabasusDatabase[] = [];
   for (const entry of list) {
     const row = recordOf(entry);
@@ -66,15 +85,17 @@ export function normalizeDatabases(raw: unknown): DatabasusDatabase[] {
   return out;
 }
 
-/** Pure: GET /api/v1/logical-backups answer, newest first, capped. */
+/** Pure: GET /api/v1/logical-backups?databaseId=… answer ({items: [...]}), newest first. */
 export function normalizeLogicalBackups(raw: unknown, limit = 50): DatabasusBackup[] {
   const list = Array.isArray(raw)
     ? raw
-    : Array.isArray(recordOf(raw).backups)
-      ? (recordOf(raw).backups as unknown[])
-      : Array.isArray(recordOf(raw).data)
-        ? (recordOf(raw).data as unknown[])
-        : [];
+    : Array.isArray(recordOf(raw).items)
+      ? (recordOf(raw).items as unknown[])
+      : Array.isArray(recordOf(raw).backups)
+        ? (recordOf(raw).backups as unknown[])
+        : Array.isArray(recordOf(raw).data)
+          ? (recordOf(raw).data as unknown[])
+          : [];
   const out: DatabasusBackup[] = [];
   for (const entry of list) {
     const row = recordOf(entry);
@@ -98,8 +119,11 @@ export function normalizeLogicalBackups(raw: unknown, limit = 50): DatabasusBack
 function target(conn: ConnectionRow, path: string): string {
   const url = new URL(conn.baseUrl);
   const basePath = url.pathname.replace(/\/$/, "");
-  url.pathname = `${basePath}${path}`;
-  url.search = "";
+  const qIndex = path.indexOf("?");
+  const pathname = qIndex >= 0 ? path.slice(0, qIndex) : path;
+  const query = qIndex >= 0 ? path.slice(qIndex + 1) : "";
+  url.pathname = `${basePath}${pathname}`;
+  url.search = query ? `?${query}` : "";
   return url.toString();
 }
 
@@ -175,7 +199,10 @@ async function sessionCookie(conn: ConnectionRow, secret: string): Promise<strin
   return cookie;
 }
 
-/** Databases with their recent logical backups. */
+/**
+ * Databases with their recent logical backups: sign in, list workspaces, then each
+ * workspace's databases and each database's backups (both endpoints require those ids).
+ */
 export async function fetchDatabasus(conn: ConnectionRow): Promise<{
   databases: DatabasusDatabase[];
   backups: DatabasusBackup[];
@@ -183,28 +210,39 @@ export async function fetchDatabasus(conn: ConnectionRow): Promise<{
   const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
   if (!secret) throw new Error("Databasus connection has no secret");
   let cookie = await sessionCookie(conn, secret);
-  let databasesRaw: unknown;
-  let backupsRaw: unknown;
-  try {
-    [databasesRaw, backupsRaw] = await Promise.all([
-      apiGet(conn, "/api/v1/databases", cookie),
-      apiGet(conn, "/api/v1/logical-backups", cookie),
-    ]);
-  } catch (err) {
-    // A stale cached sign-in session: wipe it and sign in once more.
-    if (secret.includes(":") && err instanceof Error && err.message.includes("401")) {
-      sessionCache.delete(conn.id);
-      cookie = await sessionCookie(conn, secret);
-      [databasesRaw, backupsRaw] = await Promise.all([
-        apiGet(conn, "/api/v1/databases", cookie),
-        apiGet(conn, "/api/v1/logical-backups", cookie),
-      ]);
-    } else {
+
+  const get = async (path: string): Promise<unknown> => {
+    try {
+      return await apiGet(conn, path, cookie);
+    } catch (err) {
+      // A stale cached sign-in session: wipe it and sign in once more.
+      if (secret.includes(":") && err instanceof Error && err.message.includes("401")) {
+        sessionCache.delete(conn.id);
+        cookie = await sessionCookie(conn, secret);
+        return apiGet(conn, path, cookie);
+      }
       throw err;
     }
-  }
-  return {
-    databases: normalizeDatabases(databasesRaw),
-    backups: normalizeLogicalBackups(backupsRaw),
   };
+
+  const workspaces = normalizeWorkspaces(await get("/api/v1/workspaces?limit=100"));
+  const databases: DatabasusDatabase[] = [];
+  for (const ws of workspaces.slice(0, 5)) {
+    const raw = await get(`/api/v1/databases?workspaceId=${encodeURIComponent(ws.id)}&limit=100`);
+    databases.push(...normalizeDatabases(raw));
+  }
+
+  const backups: DatabasusBackup[] = [];
+  for (const db of databases.slice(0, 20)) {
+    try {
+      const raw = await get(
+        `/api/v1/logical-backups?databaseId=${encodeURIComponent(db.id)}&limit=25`,
+      );
+      backups.push(...normalizeLogicalBackups(raw, 25));
+    } catch {
+      // One database's list failing must not blank the rest.
+    }
+  }
+  backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { databases, backups: backups.slice(0, 50) };
 }

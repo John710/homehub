@@ -50,7 +50,7 @@ const HIGHLIGHT_COLORS = [
   { id: "pink", swatch: "bg-error" },
   { id: "blue", swatch: "bg-info" },
   { id: "violet", swatch: "bg-secondary" },
-  { id: "mint", swatch: "bg-accent" },
+  { id: "mint", swatch: "bg-emerald-300" },
   { id: "gray", swatch: "bg-neutral" },
 ] as const;
 

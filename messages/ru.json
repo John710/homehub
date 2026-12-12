@@ -643,13 +643,13 @@
         "description": "Бэкапы баз данных",
         "secretLabel": "Email:пароль или cookie сессии",
         "secretPlaceholder": "user@example.com:password",
-        "secretHelp": "Логин и пароль Databasus через двоеточие — или значение cookie databasus_session из браузера (DevTools → Cookies)."
+        "secretHelp": "Логин и пароль Databasus через двоеточие — или значение cookie databasus_session из браузера (DevTools → Cookies). Подключение лучше указывать по внутреннему адресу панели (например http://databasus:4005), иначе внешний домен может упираться в авторизацию прокси."
       },
       "zerobyte": {
         "description": "Бэкапы (Restic)",
-        "secretLabel": "Cookie сессии",
-        "secretPlaceholder": "better-auth.session_token=…",
-        "secretHelp": "Вход по паролю на инстансе может быть выключен: скопируйте cookie сессии из браузера (DevTools → Cookies, лучше всю пару имя=значение)."
+        "secretLabel": "API-ключ (zb_…) или cookie сессии",
+        "secretPlaceholder": "zb_…",
+        "secretHelp": "Zerobyte → Settings → API keys → создать ключ (показывается один раз, нужен локальный пароль) — вставьте ключ сюда. Либо, как раньше, cookie сессии из браузера (DevTools → Cookies, лучше всю пару имя=значение)."
       }
     },
     "packs": {
@@ -1080,11 +1080,18 @@
     "run": "Запустить замер",
     "running": "Замеряется…",
     "lastMeasured": "Последний замер",
+    "interval": "Периодичность замера",
+    "intManual": "Только вручную",
+    "int15": "Каждые 15 минут",
+    "int30": "Каждые 30 минут",
+    "int60": "Каждый час",
+    "int360": "Каждые 6 часов",
+    "int1440": "Раз в сутки",
     "hint": "Замер выполняется с этого сервера до ближайшего края Cloudflare — подключение не нужно."
   },
   "traefik": {
     "noConnection": "Добавьте подключение Traefik в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения Traefik пока нет — добавьте его в настройках подключений (адрес API/дашборда, например http://traefik:8080).",
+    "addConnectionHint": "Подключения Traefik пока нет — добавьте его в настройках подключений (внутренний адрес API, не внешний домен за авторизацией, например http://traefik:8080).",
     "empty": "Маршрутизаторов не нашлось — API может быть выключен.",
     "routers": "Роутеры",
     "services": "Сервисы",
@@ -1093,7 +1100,7 @@
   },
   "crowdsec": {
     "noConnection": "Добавьте подключение CrowdSec в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения CrowdSec пока нет — добавьте его в настройках подключений (нужен API-ключ bouncer).",
+    "addConnectionHint": "Подключения CrowdSec пока нет — добавьте его в настройках подключений (адрес LAPI, например опубликованный порт хоста http://<хост>:8080; нужен API-ключ bouncer).",
     "empty": "Активных решений нет.",
     "decisions": "Решения",
     "bans": "Баны",
@@ -1101,14 +1108,14 @@
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения Databasus пока нет — добавьте его в настройках подключений.",
+    "addConnectionHint": "Подключения Databasus пока нет — добавьте его в настройках подключений (внутренний адрес панели, например http://databasus:4005).",
     "empty": "Баз данных не нашлось.",
     "noBackups": "бэкапов ещё не было",
     "recent": "Последние бэкапы"
   },
   "zerobyte": {
     "noConnection": "Добавьте подключение Zerobyte в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения Zerobyte пока нет — добавьте его в настройках подключений (нужна cookie сессии).",
+    "addConnectionHint": "Подключения Zerobyte пока нет — добавьте его в настройках подключений (внутренний адрес панели, например http://zerobyte:4096; нужен API-ключ zb_… или cookie сессии).",
     "empty": "Репозиториев не нашлось.",
     "recent": "Последние бэкапы"
   },

@@ -45,7 +45,7 @@
   info, RRD charts, replication, HA, node network), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), traefik
   (routers and services), crowdsec (current decisions), databasus and zerobyte (backups),
-  speedtest (on-demand uplink measurement), immich
+  speedtest (scheduled uplink measurements with a history chart), immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,

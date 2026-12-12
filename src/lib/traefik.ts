@@ -125,7 +125,7 @@ export async function fetchTraefik(conn: ConnectionRow): Promise<TraefikState> {
     getJson(conn, "/api/http/services"),
   ]);
   return {
-    version: strOf(recordOf(versionRaw), "version"),
+    version: strOf(recordOf(versionRaw), "version", "Version"),
     routers: normalizeTraefikRouters(routersRaw),
     services: normalizeTraefikServices(servicesRaw),
   };

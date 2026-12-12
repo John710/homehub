@@ -16,13 +16,23 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
+const TEXT_COLOR_CLASSES: Record<string, string> = {
+  yellow: "text-warning",
+  green: "text-success",
+  pink: "text-error",
+  blue: "text-info",
+  violet: "text-secondary",
+  mint: "text-emerald-500",
+  gray: "text-neutral",
+};
+
 const HIGHLIGHT_CLASSES: Record<string, string> = {
   yellow: "bg-warning text-warning-content",
   green: "bg-success text-success-content",
   pink: "bg-error text-error-content",
   blue: "bg-info text-info-content",
   violet: "bg-secondary text-secondary-content",
-  mint: "bg-accent text-accent-content",
+  mint: "bg-emerald-300 text-emerald-950",
   gray: "bg-neutral text-neutral-content",
 };
 
@@ -34,7 +44,7 @@ function isAllowedUrl(href: string): boolean {
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const pattern =
-    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue|violet|mint|gray)")?>[^<]+<\/mark>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue|violet|mint|gray)")?>[^<]+<\/mark>|<span class="tc-(yellow|green|pink|blue|violet|mint|gray)">[^<]+<\/span>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
   let count = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
@@ -69,6 +79,14 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
         <mark key={key} className={`rounded px-0.5 ${HIGHLIGHT_CLASSES[color]}`}>
           {inner}
         </mark>,
+      );
+    } else if (token.startsWith("<span")) {
+      const color = match[3] ?? "yellow";
+      const inner = token.replace(/^<span[^>]*>/, "").replace(/<\/span>$/, "");
+      nodes.push(
+        <span key={key} className={TEXT_COLOR_CLASSES[color] ?? TEXT_COLOR_CLASSES.yellow}>
+          {inner}
+        </span>,
       );
     } else if (token.startsWith("<u>")) {
       nodes.push(<u key={key}>{token.slice(3, -4)}</u>);

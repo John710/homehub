@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { normalizeCrowdsecDecisions } from "@/lib/crowdsec";
-import { normalizeDatabases, normalizeLogicalBackups } from "@/lib/databasus";
+import { normalizeDatabases, normalizeLogicalBackups, normalizeWorkspaces } from "@/lib/databasus";
 import {
   normalizeImmichAlbums,
   normalizeImmichAssetIds,
@@ -15,9 +15,10 @@ import {
   normalizeRrd,
   proxmoxAuthorization,
 } from "@/lib/proxmox";
+import { speedResultsOf } from "@/lib/speedtest-history";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
 import { normalizeTraefikRouters, normalizeTraefikServices } from "@/lib/traefik";
-import { normalizeBackups, normalizeRepositories } from "@/lib/zerobyte";
+import { normalizeBackups, normalizeRepositories, zerobyteAuthHeaders } from "@/lib/zerobyte";
 
 /**
  * The normalizers behind the infra widgets: foreign panel shapes are coerced to the
@@ -184,7 +185,13 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
     assert.equal(out[1].type, "captcha");
   });
 
-  it("reads databasus databases and backups newest first", () => {
+  it("reads databasus workspaces, databases and backups newest first", () => {
+    assert.deepEqual(normalizeWorkspaces({ items: [{ id: "w1", name: "main" }] }), [
+      { id: "w1", name: "main" },
+    ]);
+    assert.deepEqual(normalizeDatabases({ items: [{ id: "d1", name: "prod" }] }), [
+      { id: "d1", name: "prod" },
+    ]);
     assert.deepEqual(normalizeDatabases([{ id: "d1", name: "prod" }]), [
       { id: "d1", name: "prod" },
     ]);
@@ -213,15 +220,77 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
     assert.equal(backups[1].status, "COMPLETED");
   });
 
-  it("reads zerobyte repositories and backups defensively", () => {
+  it("reads zerobyte repositories and backup schedules (the API v1 shapes)", () => {
     assert.deepEqual(
-      normalizeRepositories({ repositories: [{ id: "r1", name: "main", backend: "s3" }] }),
-      [{ id: "r1", name: "main", backend: "s3" }],
+      normalizeRepositories([
+        { id: "r1", shortId: "sr1", name: "main", type: "s3", status: "ready", lastError: null },
+      ]),
+      [
+        {
+          id: "r1",
+          shortId: "sr1",
+          name: "main",
+          backend: "s3",
+          status: "ready",
+          lastError: "",
+        },
+      ],
     );
-    const backups = normalizeBackups([
+    // Schedules: lastBackupAt is epoch ms upstream and becomes an ISO string.
+    const schedules = normalizeBackups([
+      {
+        id: 7,
+        shortId: "s7",
+        name: "Nightly",
+        repositoryId: "r1",
+        enabled: true,
+        cronExpression: "0 3 * * *",
+        lastBackupAt: Date.parse("2026-12-02T03:00:00Z"),
+        lastBackupStatus: "error",
+        lastBackupError: "boom",
+        nextBackupAt: Date.parse("2026-12-03T03:00:00Z"),
+        repository: { id: "r1", name: "main" },
+      },
+    ]);
+    assert.equal(schedules[0].id, "s7");
+    assert.equal(schedules[0].name, "Nightly");
+    assert.equal(schedules[0].status, "error");
+    assert.equal(schedules[0].createdAt, "2026-12-02T03:00:00.000Z");
+    assert.equal(schedules[0].error, "boom");
+    assert.equal(schedules[0].enabled, true);
+    // The legacy generic shape still reads.
+    const legacy = normalizeBackups([
       { id: "s1", repositoryId: "r1", status: "completed", createdAt: "2026-12-01T00:00:00Z" },
     ]);
-    assert.equal(backups[0].repositoryId, "r1");
+    assert.equal(legacy[0].repositoryId, "r1");
+    assert.equal(legacy[0].status, "completed");
+  });
+
+  it("sends a zb_ secret as the x-api-key header and a cookie pair as the cookie", () => {
+    assert.deepEqual(zerobyteAuthHeaders("zb_abc123"), { "x-api-key": "zb_abc123" });
+    assert.deepEqual(zerobyteAuthHeaders("zerobyte.session_token=xyz"), {
+      cookie: "zerobyte.session_token=xyz",
+    });
+    assert.match(zerobyteAuthHeaders("barevalue").cookie, /^zerobyte\.session_token=barevalue;/);
+  });
+});
+
+describe("speedResultsOf", () => {
+  it("reads results newest-last and falls back to the legacy lastResult", () => {
+    const results = speedResultsOf({
+      results: [
+        { pingMs: 10, downMbps: 300, upMbps: null, at: 100 },
+        { pingMs: null, downMbps: 250.5, upMbps: 90, at: 200 },
+        { at: "soon" },
+      ],
+    });
+    assert.equal(results.length, 2);
+    assert.equal(results[1].downMbps, 250.5);
+    assert.deepEqual(
+      speedResultsOf({ lastResult: { pingMs: 5, downMbps: 100, upMbps: 50, at: 42 } }),
+      [{ pingMs: 5, downMbps: 100, upMbps: 50, at: 42 }],
+    );
+    assert.deepEqual(speedResultsOf({}), []);
   });
 });
 

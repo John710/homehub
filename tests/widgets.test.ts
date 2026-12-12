@@ -193,6 +193,13 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     });
     assert.equal(speed.ok, true);
     assert.equal(validateWidgetConfig("speedtest", { lastResult: { at: "soon" } }).ok, false);
+    const scheduled = validateWidgetConfig("speedtest", {
+      intervalMinutes: 60,
+      results: [{ pingMs: 12, downMbps: 300.5, upMbps: null, at: 1 }],
+    });
+    assert.equal(scheduled.ok, true);
+    assert.equal(validateWidgetConfig("speedtest", { intervalMinutes: -1 }).ok, false);
+    assert.equal(validateWidgetConfig("speedtest", { results: [{ at: "soon" }] }).ok, false);
   });
 
   it("immich rotates through an album or a person every few minutes by default", () => {

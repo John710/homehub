@@ -8,7 +8,11 @@
  * panel's own network position, which is exactly the home link it reports on.
  */
 
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { widget } from "@/db/schema";
 import { httpRequest } from "@/lib/http";
+import { SPEED_HISTORY_MAX, type StoredSpeedResult, speedResultsOf } from "@/lib/speedtest-history";
 
 export interface SpeedtestResult {
   pingMs: number | null;
@@ -74,4 +78,75 @@ export async function measureSpeed(): Promise<SpeedtestResult> {
     provider: "cloudflare",
     at: Date.now(),
   };
+}
+
+// ── History in the widget config + the scheduled runner ───────────────────────────────────────
+// (The pure history reading lives in speedtest-history.ts.)
+
+/** Appends one measurement to a widget's stored history (and its lastResult). */
+export async function appendSpeedResult(
+  widgetId: string,
+  result: SpeedtestResult,
+): Promise<StoredSpeedResult[]> {
+  const [row] = await db
+    .select({ configJson: widget.configJson })
+    .from(widget)
+    .where(eq(widget.id, widgetId))
+    .limit(1);
+  if (!row) return [];
+  let config: Record<string, unknown> = {};
+  try {
+    config = JSON.parse(row.configJson || "{}") as Record<string, unknown>;
+  } catch {
+    config = {};
+  }
+  const entry: StoredSpeedResult = {
+    pingMs: result.pingMs,
+    downMbps: result.downMbps,
+    upMbps: result.upMbps,
+    at: result.at,
+  };
+  const results = [...speedResultsOf(config), entry].slice(-SPEED_HISTORY_MAX);
+  config.results = results;
+  config.lastResult = entry;
+  await db
+    .update(widget)
+    .set({ configJson: JSON.stringify(config), updatedAt: new Date() })
+    .where(eq(widget.id, widgetId));
+  return results;
+}
+
+let scheduledRunning = false;
+
+/** Scheduler entry: measures every speedtest widget whose interval has elapsed. */
+export async function runScheduledSpeedtests(): Promise<void> {
+  if (scheduledRunning) return;
+  scheduledRunning = true;
+  try {
+    const rows = await db
+      .select({ id: widget.id, configJson: widget.configJson })
+      .from(widget)
+      .where(eq(widget.type, "speedtest"));
+    for (const row of rows) {
+      let config: Record<string, unknown> = {};
+      try {
+        config = JSON.parse(row.configJson || "{}") as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      const interval = typeof config.intervalMinutes === "number" ? config.intervalMinutes : 0;
+      if (interval <= 0) continue;
+      const results = speedResultsOf(config);
+      const lastAt = results[results.length - 1]?.at ?? 0;
+      if (Date.now() - lastAt < interval * 60_000) continue;
+      try {
+        const result = await measureSpeed();
+        await appendSpeedResult(row.id, result);
+      } catch {
+        // The next tick retries.
+      }
+    }
+  } finally {
+    scheduledRunning = false;
+  }
 }
