@@ -3,16 +3,10 @@ import { describe, it } from "node:test";
 import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
 
 describe("cityFromZone", () => {
-  it("takes the city from the IANA zone", () => {
+  it("takes the city from the IANA zone, underscores becoming spaces", () => {
     assert.equal(cityFromZone("Europe/Moscow"), "Moscow");
     assert.equal(cityFromZone("Asia/Vladivostok"), "Vladivostok");
-  });
-
-  it("replaces underscores with spaces", () => {
     assert.equal(cityFromZone("America/New_York"), "New York");
-  });
-
-  it("empty zone → empty string", () => {
     assert.equal(cityFromZone(undefined), "");
     assert.equal(cityFromZone(""), "");
   });
@@ -30,19 +24,14 @@ describe("validTimeZone", () => {
 });
 
 describe("zonedTime", () => {
-  it("returns numbers in range", () => {
-    const t = zonedTime(new Date("2026-01-01T00:00:00Z"), "UTC");
+  it("returns in-range numbers and zone-dependent hours", () => {
+    const date = new Date("2026-01-01T00:00:00Z");
+    const t = zonedTime(date, "UTC");
     assert.equal(t.hour, 0);
     assert.equal(t.minute, 0);
     assert.equal(t.second, 0);
     assert.ok(t.hour >= 0 && t.hour < 24);
-  });
-
-  it("some zones give a different hour", () => {
-    const date = new Date("2026-01-01T00:00:00Z");
-    const utc = zonedTime(date, "UTC").hour;
-    const vladivostok = zonedTime(date, "Asia/Vladivostok").hour;
-    assert.notEqual(utc, vladivostok);
+    assert.notEqual(t.hour, zonedTime(date, "Asia/Vladivostok").hour);
   });
 
   it("does not fail on an unknown zone", () => {

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import { describe, it } from "node:test";
+import { notificationGateway } from "@/lib/notification-gateway";
 import { assertUrlAllowed, SsrfError } from "@/lib/ssrf";
 
 /** All addresses in the tests are literals, so DNS is not needed. */
@@ -64,36 +66,48 @@ describe("assertUrlAllowed: ALLOWED_HOSTS", () => {
 });
 
 describe("assertUrlAllowed: IPv6", () => {
-  it("blocks loopback (the address arrives in brackets)", async () => {
-    await expectBlocked("http://[::1]/");
-    await expectBlocked("http://[::]/");
+  it("blocks loopback, link-local, mapped/6to4 loopback and foreign ULA", async () => {
+    for (const url of [
+      "http://[::1]/",
+      "http://[::]/",
+      "http://[fe80::1]/",
+      "http://[::ffff:127.0.0.1]/",
+      "http://[2002:7f00:1::]/",
+      "http://[fc00::1]/",
+    ]) {
+      await expectBlocked(url);
+    }
   });
 
-  it("blocks link-local", async () => {
-    await expectBlocked("http://[fe80::1]/");
-  });
-
-  it("blocks IPv4-mapped loopback", async () => {
-    await expectBlocked("http://[::ffff:127.0.0.1]/");
-  });
-
-  it("blocks 6to4 with loopback inside", async () => {
-    await expectBlocked("http://[2002:7f00:1::]/");
-  });
-
-  it("allows an IPv4-mapped address from the allowlist", async () => {
+  it("allows public IPv6 and allowlisted mapped/subnet addresses", async () => {
+    await expectAllowed("http://[2606:4700:4700::1111]/");
     await expectAllowed("http://[::ffff:192.168.50.7]/");
-  });
-
-  it("allows an address from an IPv6 allowlist subnet", async () => {
     await expectAllowed("http://[fd00::1]/");
   });
+});
 
-  it("does not allow a ULA outside the allowlist subnet", async () => {
-    await expectBlocked("http://[fc00::1]/");
-  });
-
-  it("allows a public IPv6", async () => {
-    await expectAllowed("http://[2606:4700:4700::1111]/");
+describe("notification gateway tunnel", () => {
+  it("blocks loopback and metadata before opening a tunnel", async () => {
+    const gateway = await notificationGateway();
+    try {
+      for (const target of ["127.0.0.1:9", "169.254.169.254:80", "[::1]:9"]) {
+        const status = await new Promise<number>((resolve, reject) => {
+          const request = http.request(`http://${gateway.address}`, {
+            method: "CONNECT",
+            path: target,
+            headers: { "Proxy-Authorization": `Bearer ${gateway.token}` },
+          });
+          request.on("connect", (response, socket) => {
+            socket.destroy();
+            resolve(response.statusCode ?? 0);
+          });
+          request.on("error", reject);
+          request.end();
+        });
+        assert.equal(status, 403);
+      }
+    } finally {
+      await gateway.close();
+    }
   });
 });

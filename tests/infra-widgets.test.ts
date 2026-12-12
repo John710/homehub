@@ -23,7 +23,6 @@ import {
   normalizeRrd,
   proxmoxAuthorization,
 } from "@/lib/proxmox";
-import { speedResultsOf } from "@/lib/speedtest-history";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
 import { normalizeTraefikRouters, normalizeTraefikServices } from "@/lib/traefik";
 import {
@@ -369,25 +368,6 @@ describe("normalizeGuestStatus name", () => {
     assert.equal(normalizeGuestName({ hostname: "pihole" }), "pihole");
     assert.equal(normalizeGuestName({}), "");
     assert.equal(normalizeGuestStatus({ name: "Immich", status: "running" }).name, "Immich");
-  });
-});
-
-describe("speedResultsOf", () => {
-  it("reads results newest-last and falls back to the legacy lastResult", () => {
-    const results = speedResultsOf({
-      results: [
-        { pingMs: 10, downMbps: 300, upMbps: null, at: 100 },
-        { pingMs: null, downMbps: 250.5, upMbps: 90, at: 200 },
-        { at: "soon" },
-      ],
-    });
-    assert.equal(results.length, 2);
-    assert.equal(results[1].downMbps, 250.5);
-    assert.deepEqual(
-      speedResultsOf({ lastResult: { pingMs: 5, downMbps: 100, upMbps: 50, at: 42 } }),
-      [{ pingMs: 5, downMbps: 100, upMbps: 50, at: 42 }],
-    );
-    assert.deepEqual(speedResultsOf({}), []);
   });
 });
 

@@ -42,22 +42,13 @@ function icon(ref: string, name = ref): SelfhstIcon {
 describe("searchIcons", () => {
   const icons = [icon("postgres", "PostgreSQL"), icon("nextcloud", "Nextcloud"), icon("nginx")];
 
-  it("an exact match comes first", () => {
+  it("ranks exact matches first, then prefixes, and tolerates empty/unknown queries", () => {
     assert.equal(searchIcons(icons, "nginx")[0].ref, "nginx");
-  });
-
-  it("searches by prefix", () => {
     assert.deepEqual(
       searchIcons(icons, "next").map((i) => i.ref),
       ["nextcloud"],
     );
-  });
-
-  it("an empty query returns the start of the list", () => {
     assert.equal(searchIcons(icons, "").length, 3);
-  });
-
-  it("an unknown query finds nothing", () => {
     assert.deepEqual(searchIcons(icons, "zzz"), []);
   });
 });

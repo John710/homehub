@@ -6,7 +6,26 @@ import {
   validateWidgetConfig,
   WIDGET_GROUPS,
   WIDGET_TYPES,
+  type WidgetType,
 } from "@/lib/widgets";
+
+/** The shared picker-group assertion every widget family repeats. */
+function assertGroupedFamily(groupId: string, expectedTypes: readonly string[]) {
+  const group = WIDGET_GROUPS.find((g) => g.id === groupId);
+  assert.ok(group, groupId);
+  assert.deepEqual([...group.types].sort(), [...expectedTypes].sort());
+}
+
+/** A connection+caption widget type: accepts a trimmed caption, defaults to no connection. */
+function assertConnectionCaptionTypes(types: readonly WidgetType[]) {
+  for (const type of types) {
+    const result = validateWidgetConfig(type, { connectionId: "conn-1", title: "  Панель  " });
+    assert.equal(result.ok, true, type);
+    if (result.ok) assert.equal(result.config.title, "Панель", type);
+    assert.equal(defaultWidgetConfig(type).connectionId, "", type);
+    assert.equal(defaultWidgetConfig(type).showTitle, true, type);
+  }
+}
 
 /**
  * The config of the buttons ("link"), the standalone finapp blocks and the standalone Home
@@ -50,9 +69,7 @@ describe("standalone home assistant widget config", () => {
       "homeassistant-sensor",
       "homeassistant-switch",
     ]);
-    const group = WIDGET_GROUPS.find((g) => g.id === "homeassistant");
-    assert.ok(group);
-    assert.deepEqual([...group.types].sort(), [...HOMEASSISTANT_WIDGET_TYPES].sort());
+    assertGroupedFamily("homeassistant", HOMEASSISTANT_WIDGET_TYPES);
   });
 
   it("takes the connection, the device(s) and the caption, with sensible defaults", () => {
@@ -85,7 +102,7 @@ describe("standalone home assistant widget config", () => {
 describe("standalone finapp widget config", () => {
   const blockTypes = WIDGET_TYPES.filter((type) => type.startsWith("finapp-"));
 
-  it("has a block widget for every summary block, plus the form", () => {
+  it("has a block widget for every summary block, grouped under one picker card", () => {
     assert.deepEqual([...blockTypes].sort(), [
       "finapp-accounts",
       "finapp-add",
@@ -96,12 +113,7 @@ describe("standalone finapp widget config", () => {
       "finapp-month",
       "finapp-upcoming",
     ]);
-  });
-
-  it("groups them under one picker card", () => {
-    const group = WIDGET_GROUPS.find((g) => g.id === "finapp");
-    assert.ok(group);
-    assert.deepEqual([...group.types].sort(), [...blockTypes].sort());
+    assertGroupedFamily("finapp", blockTypes);
   });
 
   it("takes the connection and the caption, and nothing else is required", () => {
@@ -123,14 +135,7 @@ describe("standalone finapp widget config", () => {
 
 describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
   it("takes the connection and the caption, with the guests/inbounds switches defaulting on", () => {
-    for (const type of ["proxmox", "openwrt", "3x-ui"] as const) {
-      const result = validateWidgetConfig(type, { connectionId: "conn-1", title: "  Панель  " });
-      assert.equal(result.ok, true, type);
-      if (!result.ok) continue;
-      assert.equal(result.config.title, "Панель");
-      assert.equal(defaultWidgetConfig(type).connectionId, "");
-      assert.equal(defaultWidgetConfig(type).showTitle, true, type);
-    }
+    assertConnectionCaptionTypes(["proxmox", "openwrt", "3x-ui"]);
     assert.equal(defaultWidgetConfig("proxmox").showGuests, true);
     assert.equal(defaultWidgetConfig("3x-ui").showInbounds, true);
   });
@@ -149,18 +154,15 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
   });
 
   it("groups 3x-ui and openwrt+forkop under single picker cards", () => {
-    const xui = WIDGET_GROUPS.find((g) => g.id === "three-x-ui");
-    assert.deepEqual(xui ? [...xui.types] : [], ["3x-ui", "3x-ui-stats"]);
-    const router = WIDGET_GROUPS.find((g) => g.id === "openwrt-devices");
-    assert.deepEqual(router ? [...router.types] : [], ["openwrt", "forkop"]);
+    assertGroupedFamily("three-x-ui", ["3x-ui", "3x-ui-stats"]);
+    assertGroupedFamily("openwrt-devices", ["openwrt", "forkop"]);
     const stats = validateWidgetConfig("3x-ui-stats", { connectionId: "conn-1" });
     assert.equal(stats.ok, true);
     assert.equal(defaultWidgetConfig("3x-ui-stats").showTitle, true);
   });
 
   it("groups the whole proxmox family under one picker card", () => {
-    const group = WIDGET_GROUPS.find((g) => g.id === "proxmox-group");
-    assert.deepEqual(group ? [...group.types] : [], [
+    assertGroupedFamily("proxmox-group", [
       "proxmox",
       "proxmox-node",
       "proxmox-guest",
@@ -185,9 +187,13 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(rrd.targetKind, "node");
     assert.equal(rrd.timeframe, "day");
     assert.equal(validateWidgetConfig("proxmox-rrd", { timeframe: "year" }).ok, false);
-    for (const type of ["traefik", "crowdsec", "databasus", "zerobyte"] as const) {
-      assert.equal(validateWidgetConfig(type, { connectionId: "conn-1" }).ok, true, type);
-    }
+  });
+
+  it("service widgets (traefik, crowdsec, databasus, zerobyte) take a connection", () => {
+    assertConnectionCaptionTypes(["traefik", "crowdsec", "databasus", "zerobyte"]);
+  });
+
+  it("speedtest config keeps its history and interval", () => {
     const speed = validateWidgetConfig("speedtest", {
       lastResult: { pingMs: 12, downMbps: 300.5, upMbps: 120.25, provider: "cloudflare", at: 1 },
     });

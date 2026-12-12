@@ -25,8 +25,11 @@ import {
   parseNotificationPrefs,
   resolveNotificationPrefs,
   SHOUTRRR_PROVIDERS,
+  shoutrrrTargetsValid,
   shoutrrrUrlProblem,
+  splitShoutrrrTargets,
 } from "@/lib/notify-types";
+import { stateKey } from "@/lib/state-key";
 
 /**
  * The notification watchers' decision rules: thresholds, latches and the preferences
@@ -113,6 +116,19 @@ describe("shoutrrr providers (as in FinApp)", () => {
     assert.equal(isValidShoutrrrTarget("https://example.com/hook"), true);
     assert.equal(isValidShoutrrrTarget("just-a-bare-token"), false);
     assert.equal(isValidShoutrrrTarget("gotify:host/token"), false);
+  });
+
+  it("keeps multi-chat Telegram parameters separate from multiple target URLs", () => {
+    const telegram = "telegram://token@telegram?chats=@one,12345";
+    assert.equal(shoutrrrTargetsValid(telegram), true);
+    assert.deepEqual(splitShoutrrrTargets(`${telegram},https://example.com/hook`), [
+      telegram,
+      "https://example.com/hook",
+    ]);
+    assert.deepEqual(splitShoutrrrTargets(`${telegram}\nhttps://example.com/hook`), [
+      telegram,
+      "https://example.com/hook",
+    ]);
   });
 });
 
@@ -224,5 +240,15 @@ describe("parseDhcpLeases", () => {
     assert.deepEqual(leases, [
       { mac: "aa:bb:cc:dd:ee:11", ip: "192.168.0.15", hostname: "router-tv" },
     ]);
+  });
+});
+
+describe("stateKey", () => {
+  it("bounds arbitrary notification keys without collisions or changing existing short keys", () => {
+    assert.equal(stateKey("existing-key"), "existing-key");
+    const a = `status:${"https://example.com/".repeat(30)}`;
+    assert.ok(stateKey(a).length <= 191);
+    assert.equal(stateKey(a), stateKey(a));
+    assert.notEqual(stateKey(a), stateKey(`${a}other`));
   });
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { compatibleMysqlStatement } from "../scripts/mysql-migrate.mjs";
 
 /**
  * The three dialect migration sets must stay in lockstep (same tags, same
@@ -41,5 +42,21 @@ describe("migration journals stay in sync across dialects", () => {
       assert.match(sql, /two_factor/, dir);
       assert.match(sql, /backup_codes/, dir);
     }
+  });
+});
+
+describe("mysql bootstrap statement repair", () => {
+  it("repairs statements without rewriting published migration files", () => {
+    assert.equal(
+      compatibleMysqlStatement("params_json text DEFAULT '{}' NOT NULL"),
+      "params_json text DEFAULT ('{}') NOT NULL",
+    );
+    assert.equal(
+      compatibleMysqlStatement(
+        "CREATE UNIQUE INDEX `push_subscription_user_endpoint_unique` ON t (a,b)",
+      ),
+      null,
+    );
+    assert.equal(compatibleMysqlStatement("SELECT 1"), "SELECT 1");
   });
 });

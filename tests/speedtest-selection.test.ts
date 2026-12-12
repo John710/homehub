@@ -87,3 +87,20 @@ it("preserves node metadata while keeping histories and averages scoped to one a
     [3],
   );
 });
+
+it("reads stored history newest-last and falls back to the legacy lastResult", () => {
+  const results = speedResultsOf({
+    results: [
+      { pingMs: 10, downMbps: 300, upMbps: null, at: 100 },
+      { pingMs: null, downMbps: 250.5, upMbps: 90, at: 200 },
+      { at: "soon" },
+    ],
+  });
+  assert.equal(results.length, 2);
+  assert.equal(results[1].downMbps, 250.5);
+  assert.deepEqual(
+    speedResultsOf({ lastResult: { pingMs: 5, downMbps: 100, upMbps: 50, at: 42 } }),
+    [{ pingMs: 5, downMbps: 100, upMbps: 50, at: 42 }],
+  );
+  assert.deepEqual(speedResultsOf({}), []);
+});

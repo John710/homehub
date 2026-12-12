@@ -72,6 +72,12 @@ versions — [Semantic Versioning](https://semver.org/).
   (reboot/shutdown/stop) carry a visible plate instead of appearing only on hover;
   while a widget editor window is open, the grid's resize/drag handles behind it stay
   inert instead of grabbing the cursor through the modal.
+- **Test suite tidy-up (no behaviour change)**: the incident grab-bag
+  `audit-security.test.ts` is redistributed to its subject files (shoutrrr/state keys
+  to notify-rules, MySQL bootstrap repair to migrations, tunnel SSRF to ssrf, redirect
+  safety to its own file), the dead `network-database-probe.mjs` is removed, the
+  speedtest history test joins the other speedtest tests, widget-config families share
+  grouping/connection-caption assertions, and several small suites are table-driven.
 - **CrowdSec count badge only when meaningful**: the per-address ban-count badge now
   shows only above one ban (verified against the live stream: every address currently
   carries exactly one active decision).
