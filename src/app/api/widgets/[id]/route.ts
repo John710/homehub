@@ -8,7 +8,7 @@ import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { withDbLock } from "@/lib/db-lock";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
-import { getOwnedWidget, ownsConfigConnections, safeJson, toWidgetData } from "@/lib/tenant";
+import { getOwnedWidget, ownsConfigConnections, toWidgetData } from "@/lib/tenant";
 import { isWidgetType, validateWidgetConfig, widgetUpdateSchema } from "@/lib/widgets";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -45,11 +45,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       }
       if (!(await ownsConfigConnections(session.user.id, config.config)))
         return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
-      if (row.type === "speedtest") {
-        const stored = safeJson(row.configJson);
-        if (stored.results !== undefined) config.config.results = stored.results;
-        if (stored.lastResult !== undefined) config.config.lastResult = stored.lastResult;
-      }
       patch.configJson = JSON.stringify(config.config);
     }
     if (parsed.data.layout) {

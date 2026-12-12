@@ -17,6 +17,15 @@
 </div>
 ---
 
+Anchor notes use a shared lazy rich-text editor with Anchor-compatible highlights, undo/redo,
+headings, lists, indentation, links and image attachments (up to 10 MiB each, stored in Anchor).
+Autosaves are serialized; failed drafts remain available in the current tab, and create fields
+are locked while submitting. CrowdSec geodata provisioning is unchanged in this release.
+AdGuard protection uses `/control/protection`; query-log failures are visible. Speedtest Tracker
+uses one visibility-aware polling loop; a delayed manual result is reported after two minutes.
+Unused Markdown/Tiptap dependencies and built-in speedtest code are removed; runtime SQLite
+staging includes only the native binding for the image platform.
+
 ## Screenshots
 
 <table>

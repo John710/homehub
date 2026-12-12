@@ -8,6 +8,8 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
+import type { AnchorAttachment } from "@/lib/anchor-attachments";
+import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
 
@@ -91,7 +93,7 @@ function targetUrl(conn: ConnectionRow, path: string): string {
 }
 
 function secretOf(conn: ConnectionRow): string {
-  return conn.secretBlob ? decryptSecret(conn.secretBlob).trim() : "";
+  return conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
 }
 
 const tokenCache = new Map<string, { token: string; at: number }>();
@@ -100,15 +102,16 @@ const TOKEN_TTL_MS = 25 * 60_000;
 /** The Bearer token: the pasted API token as-is, or a JWT minted from email:password. */
 async function bearerToken(conn: ConnectionRow): Promise<string> {
   const secret = secretOf(conn);
-  if (!secret.includes(":")) return secret;
-  const cached = tokenCache.get(conn.id);
+  if (!secret.includes(":")) return secret.trim();
+  const cacheKey = connectionCacheKey(conn);
+  const cached = tokenCache.get(cacheKey);
   if (cached && Date.now() - cached.at < TOKEN_TTL_MS) return cached.token;
   const separator = secret.indexOf(":");
   const res = await httpRequest(targetUrl(conn, "/api/auth/login"), {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      email: secret.slice(0, separator),
+      email: secret.slice(0, separator).trim(),
       password: secret.slice(separator + 1),
     }),
     timeoutMs: 10000,
@@ -119,8 +122,40 @@ async function bearerToken(conn: ConnectionRow): Promise<string> {
   if (res.status >= 400 || !token) {
     throw new Error(`Anchor login HTTP ${res.status}`);
   }
-  tokenCache.set(conn.id, { token, at: Date.now() });
+  for (const [key, value] of tokenCache) {
+    if (Date.now() - value.at >= TOKEN_TTL_MS || key.startsWith(`${conn.id}:`))
+      tokenCache.delete(key);
+  }
+  tokenCache.set(cacheKey, { token, at: Date.now() });
   return token;
+}
+
+async function anchorRequest(
+  conn: ConnectionRow,
+  method: "GET" | "POST" | "PATCH",
+  path: string,
+  body?: string | Buffer,
+  contentType?: string,
+) {
+  const attempt = async (token: string) =>
+    httpRequest(targetUrl(conn, path), {
+      method,
+      headers: {
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(contentType ? { "content-type": contentType } : {}),
+      },
+      body,
+      timeoutMs: 30_000,
+      maxBytes: 12 * 1024 * 1024,
+      insecureTls: extraOf(conn).allowInsecureTls === true,
+    });
+  let res = await attempt(await bearerToken(conn));
+  if (res.status === 401 && secretOf(conn).includes(":")) {
+    tokenCache.delete(connectionCacheKey(conn));
+    res = await attempt(await bearerToken(conn));
+  }
+  if (res.status >= 400) throw new Error(`Anchor HTTP ${res.status} ${path}`);
+  return res;
 }
 
 async function apiRequest(
@@ -129,29 +164,63 @@ async function apiRequest(
   path: string,
   body?: unknown,
 ): Promise<unknown> {
-  const attempt = async (token: string) =>
-    httpRequest(targetUrl(conn, path), {
-      method,
-      headers: {
-        accept: "application/json",
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      timeoutMs: 10000,
-      maxBytes: 4 * 1024 * 1024,
-      insecureTls: extraOf(conn).allowInsecureTls === true,
-    });
-  let res = await attempt(await bearerToken(conn));
-  if (res.status === 401 && secretOf(conn).includes(":")) {
-    // A stale cached JWT: drop it, sign in again and retry once.
-    tokenCache.delete(conn.id);
-    res = await attempt(await bearerToken(conn));
-  }
-  if (res.status >= 400) {
-    throw new Error(`Anchor HTTP ${res.status} ${path}`);
-  }
+  const res = await anchorRequest(
+    conn,
+    method,
+    path,
+    body === undefined ? undefined : JSON.stringify(body),
+    body === undefined ? undefined : "application/json",
+  );
   return JSON.parse(res.text || "null") as unknown;
+}
+
+function attachmentPath(noteId: string) {
+  return `/api/notes/${encodeURIComponent(noteId)}/attachments`;
+}
+
+export async function fetchAnchorAttachments(
+  conn: ConnectionRow,
+  noteId: string,
+): Promise<AnchorAttachment[]> {
+  const raw = await apiRequest(conn, "GET", attachmentPath(noteId));
+  if (!Array.isArray(raw)) throw new Error("Anchor returned an invalid attachment list");
+  return raw.flatMap((entry) => {
+    const row = recordOf(entry);
+    const id = strOf(row, "id");
+    return id
+      ? [{ id, originalFilename: strOf(row, "originalFilename"), mimeType: strOf(row, "mimeType") }]
+      : [];
+  });
+}
+
+export async function fetchAnchorAttachment(
+  conn: ConnectionRow,
+  noteId: string,
+  attachmentId: string,
+) {
+  return anchorRequest(
+    conn,
+    "GET",
+    `${attachmentPath(noteId)}/${encodeURIComponent(attachmentId)}`,
+  );
+}
+
+export async function uploadAnchorImage(
+  conn: ConnectionRow,
+  noteId: string,
+  file: File,
+): Promise<void> {
+  const form = new FormData();
+  form.set("file", file);
+  const encoded = new Response(form);
+  const body = Buffer.from(await encoded.arrayBuffer());
+  await anchorRequest(
+    conn,
+    "POST",
+    attachmentPath(noteId),
+    body,
+    encoded.headers.get("content-type") ?? undefined,
+  );
 }
 
 /** All notes of the connection's user (newest edit first comes from the API order). */

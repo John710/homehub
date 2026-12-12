@@ -12,13 +12,11 @@ import * as schema from "@/db/schema-sqlite";
 const sql = new Database(":memory:");
 for (const { tag } of JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")).entries)
   sql.exec(readFileSync(`drizzle/${tag}.sql`, "utf8"));
-const f = { db: drizzle(sql, { schema }), mode: "", calls: [], speedCalls: 0, active: 0, peak: 0 };
+const f = { db: drizzle(sql, { schema }), mode: "", calls: [] };
 globalThis.hhWidgetAudit = f;
 f.react = React;
 f.hookStates = [];
 f.hookIndex = 0;
-f.toolbarRefs = [];
-f.toolbarIndex = 0;
 const h = registerHooks({
   resolve(s, c, next) {
     let source;
@@ -32,7 +30,11 @@ const h = registerHooks({
     if (s === "@/components/providers/confirm-provider")
       source = "export const useConfirm=()=>async()=>false;";
     if (s === "next-intl/server") source = "export const getTranslations=async()=>key=>key;";
-    if (s === "react" && c.parentURL?.endsWith("/services-widgets.tsx"))
+    if (
+      s === "react" &&
+      (c.parentURL?.endsWith("/services-widgets.tsx") ||
+        c.parentURL?.endsWith("/use-service-data.ts"))
+    )
       source =
         'export const memo=globalThis.hhWidgetAudit.react.memo;export const useMemo=f=>f();export const useRef=v=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;return f.hookStates[i]??={current:v}};export const useCallback=f=>f;export const useEffect=()=>{};export const useState=initial=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;if(!(i in f.hookStates))f.hookStates[i]=initial;return [f.hookStates[i],v=>{f.hookStates[i]=typeof v==="function"?v(f.hookStates[i]):v}];};';
     if (s === "@/db" || (s === "./index" && c.parentURL?.endsWith("/db/helpers.ts")))
@@ -41,24 +43,9 @@ const h = registerHooks({
       source = 'export const auth={api:{async getSession(){return {user:{id:"owner"}}}}};';
     if (s === "@/lib/geoip")
       source = 'export async function lookupGeo(){return {country:"",asn:"",asName:""}}';
-    if (s === "@/lib/speedtest" && c.parentURL?.endsWith("/api/speedtest/route.ts"))
-      source =
-        'export async function appendSpeedResult(){return []} export async function measureSpeed(){const f=globalThis.hhWidgetAudit;f.speedCalls++;f.active++;f.peak=Math.max(f.peak,f.active);await new Promise(r=>setTimeout(r,5));f.active--;return {pingMs:1,upMbps:1,downMbps:1,at:1,provider:"cloudflare"};}';
     if (s === "@/lib/http")
       source = `export class HttpError extends Error{} export async function httpRequest(url,options={}){
   const f=globalThis.hhWidgetAudit;f.calls.push({url,...options});let data={};let headers=new Headers(),status=200;
-  if(f.mode==='speed-nodes'){
-    if(url.includes('backend-servers'))data=[{id:1,name:'Broken',server:'https://broken.example.com/'},{id:2,name:'Working',server:'https://working.example.com/'}];
-    else {
-      const u=new URL(url);const broken=u.hostname==='broken.example.com';
-      await new Promise(r=>setTimeout(r,broken?1:8));
-      const download=u.pathname.endsWith('garbage.php');
-      const body=download?Buffer.alloc(broken?4:Number(u.searchParams.get('ckSize'))*1024*1024):Buffer.alloc(0);
-      return {status:200,headers:new Headers({'content-type':download&&!broken?'application/octet-stream':'text/html'}),body,text:''};
-    }
-  }
-  if(f.mode==='speed'){const u=new URL(url);const n=Number(u.searchParams.get('bytes')??0);f.active++;f.peak=Math.max(f.peak,f.active);await new Promise(r=>setTimeout(r,5));f.active--;const body=Buffer.alloc(n);return {status:200,headers:new Headers({'content-type':n?'application/octet-stream':'text/html; charset=UTF-8'}),body,text:''};}
-
   if(f.mode==='databasus'){
    if(url.includes('/sessions')){headers.set('set-cookie','databasus_session='+JSON.parse(options.body).email+'; Path=/');data={};}
    else if(url.includes('/workspaces'))data=[{id:'workspace'}];
@@ -201,28 +188,6 @@ f.db
     id: "owner",
     email: "owner@example.com",
     name: "Owner",
-    createdAt: now,
-    updatedAt: now,
-  })
-  .run();
-f.db
-  .insert(schema.page)
-  .values({
-    id: "page",
-    userId: "owner",
-    title: "Test",
-    slug: "test",
-    createdAt: now,
-    updatedAt: now,
-  })
-  .run();
-f.db
-  .insert(schema.widget)
-  .values({
-    id: "speed",
-    pageId: "page",
-    type: "speedtest",
-    configJson: "{}",
     createdAt: now,
     updatedAt: now,
   })

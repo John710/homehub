@@ -58,7 +58,7 @@ function mbpsFromBits(value: unknown): number | null {
 /** Laravel timestamps ("2026-12-12 08:56:32", no zone) parse as UTC here. */
 function epochOf(value: unknown): number {
   if (typeof value !== "string" || !value) return 0;
-  const parsed = Date.parse(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  const parsed = Date.parse(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
@@ -145,7 +145,8 @@ export async function fetchSpeedtestTrackerResults(
       "filter[status]": "completed",
       sort: "-created_at",
     });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof Error) || !/HTTP (400|422)\b/.test(error.message)) throw error;
     raw = await get({ "page[size]": String(limit) });
   }
   const results = normalizeTrackerResults(raw)

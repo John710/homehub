@@ -8,7 +8,8 @@
 
 import { Gauge } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 interface SpeedResult {
@@ -232,69 +233,74 @@ export function SpeedtestWidget({ config }: { config: Record<string, unknown> })
   const showTitle = config.showTitle !== false;
   const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
 
-  // Newest first, exactly as the tracker returns them.
-  const [results, setResults] = useState<SpeedResult[]>([]);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const latestIdRef = useRef<number | null>(null);
+  const [runState, setRunState] = useState<{ baseline: number | null; deadline: number } | null>(
+    null,
+  );
+  const [runError, setRunError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const {
+    data,
+    error: loadError,
+    load,
+  } = useServiceData<{ results?: SpeedResult[] }>(
+    connectionId ? `/api/speedtest-tracker?connectionId=${encodeURIComponent(connectionId)}` : null,
+    runState ? 10_000 : 30_000,
+  );
+  const results = data?.results ?? [];
+  const running = submitting || runState !== null;
+  const error = runError || loadError;
 
-  const load = useCallback(async (): Promise<number | null> => {
-    if (!connectionId) return null;
-    try {
-      const res = await fetch(
-        `/api/speedtest-tracker?connectionId=${encodeURIComponent(connectionId)}`,
-      );
-      const data = (await res.json()) as { results?: SpeedResult[]; message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      const list = Array.isArray(data.results) ? data.results : [];
-      setResults(list);
-      setError(null);
-      const newest = list[0]?.id ?? null;
-      latestIdRef.current = newest;
-      return newest;
-    } catch (err) {
-      setError((err as Error).message);
-      return null;
-    }
-  }, [connectionId]);
-
-  // The tracker runs tests on its own schedule; poll it (faster while a manual run lands).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a run belongs to one connection
   useEffect(() => {
-    if (!connectionId) {
-      setResults([]);
+    setRunState(null);
+    setRunError(null);
+    setSubmitting(false);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [connectionId]);
+  useEffect(() => {
+    if (!runState) return;
+    if (results[0] && results[0].id !== runState.baseline) {
+      setRunState(null);
       return;
     }
-    void load();
-    const timer = window.setInterval(() => void load(), running ? 10_000 : 30_000);
-    return () => window.clearInterval(timer);
-  }, [connectionId, load, running]);
+    const timer = window.setTimeout(
+      () => {
+        setRunState(null);
+        setRunError(t("speedtest.runTimeout"));
+      },
+      Math.max(0, runState.deadline - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [runState, results, t]);
 
   async function run() {
-    if (running || !connectionId) return;
-    setRunning(true);
-    setError(null);
-    const baseline = latestIdRef.current;
+    if (running || request.current || !connectionId) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const baseline = results[0]?.id ?? null;
+    setSubmitting(true);
+    setRunError(null);
     try {
       const res = await fetch("/api/speedtest-tracker", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ connectionId }),
+        signal: controller.signal,
       });
       const body = (await res.json().catch(() => ({}))) as { message?: string };
+      if (controller.signal.aborted) return;
       if (!res.ok) throw new Error(body.message ?? "error");
+      setRunState({ baseline, deadline: Date.now() + 120_000 });
     } catch (err) {
-      setError((err as Error).message);
-      setRunning(false);
-      return;
+      if (!controller.signal.aborted) setRunError((err as Error).message);
+    } finally {
+      if (request.current === controller) request.current = null;
+      if (!controller.signal.aborted) setSubmitting(false);
     }
-    // Poll until a newer result lands (or about two minutes pass).
-    for (let attempt = 0; attempt < 12; attempt++) {
-      await new Promise((resolve) => window.setTimeout(resolve, 10_000));
-      const newest = await load();
-      if (newest !== null && newest !== baseline) break;
-    }
-    await load();
-    setRunning(false);
   }
 
   const latest = results[0] ?? null;

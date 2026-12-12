@@ -7,6 +7,7 @@ import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { fetchAdguardState, setAdguardProtection } from "@/lib/adguard";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 /**
  * /api/adguard — the AdGuard Home widget's data and protection toggle.
@@ -59,6 +60,8 @@ const postSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

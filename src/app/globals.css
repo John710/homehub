@@ -374,3 +374,23 @@ body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
   border: 1px solid var(--color-base-300);
   padding: 0.3em 0.5em;
 }
+
+/* Paint Anchor highlights via CSS so Quill does not add background/color attributes. */
+.hh-anchor-editor mark[data-hl] {
+  color: #181818;
+}
+.hh-anchor-editor mark[data-hl="yellow"] {
+  background-color: #f4d45c;
+}
+.hh-anchor-editor mark[data-hl="green"] {
+  background-color: #9ccc8a;
+}
+.hh-anchor-editor mark[data-hl="blue"] {
+  background-color: #89b9e8;
+}
+.hh-anchor-editor mark[data-hl="pink"] {
+  background-color: #e8a1be;
+}
+.hh-anchor-editor mark[data-hl="purple"] {
+  background-color: #c2a0df;
+}

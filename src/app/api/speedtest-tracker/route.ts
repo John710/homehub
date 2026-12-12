@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { fetchSpeedtestTrackerResults, runSpeedtestTracker } from "@/lib/speedtest-tracker";
 
 /**
@@ -61,6 +62,8 @@ const postSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
@@ -80,6 +83,8 @@ export async function POST(request: Request) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn({ err: message }, "speedtest-tracker run failed");
     const code = /HTTP 403/.test(message) ? "FORBIDDEN" : "UNAVAILABLE";
-    return NextResponse.json(await apiErrorBody(code), { status: 502 });
+    return NextResponse.json(await apiErrorBody(code), {
+      status: code === "FORBIDDEN" ? 403 : 502,
+    });
   }
 }

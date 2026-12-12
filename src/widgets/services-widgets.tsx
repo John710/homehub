@@ -9,53 +9,12 @@
 
 import { Archive, Database, Globe, ShieldAlert, ShieldCheck, ShieldOff, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
-
-function useServiceData<T>(url: string | null, pollMs: number) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const pending = useRef<AbortController | null>(null);
-  const load = useCallback(async () => {
-    const current = ++generation.current;
-    pending.current?.abort();
-    if (!url) return;
-    const controller = new AbortController();
-    pending.current = controller;
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      const json = (await res.json()) as T & { message?: string };
-      if (!res.ok) throw new Error(json.message ?? "error");
-      if (current !== generation.current || controller.signal.aborted) return;
-      setData(json);
-      setError(null);
-    } catch (err) {
-      if (current !== generation.current || controller.signal.aborted) return;
-      setError((err as Error).message);
-    }
-  }, [url]);
-  useEffect(() => {
-    setData(null);
-    setError(null);
-    void load();
-    const refresh = () => {
-      if (!document.hidden) void load();
-    };
-    const id = window.setInterval(refresh, pollMs);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", refresh);
-      generation.current++;
-      pending.current?.abort();
-    };
-  }, [load, pollMs]);
-  return { data, error, load };
-}
 
 function configOf(config: Record<string, unknown>) {
   return {
@@ -1037,7 +996,7 @@ interface AdguardData {
     client: string;
     at: number;
     reason: string;
-    category: "blocked" | "allowed" | "rewritten";
+    category: "blocked" | "allowed" | "rewritten" | "plain";
     answer: string;
     upstream: string;
   }>;

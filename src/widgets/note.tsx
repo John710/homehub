@@ -12,7 +12,13 @@
 
 import { Check, PenLine, StickyNote } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { AnchorAttachments, uploadAnchorAttachment } from "@/components/anchor-attachments";
+import { AnchorEditor } from "@/components/anchor-editor";
+import { ANCHOR_ATTACHMENT_MAX_BYTES } from "@/lib/anchor-attachments";
+import { anchorDrafts, createSaveQueue } from "@/lib/anchor-drafts";
+import { highlightColors } from "@/lib/anchor-formats";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -36,7 +42,10 @@ interface DeltaLine {
 }
 
 function isAllowedUrl(href: string): boolean {
-  return /^https?:\/\//i.test(href) || href.startsWith("/");
+  return (
+    /^https?:\/\//i.test(href) ||
+    (href.startsWith("/") && !href.startsWith("//") && !href.includes("\\"))
+  );
 }
 
 function parseDelta(content: string): DeltaOp[] {
@@ -44,7 +53,8 @@ function parseDelta(content: string): DeltaOp[] {
     const parsed = JSON.parse(content) as unknown;
     if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
       const ops = (parsed as { ops?: unknown }).ops;
-      if (Array.isArray(ops)) return ops as DeltaOp[];
+      if (Array.isArray(ops))
+        return ops.filter((op) => op && typeof op === "object" && !Array.isArray(op)) as DeltaOp[];
     }
   } catch {
     // Not JSON — fall through to plain text.
@@ -97,7 +107,10 @@ function renderSegment(segment: Segment, key: number): ReactNode {
   if (a.bold) node = <strong>{node}</strong>;
   if (typeof a.highlight === "string" && a.highlight) {
     node = (
-      <mark style={{ backgroundColor: a.highlight }} className="rounded px-0.5">
+      <mark
+        style={{ backgroundColor: highlightColors[a.highlight] ?? a.highlight, color: "#181818" }}
+        className="rounded px-0.5"
+      >
         {node}
       </mark>
     );
@@ -231,210 +244,146 @@ function configString(config: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-interface QuillLike {
-  getContents: () => { ops?: unknown[] };
-  setContents: (delta: unknown, source?: string) => void;
-  on: (event: string, callback: () => void) => void;
-  root: HTMLElement;
-}
-
-/** The shared Quill snow toolbar (bold…lists, quote, code, link) for both note widgets. */
-function QuillToolbar({ toolbarRef }: { toolbarRef: React.RefObject<HTMLDivElement | null> }) {
+/** Switching a connection remounts its editor and cancels its pending reads. */
+export function NoteWidget({ config }: { config: Record<string, unknown> }) {
   return (
-    <div
-      ref={toolbarRef}
-      className="rounded-t-box border border-b-0 border-base-300 bg-base-200/60"
-    >
-      <button type="button" className="ql-bold" aria-label="Bold" />
-      <button type="button" className="ql-italic" aria-label="Italic" />
-      <button type="button" className="ql-underline" aria-label="Underline" />
-      <button type="button" className="ql-strike" aria-label="Strikethrough" />
-      <select className="ql-header" aria-label="Heading">
-        <option value="1" />
-        <option value="2" />
-        <option value="3" />
-        <option value="" />
-      </select>
-      <button type="button" className="ql-list" value="bullet" aria-label="Bullet list" />
-      <button type="button" className="ql-list" value="ordered" aria-label="Numbered list" />
-      <button type="button" className="ql-list" value="checked" aria-label="Checklist" />
-      <button type="button" className="ql-blockquote" aria-label="Quote" />
-      <button type="button" className="ql-code-block" aria-label="Code block" />
-      <button type="button" className="ql-link" aria-label="Link" />
-      <button type="button" className="ql-clean" aria-label="Clear formatting" />
-    </div>
+    <NoteDisplay
+      key={`${configString(config, "connectionId")}:${configString(config, "noteId")}`}
+      config={config}
+    />
   );
 }
 
-export function NoteWidget({ config }: { config: Record<string, unknown> }) {
+function NoteDisplay({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
-  const customTitle = configString(config, "title").trim();
-  const showTitle = config.showTitle !== false;
   const connectionId = configString(config, "connectionId");
   const noteId = configString(config, "noteId");
-
-  const [note, setNote] = useState<AnchorNoteView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // Inline editing in the normal view (no widget settings involved), autosaved.
+  const draftKey = `${connectionId}:${noteId}`;
   const [editing, setEditing] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const editorRef = useRef<HTMLDivElement | null>(null);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const quillRef = useRef<QuillLike | null>(null);
-  const saveTimerRef = useRef<number | null>(null);
-  const lastSavedRef = useRef<string>("");
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the picked note changes
+  const [attachmentVersion, setAttachmentVersion] = useState(0);
+  const [blocked, setBlocked] = useState(false);
+  const queue = useRef<ReturnType<typeof createSaveQueue> | null>(
+    anchorDrafts.get(draftKey) ?? null,
+  );
+  const initialContent = useRef<string | null>(queue.current?.content ?? null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+  const { data, error, load, setData } = useServiceData<{ note?: AnchorNoteView }>(
+    connectionId && noteId
+      ? `/api/anchor?connectionId=${encodeURIComponent(connectionId)}&noteId=${encodeURIComponent(noteId)}`
+      : null,
+    30_000,
+    editing && initialContent.current !== null,
+  );
+  const note = data?.note;
   useEffect(() => {
-    setEditing(false);
-    lastSavedRef.current = "";
-  }, [connectionId, noteId]);
+    if (note && initialContent.current !== null && queue.current?.dirty) setEditing(true);
+  }, [note]);
 
-  const load = useCallback(async () => {
-    if (!connectionId || !noteId) return;
-    try {
-      const res = await fetch(
-        `/api/anchor?connectionId=${encodeURIComponent(connectionId)}&noteId=${encodeURIComponent(noteId)}`,
-      );
-      const data = (await res.json()) as { note?: AnchorNoteView; message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      setNote(data.note ?? null);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId, noteId]);
-
-  useEffect(() => {
-    if (!connectionId || !noteId) return;
-    void load();
-    if (editing) return;
-    const timer = window.setInterval(() => void load(), 30_000);
-    return () => window.clearInterval(timer);
-  }, [connectionId, noteId, load, editing]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-init only when entering edit mode for a note
-  useEffect(() => {
-    if (!editing || !note || quillRef.current) return;
-    let cancelled = false;
-    void (async () => {
-      const { default: Quill } = await import("quill");
-      await import("quill/dist/quill.snow.css");
-      if (cancelled || !editorRef.current || quillRef.current) return;
-      const quill = new Quill(editorRef.current, {
-        theme: "snow",
-        modules: { toolbar: toolbarRef.current ?? undefined },
-        placeholder: t("anchor.empty"),
-      }) as unknown as QuillLike;
-      quillRef.current = quill;
-      const initial = parseDelta(note.content);
-      quill.setContents({ ops: initial.length ? initial : [{ insert: "\n" }] }, "api");
-      lastSavedRef.current = JSON.stringify(quill.getContents());
-      quill.on("text-change", () => scheduleSave());
-    })();
-    return () => {
-      cancelled = true;
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      quillRef.current = null;
-    };
-  }, [editing, note?.id]);
-
-  function scheduleSave() {
-    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-    setSaveState("saving");
-    saveTimerRef.current = window.setTimeout(() => void flushSave(), 800);
-  }
-
-  async function flushSave() {
-    const quill = quillRef.current;
-    if (!quill) return;
-    const content = JSON.stringify(quill.getContents());
-    if (content === lastSavedRef.current) {
-      setSaveState("saved");
-      return;
-    }
-    try {
-      const res = await fetch("/api/anchor", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId, noteId, content }),
+  function ensureQueue(content: string) {
+    if (!queue.current) {
+      queue.current = createSaveQueue(content, async (snapshot) => {
+        const res = await fetch("/api/anchor", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ connectionId, noteId, content: snapshot }),
+          keepalive: snapshot.length < 50_000,
+        });
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        if (!res.ok) throw new Error(body.message ?? "error");
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        note?: AnchorNoteView;
-        message?: string;
-      };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      lastSavedRef.current = content;
-      if (data.note) setNote(data.note);
-      setSavedAt(Date.now());
-      setSaveState("saved");
-      setError(null);
-    } catch (err) {
-      setSaveState("error");
-      setError((err as Error).message);
     }
+    return queue.current;
   }
+  async function flush() {
+    const current = queue.current;
+    if (!current) return true;
+    if (timer.current) clearTimeout(timer.current);
+    if (mounted.current) setSaveState("saving");
+    const ok = await current.flush();
+    if (ok && !current.dirty && anchorDrafts.get(draftKey) === current)
+      anchorDrafts.delete(draftKey);
+    if (mounted.current) {
+      setSaveState(ok ? "saved" : "error");
+      setSaveError(ok ? null : (current.error?.message ?? t("anchor.saveFailed")));
+      if (ok) {
+        setSavedAt(Date.now());
+        setData((previous) =>
+          previous?.note ? { note: { ...previous.note, content: current.content } } : previous,
+        );
+      }
+    }
+    return ok;
+  }
+  // Flush the queue captured for this note, even if a different note replaces the widget.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cleanup belongs to this keyed note instance
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      const current = queue.current;
+      if (current?.dirty) {
+        anchorDrafts.set(draftKey, current);
+        void current.flush().then((ok) => {
+          if (ok && !current.dirty && anchorDrafts.get(draftKey) === current)
+            anchorDrafts.delete(draftKey);
+        });
+      }
+    };
+  }, []);
 
+  function changed(content: string) {
+    const current = ensureQueue(initialContent.current ?? note?.content ?? "");
+    current.update(content);
+    anchorDrafts.set(draftKey, current);
+    if (timer.current) clearTimeout(timer.current);
+    setSaveState("saving");
+    timer.current = setTimeout(() => void flush(), 800);
+  }
   async function toggleEditing() {
     if (editing) {
-      await flushSave();
+      if (!(await flush())) return;
       setEditing(false);
-    } else {
-      setSaveState("saved");
+      initialContent.current = null;
+    } else if (note) {
+      if (!queue.current?.dirty) queue.current = null;
+      initialContent.current = queue.current?.dirty ? queue.current.content : note.content;
+      ensureQueue(note.content);
+      setBlocked(false);
+      setSaveError(null);
       setEditing(true);
     }
   }
-
-  const title = customTitle || note?.title?.trim() || t("widgetType.note");
+  const title = configString(config, "title").trim() || note?.title || t("widgetType.note");
   const caption = (
     <WidgetCaption
       icon={<StickyNote className="size-4" />}
       title={title}
-      showTitle={showTitle}
+      showTitle={config.showTitle !== false}
       onRefresh={() => void load()}
     />
   );
-
-  if (!connectionId) {
+  if (!connectionId || !noteId)
     return (
-      <div className="flex h-full min-h-0 flex-col gap-1.5">
+      <div className="flex h-full flex-col gap-1.5">
         {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-sm text-base-content/60">
-          {t("anchor.noConnection")}
+        <p className="m-auto px-2 text-center text-sm text-base-content/60">
+          {t(!connectionId ? "anchor.noConnection" : "anchor.pickNote")}
         </p>
       </div>
     );
-  }
-  if (!noteId) {
+  if (!note)
     return (
-      <div className="flex h-full min-h-0 flex-col gap-1.5">
+      <div className="flex h-full flex-col gap-1.5">
         {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-sm text-base-content/60">
-          {t("anchor.pickNote")}
-        </p>
+        {error ? <p className="m-auto text-error text-sm">{error}</p> : <WidgetSkeleton rows={4} />}
       </div>
     );
-  }
-  if (error && !note) {
-    return (
-      <div className="flex h-full min-h-0 flex-col gap-1.5">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-sm text-error">
-          {error}
-        </p>
-      </div>
-    );
-  }
-  if (!note) {
-    return (
-      <div className="flex h-full min-h-0 flex-col gap-1.5">
-        {caption}
-        <WidgetSkeleton rows={4} />
-      </div>
-    );
-  }
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
       <div className="flex items-center gap-1">
@@ -442,7 +391,7 @@ export function NoteWidget({ config }: { config: Record<string, unknown> }) {
         <button
           type="button"
           className="btn btn-ghost btn-xs shrink-0"
-          aria-label={editing ? t("anchor.doneEditing") : t("anchor.editNote")}
+          aria-label={t(editing ? "anchor.doneEditing" : "anchor.editNote")}
           aria-pressed={editing}
           onClick={() => void toggleEditing()}
         >
@@ -451,129 +400,141 @@ export function NoteWidget({ config }: { config: Record<string, unknown> }) {
       </div>
       {editing ? (
         <div className="flex min-h-0 flex-1 flex-col gap-1">
-          <QuillToolbar toolbarRef={toolbarRef} />
-          <div
-            ref={editorRef}
-            className="min-h-28 flex-1 rounded-b-box border border-base-300 bg-base-100 [&_.ql-container]:h-full [&_.ql-editor]:min-h-28"
+          <AnchorEditor
+            initialContent={initialContent.current ?? note.content}
+            onChange={changed}
+            disabled={blocked}
+            onError={(message) => {
+              setBlocked(true);
+              setSaveError(message);
+              setSaveState("error");
+            }}
+            onAttachment={(file) => {
+              if (file.size > ANCHOR_ATTACHMENT_MAX_BYTES) {
+                setSaveError(t("anchor.attachmentTooLarge"));
+                return;
+              }
+              void uploadAnchorAttachment(connectionId, noteId, file)
+                .then(() => setAttachmentVersion((v) => v + 1))
+                .catch((reason: Error) => setSaveError(reason.message));
+            }}
           />
-          <p className="px-1 text-[10px] text-base-content/50">
-            {saveState === "saving"
-              ? t("anchor.saving")
-              : saveState === "error"
-                ? (error ?? "")
+          <p role="status" className="px-1 text-[10px] text-base-content/60">
+            {saveError ||
+              (saveState === "saving"
+                ? t("anchor.saving")
                 : savedAt
                   ? `${t("anchor.saved")} ${new Date(savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
-                  : ""}
+                  : "")}
           </p>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto pr-0.5">
-          {note.content.trim() ? (
-            <AnchorDeltaView content={note.content} />
-          ) : (
-            <p className="px-1 text-sm text-base-content/50">{t("anchor.empty")}</p>
-          )}
+          <AnchorDeltaView content={note.content} />
         </div>
       )}
+      {(error || (!editing && saveError)) && (
+        <p className="text-error text-xs">{error || saveError}</p>
+      )}
+      <AnchorAttachments connectionId={connectionId} noteId={noteId} version={attachmentVersion} />
     </div>
   );
 }
 
-// ── Create widget ────────────────────────────────────────────────────────────────────────────
-
 export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
-  const t = useTranslations();
-  const customTitle = configString(config, "title").trim();
-  const showTitle = config.showTitle !== false;
-  const connectionId = configString(config, "connectionId");
+  return <NoteCreate key={configString(config, "connectionId")} config={config} />;
+}
 
+function NoteCreate({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const connectionId = configString(config, "connectionId");
   const [heading, setHeading] = useState("");
   const [hasContent, setHasContent] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
-
-  // The success note fades on its own instead of hanging over the form.
+  const [blocked, setBlocked] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
+  const [files, setFiles] = useState<File[]>([]);
+  const content = useRef('{"ops":[{"insert":"\\n"}]}');
+  const sentNoteId = useRef<string | null>(null);
+  const mounted = useRef(true);
+  const busy = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (state !== "done") return;
     const timer = window.setTimeout(() => setState("idle"), 4000);
     return () => window.clearTimeout(timer);
   }, [state]);
-  const editorRef = useRef<HTMLDivElement | null>(null);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const quillRef = useRef<QuillLike | null>(null);
-
-  // The rich editor (Quill snow, loaded lazily) replaces the plain textarea: the same
-  // formats Anchor itself offers, posted back as a Delta JSON content string.
-  useEffect(() => {
-    if (!connectionId || quillRef.current) return;
-    let cancelled = false;
-    void (async () => {
-      const { default: Quill } = await import("quill");
-      await import("quill/dist/quill.snow.css");
-      if (cancelled || !editorRef.current || quillRef.current) return;
-      const quill = new Quill(editorRef.current, {
-        theme: "snow",
-        modules: { toolbar: toolbarRef.current ?? undefined },
-        placeholder: t("noteAdd.bodyPlaceholder"),
-      }) as unknown as QuillLike;
-      quillRef.current = quill;
-      quill.on("text-change", () => {
-        setHasContent(Boolean(quill.root.textContent?.trim()));
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [connectionId, t]);
-
-  const title = customTitle || t("widgetType.note-add");
+  const title = configString(config, "title").trim() || t("widgetType.note-add");
   const caption = (
-    <WidgetCaption icon={<PenLine className="size-4" />} title={title} showTitle={showTitle} />
+    <WidgetCaption
+      icon={<PenLine className="size-4" />}
+      title={title}
+      showTitle={config.showTitle !== false}
+    />
   );
-
-  if (!connectionId) {
+  if (!connectionId)
     return (
-      <div className="flex h-full min-h-0 flex-col gap-1.5">
+      <div className="flex h-full flex-col gap-1.5">
         {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-sm text-base-content/60">
-          {t("anchor.noConnection")}
-        </p>
+        <p className="m-auto text-sm text-base-content/60">{t("anchor.noConnection")}</p>
       </div>
     );
-  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (state === "sending") return;
+    if (busy.current || blocked) return;
+    busy.current = true;
     setState("sending");
     setError(null);
-    const delta = quillRef.current?.getContents();
-    const content =
-      delta && Array.isArray(delta.ops) && delta.ops.length > 0 ? JSON.stringify(delta) : "";
     try {
-      const res = await fetch("/api/anchor", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId, title: heading, content }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
+      if (!sentNoteId.current) {
+        const res = await fetch("/api/anchor", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ connectionId, title: heading, content: content.current }),
+        });
+        const body = (await res.json().catch(() => ({}))) as {
+          note?: { id: string };
+          message?: string;
+        };
+        if (!res.ok || !body.note?.id) throw new Error(body.message ?? "error");
+        sentNoteId.current = body.note.id;
+      }
+      // A retry after attachment failure continues the same note, never creates a duplicate.
+      for (const file of files) {
+        await uploadAnchorAttachment(connectionId, sentNoteId.current, file);
+        if (mounted.current) setFiles((current) => current.filter((entry) => entry !== file));
+      }
+      if (!mounted.current) return;
+      sentNoteId.current = null;
       setHeading("");
-      quillRef.current?.setContents({ ops: [{ insert: "\n" }] }, "api");
+      content.current = JSON.stringify({ ops: [{ insert: "\n" }] });
       setHasContent(false);
+      setEditorVersion((v) => v + 1);
       setState("done");
-    } catch (err) {
-      setError((err as Error).message);
-      setState("error");
+    } catch (reason) {
+      if (mounted.current) {
+        setError((reason as Error).message);
+        setState("error");
+      }
+    } finally {
+      busy.current = false;
     }
   }
-
+  const locked = state === "sending" || sentNoteId.current !== null;
   return (
     <form onSubmit={submit} className="flex h-full min-h-0 flex-col gap-1.5">
       {caption}
       <input
         className="input input-md w-full font-medium"
         value={heading}
+        disabled={locked}
         onChange={(e) => {
           setHeading(e.target.value);
           if (state === "done") setState("idle");
@@ -581,22 +542,73 @@ export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
         placeholder={t("noteAdd.titlePlaceholder")}
         aria-label={t("noteAdd.titlePlaceholder")}
       />
-      <div className="flex min-h-0 flex-1 flex-col">
-        <QuillToolbar toolbarRef={toolbarRef} />
-        <div
-          ref={editorRef}
-          className="min-h-28 flex-1 rounded-b-box border border-base-300 bg-base-100 [&_.ql-container]:h-full [&_.ql-editor]:min-h-28"
-        />
-      </div>
-      {state === "done" && <p className="px-1 text-success text-xs">{t("noteAdd.created")}</p>}
-      {state === "error" && error && <p className="px-1 text-error text-xs">{error}</p>}
+      <AnchorEditor
+        key={editorVersion}
+        initialContent={content.current}
+        disabled={locked || blocked}
+        onChange={(value, present) => {
+          content.current = value;
+          setHasContent(present);
+        }}
+        onError={(message) => {
+          setBlocked(true);
+          setError(message);
+          setState("error");
+        }}
+        onAttachment={(file) => {
+          if (file.size > ANCHOR_ATTACHMENT_MAX_BYTES) {
+            setError(t("anchor.attachmentTooLarge"));
+            setState("error");
+            return;
+          }
+          setFiles((current) =>
+            current.some(
+              (entry) =>
+                entry.name === file.name &&
+                entry.size === file.size &&
+                entry.lastModified === file.lastModified,
+            )
+              ? current
+              : [...current, file],
+          );
+        }}
+      />
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {files.map((file) => (
+            <button
+              key={`${file.name}:${file.size}:${file.lastModified}`}
+              type="button"
+              disabled={locked}
+              className="btn btn-ghost btn-xs"
+              onClick={() => setFiles((current) => current.filter((entry) => entry !== file))}
+            >
+              {file.name} ×
+            </button>
+          ))}
+        </div>
+      )}
+      {state === "done" && (
+        <p role="status" className="px-1 text-success text-xs">
+          {t("noteAdd.created")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="px-1 text-error text-xs">
+          {error}
+        </p>
+      )}
       <button
         type="submit"
         className="btn btn-primary btn-sm mt-auto"
-        disabled={state === "sending" || (!heading.trim() && !hasContent)}
+        disabled={
+          state === "sending" ||
+          blocked ||
+          (!heading.trim() && !hasContent && files.length === 0 && !sentNoteId.current)
+        }
       >
         <PenLine className="size-4" />
-        {state === "sending" ? t("noteAdd.creating") : t("noteAdd.create")}
+        {t(state === "sending" ? "noteAdd.creating" : "noteAdd.create")}
       </button>
     </form>
   );

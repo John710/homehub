@@ -184,7 +184,7 @@ export async function fetchAdguardState(conn: ConnectionRow): Promise<AdguardSta
   const [statusRaw, statsRaw, logRaw] = await Promise.all([
     getJson(conn, "/control/status"),
     getJson(conn, "/control/stats"),
-    getJson(conn, "/control/querylog", { limit: "50", offset: "0" }).catch(() => ({ data: [] })),
+    getJson(conn, "/control/querylog", { limit: "50", offset: "0" }),
   ]);
   return {
     status: normalizeAdguardStatus(statusRaw),
@@ -193,17 +193,17 @@ export async function fetchAdguardState(conn: ConnectionRow): Promise<AdguardSta
   };
 }
 
-/** Toggles filtering protection (POST /control/protect). */
+/** Toggles filtering protection (POST /control/protection). */
 export async function setAdguardProtection(conn: ConnectionRow, enabled: boolean): Promise<void> {
-  const res = await httpRequest(targetUrl(conn, "/control/protect"), {
+  const res = await httpRequest(targetUrl(conn, "/control/protection"), {
     method: "POST",
     headers: { ...headersOf(conn), "content-type": "application/json" },
-    body: JSON.stringify({ host: "", enabled }),
+    body: JSON.stringify({ enabled }),
     timeoutMs: 10000,
     maxBytes: 1024 * 1024,
     insecureTls: extraOf(conn).allowInsecureTls === true,
   });
   if (res.status >= 400) {
-    throw new Error(`AdGuard HTTP ${res.status} /control/protect`);
+    throw new Error(`AdGuard HTTP ${res.status} /control/protection`);
   }
 }

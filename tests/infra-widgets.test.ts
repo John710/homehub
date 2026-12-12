@@ -6,6 +6,7 @@ import {
   normalizeAdguardStatus,
 } from "@/lib/adguard";
 import { normalizeAnchorNote, normalizeAnchorNotes, textToDelta } from "@/lib/anchor";
+import { createSaveQueue } from "@/lib/anchor-drafts";
 import {
   buildCrowdsecSecret,
   decisionIpOf,
@@ -586,5 +587,55 @@ describe("immich normalizers", () => {
     assert.deepEqual(normalizeImmichAssetIds({ assets: [{ id: "a" }] }), ["a"]);
     assert.deepEqual(normalizeImmichAssetIds([{ id: "b" }]), ["b"]);
     assert.deepEqual(normalizeImmichAssetIds(null), []);
+  });
+});
+
+describe("Anchor autosave queue", () => {
+  it("serializes writes and saves the latest edit made while a write is pending", async () => {
+    const writes: string[] = [];
+    const releases: Array<() => void> = [];
+    const queue = createSaveQueue("initial", async (content) => {
+      writes.push(content);
+      await new Promise<void>((resolve) => releases.push(resolve));
+    });
+    queue.update("first");
+    const first = queue.flush();
+    queue.update("second");
+    assert.equal(queue.flush(), first);
+    assert.deepEqual(writes, ["first"]);
+    releases.shift()?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(writes, ["first", "second"]);
+    releases.shift()?.();
+    assert.equal(await first, true);
+    assert.equal(queue.dirty, false);
+  });
+  it("keeps a failed draft and retries its most recent content", async () => {
+    let fail = true;
+    const writes: string[] = [];
+    const queue = createSaveQueue("initial", async (content) => {
+      writes.push(content);
+      if (fail) throw new Error("offline");
+    });
+    queue.update("draft");
+    assert.equal(await queue.flush(), false);
+    assert.equal(queue.content, "draft");
+    assert.equal(queue.dirty, true);
+    assert.match(queue.error?.message ?? "", /offline/);
+    queue.update("new draft");
+    fail = false;
+    assert.equal(await queue.flush(), true);
+    assert.deepEqual(writes, ["draft", "new draft"]);
+    assert.equal(queue.error, null);
+  });
+  it("does not leave an already resolved flush cached when no save was necessary", async () => {
+    const writes: string[] = [];
+    const queue = createSaveQueue("initial", async (content) => {
+      writes.push(content);
+    });
+    assert.equal(await queue.flush(), true);
+    queue.update("later");
+    assert.equal(await queue.flush(), true);
+    assert.deepEqual(writes, ["later"]);
   });
 });

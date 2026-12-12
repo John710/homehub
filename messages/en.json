@@ -785,7 +785,34 @@
     "editNote": "Edit",
     "doneEditing": "Done",
     "saving": "Saving…",
-    "saved": "Saved"
+    "saved": "Saved",
+    "unsupportedContent": "This note contains formatting this editor cannot safely preserve. Edit it in Anchor.",
+    "saveFailed": "Could not save. Your draft is still open.",
+    "attachmentTooLarge": "An attachment must not exceed 10 MiB.",
+    "tools": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "highlight": "Highlight",
+      "noHighlight": "No highlight",
+      "yellow": "Yellow",
+      "green": "Green",
+      "blue": "Blue",
+      "pink": "Pink",
+      "purple": "Purple",
+      "checklist": "Checklist",
+      "bullet": "Bullet list",
+      "ordered": "Numbered list",
+      "outdent": "Decrease indent",
+      "indent": "Increase indent",
+      "quote": "Quote",
+      "code": "Code block",
+      "link": "Link",
+      "attachment": "Attach image"
+    }
   },
   "noteAdd": {
     "titlePlaceholder": "Title",
@@ -1081,7 +1108,8 @@
     "running": "Measuring…",
     "average": "Average",
     "noConnection": "Add a Speedtest Tracker connection under Settings → Connections.",
-    "addConnectionHint": "No Speedtest Tracker connection yet — add one in the connection settings (the service's internal address, e.g. http://speedtest)."
+    "addConnectionHint": "No Speedtest Tracker connection yet — add one in the connection settings (the service's internal address, e.g. http://speedtest).",
+    "runTimeout": "The tracker has not returned a new result yet. Check the service before starting another test."
   },
   "traefik": {
     "noConnection": "Add a Traefik connection under Settings → Connections.",

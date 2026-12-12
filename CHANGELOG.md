@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Anchor integration reliability**: use Anchor-compatible highlights and toolbar actions,
+  serialize autosaves, keep failed drafts open, cancel stale reads and lock create fields
+  during submission. Forward image attachments to Anchor with bounded uploads and owner checks.
+- **Service integration fixes**: guard Anchor, AdGuard and Speedtest mutations against
+  untrusted origins, use AdGuard's protection endpoint and surface query-log failures.
+  Poll Speedtest once per interval, cancel obsolete requests and report run timeouts.
+- **Runtime cleanup**: remove obsolete Markdown/Tiptap dependencies and measurement probes,
+  stop retaining built-in speedtest history on config saves, and stage only the active
+  SQLite native binary instead of its sources and foreign prebuilds.
+
 - **Visual Markdown notes and lighter dashboards**: replace the textarea-plus-preview
   with one editable Markdown/GFM document and a source toggle in its top-right corner.
   Preserve legacy note text while removing presentation tags outside code; formatting,
