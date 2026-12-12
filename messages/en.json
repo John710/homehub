@@ -659,6 +659,11 @@
         "description": "Internet speed (Ookla)",
         "secretLabel": "API token",
         "secretHelp": "Speedtest Tracker → /admin/api-tokens → create a token with the Read Results ability (plus Run Speedtest if the widget's run button should work) and paste it here."
+      },
+      "adguard": {
+        "description": "DNS filtering and ad blocking",
+        "secretLabel": "Password",
+        "secretHelp": "The AdGuard Home web UI login and password (set at first setup). The login goes into the connection's username field, the password here. On a Raspberry Pi the address is usually http://<ip>:3000."
       }
     },
     "packs": {
@@ -975,6 +980,7 @@
     "crowdsec": "CrowdSec",
     "databasus": "Databasus",
     "zerobyte": "Zerobyte",
+    "adguard": "AdGuard Home",
     "openwrt": "OpenWrt · Router",
     "openwrt-devices": "OpenWrt",
     "3x-ui": "3x-ui · Panel",
@@ -1172,6 +1178,19 @@
     "lastRun": "Last run",
     "nextRun": "Next",
     "size": "Size"
+  },
+  "adguard": {
+    "noConnection": "Add an AdGuard Home connection under Settings → Connections.",
+    "addConnectionHint": "No AdGuard Home connection yet — add one in the connection settings (the Raspberry Pi address, e.g. http://<ip>:3000; the login goes into the username field).",
+    "protection": "Protection",
+    "on": "On",
+    "off": "Off",
+    "queries": "Queries",
+    "blocked": "Blocked",
+    "avgTime": "Avg time",
+    "enableProtection": "Enable protection",
+    "disableProtection": "Disable protection",
+    "recentBlocked": "Recently blocked"
   },
   "link": {
     "empty": "No links",

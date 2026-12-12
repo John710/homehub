@@ -7,7 +7,7 @@
  * same small language as the rest of the panel: metric cards on top, honest lists below.
  */
 
-import { Archive, Database, Globe, ShieldAlert, ShieldOff, X } from "lucide-react";
+import { Archive, Database, Globe, ShieldAlert, ShieldCheck, ShieldOff, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -1023,6 +1023,132 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
           );
         })}
       </ul>
+    </Frame>
+  );
+}
+
+// ── AdGuard Home ────────────────────────────────────────────────────────────────────────────────
+
+interface AdguardData {
+  status: { version: string; protectionEnabled: boolean };
+  stats: { queries: number; blocked: number; blockedPercent: number; avgMs: number | null };
+  blockedQueries: Array<{ domain: string; client: string; at: number }>;
+}
+
+export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const cfg = configOf(config);
+  const url = cfg.connectionId
+    ? `/api/adguard?connectionId=${encodeURIComponent(cfg.connectionId)}`
+    : null;
+  const { data, error, load } = useServiceData<AdguardData>(url, 30_000);
+  const [toggling, setToggling] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+
+  const enabled = data?.status.protectionEnabled ?? false;
+  const fmtInt = (n: number) => new Intl.NumberFormat(locale).format(n);
+  const fmtTime = (at: number) =>
+    at > 0
+      ? new Date(at).toLocaleString(locale, {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+
+  async function toggle(next: boolean) {
+    if (toggling) return;
+    setToggling(true);
+    setToggleError(null);
+    try {
+      const res = await fetch("/api/adguard", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId: cfg.connectionId, enabled: next }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) throw new Error(body.message ?? "error");
+      await load();
+    } catch (err) {
+      setToggleError((err as Error).message);
+    } finally {
+      setToggling(false);
+    }
+  }
+
+  return (
+    <Frame
+      icon={<ShieldCheck className="size-4" />}
+      title={cfg.title || t("widgetType.adguard")}
+      showTitle={cfg.showTitle}
+      onRefresh={load}
+      ready={Boolean(cfg.connectionId)}
+      error={error}
+      hasData={data !== null}
+      noConnectionText={t("adguard.noConnection")}
+    >
+      <div className="grid grid-cols-3 gap-1.5">
+        <StatCard
+          label={t("adguard.protection")}
+          value={enabled ? t("adguard.on") : t("adguard.off")}
+          sub={data?.status.version ? `v${data.status.version}` : undefined}
+        />
+        <StatCard label={t("adguard.queries")} value={data ? fmtInt(data.stats.queries) : "—"} />
+        <StatCard
+          label={t("adguard.blocked")}
+          value={data ? fmtInt(data.stats.blocked) : "—"}
+          sub={data ? `${data.stats.blockedPercent.toFixed(1)}%` : undefined}
+        />
+      </div>
+      <div className="flex items-center gap-2 px-1">
+        <span
+          className={`size-2 shrink-0 rounded-full ${enabled ? "bg-success" : "bg-error"}`}
+          aria-hidden
+        />
+        <span className="text-xs text-base-content/60">
+          {data?.stats.avgMs !== null && data?.stats.avgMs !== undefined
+            ? `${t("adguard.avgTime")}: ${data.stats.avgMs} ms`
+            : ""}
+        </span>
+        <button
+          type="button"
+          className={
+            enabled
+              ? "btn btn-sm ml-auto border border-base-300 bg-base-200/70"
+              : "btn btn-success btn-sm ml-auto"
+          }
+          disabled={toggling || !data}
+          onClick={() => void toggle(!enabled)}
+        >
+          {enabled ? t("adguard.disableProtection") : t("adguard.enableProtection")}
+        </button>
+      </div>
+      {toggleError && <p className="px-1 text-error text-xs">{toggleError}</p>}
+      {data && data.blockedQueries.length > 0 && (
+        <>
+          <p className="px-1 pt-1 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
+            {t("adguard.recentBlocked")}
+          </p>
+          <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
+            {data.blockedQueries.map((q) => (
+              <li
+                key={`${q.domain}-${q.at}-${q.client}`}
+                className="flex items-center gap-2 rounded-field px-1 py-0.5 text-xs hover:bg-base-200/60"
+              >
+                <span className="min-w-0 flex-1 truncate font-mono">{q.domain}</span>
+                {q.client && <span className="shrink-0 text-base-content/50">{q.client}</span>}
+                {q.at > 0 && (
+                  <span className="shrink-0 text-base-content/50 tabular-nums">
+                    {fmtTime(q.at)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Frame>
   );
 }

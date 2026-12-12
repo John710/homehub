@@ -659,6 +659,11 @@
         "description": "Скорость интернета (Ookla)",
         "secretLabel": "API-токен",
         "secretHelp": "Speedtest Tracker → /admin/api-tokens → создать токен с правами Read Results (и Run Speedtest, если нужна кнопка запуска из виджета) — вставьте токен сюда."
+      },
+      "adguard": {
+        "description": "DNS-фильтр и блокировка рекламы",
+        "secretLabel": "Пароль",
+        "secretHelp": "Логин и пароль веб-интерфейса AdGuard Home (задаются при первой настройке). Логин указывается в поле «Имя пользователя» подключения, пароль — сюда. На Raspberry Pi адрес обычно http://<ip>:3000."
       }
     },
     "packs": {
@@ -975,6 +980,7 @@
     "crowdsec": "CrowdSec",
     "databasus": "Databasus",
     "zerobyte": "Zerobyte",
+    "adguard": "AdGuard Home",
     "openwrt": "OpenWrt · Роутер",
     "openwrt-devices": "OpenWrt",
     "3x-ui": "3x-ui · Панель",
@@ -1172,6 +1178,19 @@
     "lastRun": "Последний запуск",
     "nextRun": "Следующий",
     "size": "Размер"
+  },
+  "adguard": {
+    "noConnection": "Добавьте подключение AdGuard Home в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения AdGuard Home пока нет — добавьте его в настройках подключений (адрес Raspberry Pi, например http://<ip>:3000; логин — в поле имени пользователя).",
+    "protection": "Защита",
+    "on": "Вкл",
+    "off": "Выкл",
+    "queries": "Запросы",
+    "blocked": "Заблокировано",
+    "avgTime": "Среднее время",
+    "enableProtection": "Включить защиту",
+    "disableProtection": "Выключить защиту",
+    "recentBlocked": "Недавно заблокировано"
   },
   "link": {
     "empty": "Нет ссылок",

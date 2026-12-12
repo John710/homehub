@@ -95,6 +95,11 @@ versions — [Semantic Versioning](https://semver.org/).
   server name instead of a HomeHub-server caption, and its run button queues a test
   in the tracker. Existing speedtest widgets need the connection picked in their
   settings.
+- **AdGuard Home provider and widget**: a new infra connection (Basic auth against the
+  Pi's control API) with a widget showing protection state and version, query/blocked
+  counters, average processing time, a protection on/off toggle and the recent blocked
+  queries. The Speedtest Tracker connection should use the tracker's internal address
+  (`http://speedtest`), not the external domain behind the proxy auth.
 - **CrowdSec count badge only when meaningful**: the per-address ban-count badge now
   shows only above one ban (verified against the live stream: every address currently
   carries exactly one active decision).

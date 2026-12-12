@@ -361,6 +361,7 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
     case "traefik":
     case "crowdsec":
     case "databasus":
+    case "adguard":
       return (
         <div className="flex w-full flex-col gap-1.5">
           <Row />

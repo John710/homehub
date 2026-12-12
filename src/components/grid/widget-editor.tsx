@@ -387,6 +387,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "crowdsec":
     case "databasus":
     case "zerobyte":
+    case "adguard":
       return {
         connectionId: get("connectionId"),
         title: get("title"),
@@ -727,6 +728,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "crowdsec":
     case "databasus":
     case "zerobyte":
+    case "adguard":
       return {
         connectionId: optional(form.connectionId),
         title: optional(form.title),
@@ -1728,6 +1730,19 @@ function Fields({
           <ProviderConnectionSelect
             providerId="zerobyte"
             hintKey="zerobyte.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "adguard":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="adguard"
+            hintKey="adguard.addConnectionHint"
             form={form}
             set={set}
             connections={connections}

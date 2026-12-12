@@ -190,7 +190,7 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
   });
 
   it("service widgets (traefik, crowdsec, databasus, zerobyte) take a connection", () => {
-    assertConnectionCaptionTypes(["traefik", "crowdsec", "databasus", "zerobyte"]);
+    assertConnectionCaptionTypes(["traefik", "crowdsec", "databasus", "zerobyte", "adguard"]);
   });
 
   it("speedtest config takes the tracker connection and the caption", () => {

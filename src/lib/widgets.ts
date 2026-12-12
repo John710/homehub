@@ -46,6 +46,7 @@ export const WIDGET_TYPES = [
   "crowdsec",
   "databasus",
   "zerobyte",
+  "adguard",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -472,6 +473,12 @@ export const configSchemas = {
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
   }),
+  /** AdGuard Home: protection status, DNS statistics and recent blocked queries. */
+  adguard: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
   /** Internet speed via a Speedtest Tracker connection (the tracker runs the tests). */
   speedtest: z.object({
     connectionId: z.string().trim().max(64).optional(),
@@ -601,6 +608,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "crowdsec":
     case "databasus":
     case "zerobyte":
+    case "adguard":
       return { connectionId: "", showTitle: true };
   }
 }

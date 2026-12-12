@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  normalizeAdguardQueryLog,
+  normalizeAdguardStats,
+  normalizeAdguardStatus,
+} from "@/lib/adguard";
+import {
   buildCrowdsecSecret,
   decisionIpOf,
   normalizeCrowdsecDecisions,
@@ -368,6 +373,63 @@ describe("normalizeGuestStatus name", () => {
     assert.equal(normalizeGuestName({ hostname: "pihole" }), "pihole");
     assert.equal(normalizeGuestName({}), "");
     assert.equal(normalizeGuestStatus({ name: "Immich", status: "running" }).name, "Immich");
+  });
+});
+
+describe("adguard normalizers", () => {
+  it("reads protection status and aggregate stats", () => {
+    assert.deepEqual(normalizeAdguardStatus({ version: "v0.107.0", protection_enabled: true }), {
+      version: "v0.107.0",
+      protectionEnabled: true,
+    });
+    assert.deepEqual(normalizeAdguardStatus({ version: "v0.107.0" }), {
+      version: "v0.107.0",
+      protectionEnabled: false,
+    });
+    assert.deepEqual(
+      normalizeAdguardStats({
+        num_dns_queries: 1000,
+        num_blocked_filtering: 250,
+        avg_processing_time: 0.0123,
+      }),
+      { queries: 1000, blocked: 250, blockedPercent: 25, avgMs: 12 },
+    );
+    assert.deepEqual(normalizeAdguardStats({}), {
+      queries: 0,
+      blocked: 0,
+      blockedPercent: 0,
+      avgMs: null,
+    });
+  });
+
+  it("keeps blocked querylog entries newest first and drops allowed ones", () => {
+    const queries = normalizeAdguardQueryLog({
+      data: [
+        {
+          question: { name: "ads.example.com" },
+          client: "192.168.1.50",
+          time: "2026-12-12T10:00:00Z",
+          reason: "FilteredBlackList",
+        },
+        {
+          question: { name: "ok.example.com" },
+          client: "192.168.1.51",
+          time: "2026-12-12T11:00:00Z",
+          reason: "NotFiltered",
+        },
+        {
+          question: { name: "tracker.example.net" },
+          client: "192.168.1.52",
+          time: "2026-12-12T12:00:00Z",
+          reason: "FilteredBlockedService",
+        },
+      ],
+    });
+    assert.equal(queries.length, 2);
+    assert.equal(queries[0].domain, "tracker.example.net");
+    assert.equal(queries[1].domain, "ads.example.com");
+    assert.equal(queries[1].client, "192.168.1.50");
+    assert.equal(queries[1].at, Date.parse("2026-12-12T10:00:00Z"));
   });
 });
 

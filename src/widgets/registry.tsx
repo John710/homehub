@@ -42,6 +42,7 @@ import {
   ProxmoxTasksWidget,
 } from "@/widgets/proxmox-widgets";
 import {
+  AdguardWidget,
   CrowdsecWidget,
   DatabasusWidget,
   TraefikWidget,
@@ -145,6 +146,8 @@ export function WidgetView({
       return <DatabasusWidget config={config} />;
     case "zerobyte":
       return <ZerobyteWidget config={config} />;
+    case "adguard":
+      return <AdguardWidget config={config} />;
     case "openwrt":
       return <OpenwrtWidget config={config} />;
     case "3x-ui":

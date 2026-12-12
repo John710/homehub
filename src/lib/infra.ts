@@ -133,6 +133,18 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     docsUrl: "https://docs.speedtest-tracker.dev/",
   },
   {
+    id: "adguard",
+    name: "AdGuard Home",
+    descriptionKey: "connections.providers.adguard.description",
+    defaultBaseUrl: "http://adguard.local",
+    authType: "basic",
+    defaultExtra: {},
+    statusPath: "/control/status",
+    secretLabelKey: "connections.providers.adguard.secretLabel",
+    secretHelpKey: "connections.providers.adguard.secretHelp",
+    docsUrl: "https://adguard.com/kb/adguard-home/",
+  },
+  {
     id: "databasus",
     name: "Databasus",
     descriptionKey: "connections.providers.databasus.description",
