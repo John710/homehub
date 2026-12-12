@@ -246,3 +246,7 @@ scripts/         entrypoint.mjs, migrate.mjs, check-messages.mjs, release-notes.
 ## License
 
 MIT.
+
+## Development conventions
+
+The suite uses the same `.gitattributes`: text files use LF on every platform, while binary assets remain byte-for-byte unchanged.

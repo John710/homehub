@@ -252,3 +252,7 @@ scripts/         entrypoint.mjs, migrate.mjs, check-messages.mjs, release-notes.
 ## Лицензия
 
 MIT.
+
+## Соглашения разработки
+
+Во всех проектах suite одинаковый `.gitattributes`: текстовые файлы используют LF на любой платформе, двоичные файлы сохраняются без изменения байтов.

@@ -1,11 +1,6 @@
-# HomeHub — a single line ending everywhere
-#
-# The repo stores LF and hands out LF on checkout, regardless of core.autocrlf.
-# Otherwise on Windows files arrive with CRLF, the formatter complains about every file,
-# and the build, which rewrites tsconfig.json, leaves "extra" changes.
+# Shared suite policy: consistent text endings and byte-preserving binary assets.
 * text=auto eol=lf
 
-# Binary files are stored byte-for-byte.
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -14,3 +9,4 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+*.dump binary

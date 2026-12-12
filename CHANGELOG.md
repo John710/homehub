@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Align the suite text/binary Git attributes so Windows checkouts keep LF without changing binary assets.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
