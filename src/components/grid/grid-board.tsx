@@ -4,6 +4,7 @@ import "gridstack/dist/gridstack.min.css";
 
 import type { GridStack } from "gridstack";
 import { ArrowLeft, Check, ChevronRight, Pencil, Plus } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
@@ -18,7 +19,11 @@ import {
   type WidgetType,
 } from "@/lib/widgets";
 import { WidgetCard } from "./widget-card";
-import { WidgetEditor } from "./widget-editor";
+
+const WidgetEditor = dynamic(() => import("./widget-editor").then((m) => m.WidgetEditor), {
+  ssr: false,
+});
+
 import { WidgetPreview } from "./widget-preview";
 
 export interface ConnectionOption {

@@ -177,7 +177,6 @@ export function ConnectionsManager({
       headerName: provider?.defaultExtra.headerName ?? "",
       updateInterval: providerId === "docker" ? prev.updateInterval || "360" : "",
       hostType: "server",
-      icon: "",
       tokenId: prev.tokenId,
       machineId: providerId === "crowdsec" ? prev.machineId : "",
       machinePassword: "",
@@ -223,11 +222,9 @@ export function ConnectionsManager({
     else delete extra.allowInsecureTls;
     if (form.providerId === "docker") extra.updateInterval = Number(form.updateInterval) || 0;
     else delete extra.updateInterval;
-    if (form.providerId === AGENT_PROVIDER_ID) {
-      extra.hostType = form.hostType;
-      if (form.icon.trim()) extra.icon = form.icon.trim();
-      else delete extra.icon;
-    }
+    if (form.providerId === AGENT_PROVIDER_ID) extra.hostType = form.hostType;
+    if (form.icon.trim()) extra.icon = form.icon.trim();
+    else delete extra.icon;
     if (form.providerId === "proxmox") {
       delete extra.tokenUser;
       if (form.tokenId.trim()) extra.tokenId = form.tokenId.trim();
@@ -457,43 +454,42 @@ export function ConnectionsManager({
         )}
 
         {form.kind === "infra" && form.providerId === AGENT_PROVIDER_ID && (
-          <>
-            <label className={labelClass}>
-              <span className={labelTextClass}>{t("connections.hostType")}</span>
-              <select
-                className={selectClass}
-                value={form.hostType}
-                onChange={(e) => set("hostType", e.target.value as HostType)}
-              >
-                {(
-                  [
-                    ["server", t("connections.host.server")],
-                    ["raspberry", t("connections.host.raspberry")],
-                    ["nas", t("connections.host.nas")],
-                    ["router", t("connections.host.router")],
-                    ["pc", t("connections.host.pc")],
-                    ["laptop", t("connections.host.laptop")],
-                    ["other", t("connections.host.other")],
-                  ] as const
-                ).map(([type, label]) => (
-                  <option key={type} value={type}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex flex-col gap-2">
-              <span className={labelTextClass}>{t("connections.icon")}</span>
-              {!form.icon && (
-                <div className="flex items-center gap-2 text-base-content/60 text-xs">
-                  <HostIcon type={form.hostType} className="size-6" />
-                  {t("connections.iconBuiltin")}
-                </div>
-              )}
-              <ImageField value={form.icon} onChange={(url) => set("icon", url)} />
-            </div>
-          </>
+          <label className={labelClass}>
+            <span className={labelTextClass}>{t("connections.hostType")}</span>
+            <select
+              className={selectClass}
+              value={form.hostType}
+              onChange={(e) => set("hostType", e.target.value as HostType)}
+            >
+              {(
+                [
+                  ["server", t("connections.host.server")],
+                  ["raspberry", t("connections.host.raspberry")],
+                  ["nas", t("connections.host.nas")],
+                  ["router", t("connections.host.router")],
+                  ["pc", t("connections.host.pc")],
+                  ["laptop", t("connections.host.laptop")],
+                  ["other", t("connections.host.other")],
+                ] as const
+              ).map(([type, label]) => (
+                <option key={type} value={type}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
+
+        <div className="flex flex-col gap-2">
+          <span className={labelTextClass}>{t("connections.icon")}</span>
+          {!form.icon && form.providerId === AGENT_PROVIDER_ID && (
+            <div className="flex items-center gap-2 text-base-content/60 text-xs">
+              <HostIcon type={form.hostType} className="size-6" />
+              {t("connections.iconBuiltin")}
+            </div>
+          )}
+          <ImageField value={form.icon} onChange={(url) => set("icon", url)} />
+        </div>
 
         {selectedPreset ? (
           <p className="text-base-content/60 text-sm">
@@ -650,20 +646,19 @@ export function ConnectionsManager({
               className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-base-300 px-3 py-2"
             >
               <div className="flex min-w-0 items-center gap-2">
-                {c.providerId === AGENT_PROVIDER_ID &&
-                  (c.extra.icon ? (
-                    // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
-                    <img
-                      src={typeof c.extra.icon === "string" ? c.extra.icon : ""}
-                      alt=""
-                      className="size-6 shrink-0 rounded object-contain"
-                    />
-                  ) : (
-                    <HostIcon
-                      type={isHostType(c.extra.hostType) ? c.extra.hostType : "server"}
-                      className="size-6 shrink-0 text-base-content/70"
-                    />
-                  ))}
+                {typeof c.extra.icon === "string" && c.extra.icon ? (
+                  // biome-ignore lint/performance/noImgElement: the owner-uploaded icon is served by our route
+                  <img
+                    src={c.extra.icon}
+                    alt=""
+                    className="size-6 shrink-0 rounded object-contain"
+                  />
+                ) : c.providerId === AGENT_PROVIDER_ID ? (
+                  <HostIcon
+                    type={isHostType(c.extra.hostType) ? c.extra.hostType : "server"}
+                    className="size-6 shrink-0 text-base-content/70"
+                  />
+                ) : null}
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate text-sm font-medium">
                     {typeof c.extra.name === "string" && c.extra.name ? c.extra.name : c.providerId}

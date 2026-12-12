@@ -296,10 +296,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
       )}
       {averages && (
         <div className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
-          <p className="text-[10px] text-base-content/60 uppercase tracking-wide">
-            {t("speedtest.average")}
-          </p>
-          <div className="mt-0.5 grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {[
               {
                 dotClass: "bg-success",

@@ -31,6 +31,10 @@
 ## Features
 
 - The dashboard starts empty — the user builds it.
+- Notes have one visual Markdown editor with a source toggle in its top-right corner.
+  Standard Markdown/GFM formatting is stored without custom HTML colour tags; legacy
+  note text is retained when edited. Every connection type supports a custom icon.
+  CrowdSec lists are paginated (50 addresses per page) to keep large decision sets responsive.
 - Each user has their own pages, widgets, connections and secrets.
 - Sign-in, OIDC (Authentik/Keycloak/Authelia) and invitations; a fresh install is
   set up at `/setup`, everybody else joins through an invite link.

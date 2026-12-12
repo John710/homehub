@@ -1,12 +1,13 @@
 "use client";
 
-import { Code, Eye, X } from "lucide-react";
+import { X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { Tooltip } from "@/components/tooltip";
 import {
   isHaCameraDomain,
   isHaControlDomain,
@@ -14,6 +15,7 @@ import {
   isHaSensorDomain,
 } from "@/lib/homeassistant";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
+import { normalizeNoteMarkdown } from "@/lib/note-markdown";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
@@ -23,9 +25,10 @@ import {
   type WidgetData,
   type WidgetType,
 } from "@/lib/widgets";
-import { NoteWidget } from "@/widgets/note";
 import type { ConnectionOption } from "./grid-board";
-import { MarkdownToolbar } from "./note-toolbar";
+
+const NoteEditor = dynamic(() => import("./note-editor").then((m) => m.NoteEditor), { ssr: false });
+
 import { SpeedtestFields } from "./speedtest-fields";
 
 const inputClass = "input w-full";
@@ -81,6 +84,15 @@ export function WidgetEditor({
   const [form, setForm] = useState<Record<string, string>>(() =>
     initialForm(effectiveType, widget?.config ?? defaultWidgetConfig(effectiveType)),
   );
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,10 +131,11 @@ export function WidgetEditor({
     if (await confirm({ description: t("builder.confirmClose") })) onClose();
   }
 
-  return (
+  if (!mounted) return null;
+  return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
     <div
-      className="hh-editor-backdrop widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="hh-editor-backdrop widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) void requestClose();
       }}
@@ -151,7 +164,8 @@ export function WidgetEditor({
           </button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -190,7 +204,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "note":
       return {
-        text: get("text"),
+        text: normalizeNoteMarkdown(get("text")),
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -504,7 +518,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     }
     case "note":
       return {
-        text: form.text,
+        text: normalizeNoteMarkdown(form.text ?? ""),
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -1045,8 +1059,6 @@ function Fields({
   const xuiConnections = connections.filter((c) => c.providerId === "3x-ui");
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
-  const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [notePreview, setNotePreview] = useState(true);
   useEffect(() => {
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
     if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
@@ -1139,62 +1151,7 @@ function Fields({
     case "note":
       return (
         <>
-          <div className="flex items-start gap-1.5">
-            <div className="min-w-0 flex-1">
-              <MarkdownToolbar
-                getTextarea={() => noteTextareaRef.current}
-                value={form.text ?? ""}
-                onChange={(next) => set("text", next)}
-              />
-            </div>
-            <div className="flex shrink-0 overflow-hidden rounded-field border border-base-300">
-              <Tooltip label={t("noteToolbar.viewCode")}>
-                <button
-                  type="button"
-                  className={`btn btn-sm btn-square border-0 ${notePreview ? "btn-ghost" : "btn-primary"}`}
-                  aria-pressed={!notePreview}
-                  aria-label={t("noteToolbar.viewCode")}
-                  onClick={() => setNotePreview(false)}
-                >
-                  <Code className="size-4" />
-                </button>
-              </Tooltip>
-              <Tooltip label={t("noteToolbar.viewPreview")}>
-                <button
-                  type="button"
-                  className={`btn btn-sm btn-square border-0 ${notePreview ? "btn-primary" : "btn-ghost"}`}
-                  aria-pressed={notePreview}
-                  aria-label={t("noteToolbar.viewPreview")}
-                  onClick={() => setNotePreview(true)}
-                >
-                  <Eye className="size-4" />
-                </button>
-              </Tooltip>
-            </div>
-          </div>
-          {notePreview ? (
-            <>
-              <textarea
-                ref={noteTextareaRef}
-                className={textareaClass}
-                rows={3}
-                value={form.text}
-                onChange={(e) => set("text", e.target.value)}
-              />
-              <div className="max-h-44 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
-                <NoteWidget config={{ text: form.text ?? "", showTitle: false }} />
-              </div>
-            </>
-          ) : (
-            <textarea
-              ref={noteTextareaRef}
-              className={textareaClass}
-              rows={6}
-              value={form.text}
-              onChange={(e) => set("text", e.target.value)}
-            />
-          )}
-          <p className="text-base-content/50 text-xs">{t("note.markdownHint")}</p>
+          <NoteEditor value={form.text ?? ""} onChange={(next) => set("text", next)} />
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.label")}</span>
             <input

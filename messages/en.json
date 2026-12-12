@@ -20,7 +20,8 @@
     "next": "Next",
     "loading": "Loading…",
     "back": "Back",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "apply": "Apply"
   },
   "login": {
     "title": "Sign in",
@@ -798,7 +799,11 @@
     "imageUpload": "Upload from computer",
     "imageUploadFailed": "Failed to upload the image",
     "viewCode": "Code",
-    "viewPreview": "Preview"
+    "viewPreview": "Preview",
+    "url": "Link or image URL",
+    "bulletList": "Bullet list",
+    "orderedList": "Numbered list",
+    "uploadImage": "Upload image"
   },
   "checklist": {
     "add": "Add item",
@@ -1140,7 +1145,10 @@
     "checkEmpty": "No active decisions found",
     "checkClear": "Clear",
     "checkMore": "…and {count} more",
-    "unbanConfirmMany": "All decisions for {value} will be lifted — {count} in total."
+    "unbanConfirmMany": "All decisions for {value} will be lifted — {count} in total.",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "page": "{current} / {total}"
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",

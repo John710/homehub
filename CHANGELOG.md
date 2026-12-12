@@ -5,6 +5,16 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Visual Markdown notes and lighter dashboards**: replace the textarea-plus-preview
+  with one editable Markdown/GFM document and a source toggle in its top-right corner.
+  Preserve legacy note text while removing presentation tags outside code; formatting,
+  tasks, tables and uploads round-trip through Markdown. Load editors on demand.
+  Paginate CrowdSec at 50 addresses, memoize summaries, and pause service polling/countdown
+  updates in hidden tabs. All decisions remain available through pages and search.
+- **Widget editor and connection icons**: portal the editor outside the grid and hide
+  resize handles while it is open; remove the speedtest averages heading and its spacing.
+  Support custom icons for every existing and future connection provider, including removal.
+
 - **Speedtest providers and nodes**: choose Cloudflare or LibreSpeed, with automatic
   latency-based selection, a fixed public node, or a custom LibreSpeed PHP backend.
   History retains provider/node metadata and charts compare the same node; manual

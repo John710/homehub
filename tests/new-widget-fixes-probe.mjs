@@ -29,16 +29,12 @@ const h = registerHooks({
     if (s === "next-intl")
       source =
         'export const useTranslations=()=>key=>key;export const useLocale=()=>"ru";export const hasLocale=(list,v)=>list.includes(v);';
+    if (s === "@/components/providers/confirm-provider")
+      source = "export const useConfirm=()=>async()=>false;";
     if (s === "next-intl/server") source = "export const getTranslations=async()=>key=>key;";
-    if (s === "react" && c.parentURL?.endsWith("/note-toolbar.tsx"))
-      source =
-        'export const useRef=v=>{const f=globalThis.hhWidgetAudit;const i=f.toolbarIndex++;return f.toolbarRefs[i]??=( {current:v} )};export const useState=v=>[typeof v==="function"?v():v,()=>{}];export const useEffect=()=>{};';
-    if (s === "@/lib/use-dismissable" && c.parentURL?.endsWith("/note-toolbar.tsx"))
-      source =
-        "export const useDismissable=()=>({ref:{current:null},open:false,toggle(){},close(){}});";
     if (s === "react" && c.parentURL?.endsWith("/services-widgets.tsx"))
       source =
-        'export const memo=globalThis.hhWidgetAudit.react.memo;export const useRef=v=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;return f.hookStates[i]??={current:v}};export const useCallback=f=>f;export const useEffect=()=>{};export const useState=initial=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;if(!(i in f.hookStates))f.hookStates[i]=initial;return [f.hookStates[i],v=>{f.hookStates[i]=typeof v==="function"?v(f.hookStates[i]):v}];};';
+        'export const memo=globalThis.hhWidgetAudit.react.memo;export const useMemo=f=>f();export const useRef=v=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;return f.hookStates[i]??={current:v}};export const useCallback=f=>f;export const useEffect=()=>{};export const useState=initial=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;if(!(i in f.hookStates))f.hookStates[i]=initial;return [f.hookStates[i],v=>{f.hookStates[i]=typeof v==="function"?v(f.hookStates[i]):v}];};';
     if (s === "@/db" || (s === "./index" && c.parentURL?.endsWith("/db/helpers.ts")))
       source = 'export const db=globalThis.hhWidgetAudit.db;export const dialect="sqlite";';
     if (s === "@/lib/auth")
@@ -318,7 +314,7 @@ await check("note-rendering", async () => {
   const nested = html('<span class="tc-pink">**Bold**</span>');
   return {
     bold: basic.includes("<strong>Bold</strong>"),
-    color: basic.includes("text-error"),
+    legacyText: basic.includes("Red") && !basic.includes("&lt;span"),
     task: basic.includes("checked"),
     scriptEscaped: !basic.includes("<script>"),
     nestedBold: nested.includes("<strong>Bold</strong>"),
@@ -326,57 +322,132 @@ await check("note-rendering", async () => {
   };
 });
 await check("note-upload-loses-typing", async () => {
-  const { MarkdownToolbar } = await import("@/components/grid/note-toolbar");
-  let value = "ABC";
-  const textarea = { selectionStart: 3, selectionEnd: 3, focus() {}, setSelectionRange() {} };
-  f.toolbarRefs = [];
-  f.toolbarIndex = 0;
-  const props = {
-    getTextarea: () => textarea,
-    value,
-    onChange: (next) => {
-      value = next;
-    },
-  };
-  const tree = MarkdownToolbar(props);
-  const find = (node) => {
-    if (!node) return null;
-    if (Array.isArray(node)) {
-      for (const n of node) {
-        const v = find(n);
-        if (v) return v;
-      }
-      return null;
-    }
-    if (typeof node === "object") {
-      if (node.type === "input" && node.props.type === "file") return node;
-      return find(node.props?.children);
-    }
-    return null;
-  };
-  const input = find(tree);
-  const oldFetch = globalThis.fetch,
-    oldRaf = globalThis.requestAnimationFrame;
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
+    url: "http://localhost:3000",
+    pretendToBeVisual: true,
+  });
+  const names = [
+    "window",
+    "document",
+    "navigator",
+    "HTMLElement",
+    "Element",
+    "Node",
+    "MutationObserver",
+    "getComputedStyle",
+    "requestAnimationFrame",
+    "cancelAnimationFrame",
+    "IS_REACT_ACT_ENVIRONMENT",
+  ];
+  const saved = new Map(
+    names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]),
+  );
+  for (const name of names)
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      writable: true,
+      value:
+        name === "IS_REACT_ACT_ENVIRONMENT"
+          ? true
+          : name === "getComputedStyle"
+            ? dom.window.getComputedStyle.bind(dom.window)
+            : name === "requestAnimationFrame"
+              ? dom.window.requestAnimationFrame.bind(dom.window)
+              : name === "cancelAnimationFrame"
+                ? dom.window.cancelAnimationFrame.bind(dom.window)
+                : dom.window[name],
+    });
+  dom.window.Range.prototype.getClientRects = () => [];
+  dom.window.Range.prototype.getBoundingClientRect = () => ({
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    width: 0,
+    height: 0,
+  });
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  let value =
+    "ABC\n\n- [x] Task\n\n| A | B |\n| --- | --- |\n| one | two |\n\n```js\nconst n = 1;\n```";
+  const { NoteEditor } = await import("@/components/grid/note-editor");
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(document.getElementById("root"));
+  // biome-ignore lint/correctness/noComponentHookFactories: this fixture component is mounted once in a disposable DOM
+  function Harness() {
+    const [current, set] = React.useState(value);
+    return React.createElement(NoteEditor, {
+      value: current,
+      onChange(next) {
+        value = next;
+        set(next);
+      },
+    });
+  }
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const oldFetch = globalThis.fetch;
   let release;
-  globalThis.fetch = () =>
-    new Promise((r) => {
-      release = r;
-    });
-  globalThis.requestAnimationFrame = (fn) => fn();
   try {
-    input.props.onChange({
-      target: { files: [new File(["test"], "test.png", { type: "image/png" })], value: "" },
+    await React.act(async () => {
+      root.render(React.createElement(Harness));
+      await tick();
     });
-    value = "ABC NEW";
-    f.toolbarIndex = 0;
-    MarkdownToolbar({ ...props, value });
-    textarea.selectionStart = textarea.selectionEnd = value.length;
-    release(Response.json({ url: "/api/uploads/fixture.png" }));
-    await new Promise((r) => setTimeout(r, 0));
-    return { after: value, typingLost: !value.includes("NEW") };
+    await React.act(tick);
+    const singleVisual =
+      document.querySelectorAll('[contenteditable="true"]').length === 1 &&
+      document.querySelectorAll("textarea").length === 0;
+    const view = document.querySelector(".tiptap").editor.view;
+    globalThis.fetch = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+    const file = document.querySelector('input[type="file"]');
+    Object.defineProperty(file, "files", {
+      configurable: true,
+      value: [new File(["test"], "test.png", { type: "image/png" })],
+    });
+    await React.act(async () => {
+      file.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    await React.act(async () => {
+      view.dispatch(view.state.tr.insertText(" NEW", view.state.doc.content.size - 1));
+    });
+    await React.act(async () => {
+      release(Response.json({ url: "/api/uploads/fixture.png" }));
+      await tick();
+    });
+    await React.act(async () => {
+      document.querySelector('[aria-label="noteToolbar.viewCode"]').click();
+    });
+    const singleSource =
+      document.querySelectorAll("textarea").length === 1 &&
+      document.querySelectorAll('[contenteditable="true"]').length === 0;
+    const clean = !/<(?:p|span|mark|img)\b/.test(value);
+    await React.act(async () => {
+      document.querySelector('[aria-label="noteToolbar.viewPreview"]').click();
+      await tick();
+    });
+    return {
+      after: value,
+      typingLost: !value.includes("NEW"),
+      image: value.includes("/api/uploads/fixture.png"),
+      singleVisual,
+      singleSource,
+      clean,
+      restoredVisual: document.querySelectorAll('[contenteditable="true"]').length === 1,
+      table: Boolean(document.querySelector("table")),
+      task: value.includes("[x]"),
+      codeBlock: value.includes("```js"),
+    };
   } finally {
     globalThis.fetch = oldFetch;
-    globalThis.requestAnimationFrame = oldRaf;
+    await React.act(async () => root.unmount());
+    await tick();
+    dom.window.close();
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
   }
 });
 await check("service-old-request-overwrites-new", async () => {
@@ -420,6 +491,35 @@ await check("service-error-hidden-with-stale-data", async () => {
     ),
   );
   return { errorShown: html.includes("HTTP 401 fixture"), staleShown: html.includes("stale-data") };
+});
+await check("crowdsec-bounded-render", async () => {
+  const { CrowdsecWidget } = await import("@/widgets/services-widgets");
+  f.hookStates = [
+    {
+      decisions: Array.from({ length: 12000 }, (_, i) => ({
+        id: i + 1,
+        value: `fixture-address-${i}`,
+        type: "ban",
+        scope: "Ip",
+        country: "US",
+        asName: "",
+        asn: "",
+        origin: "test",
+        duration: "",
+        expiresAt: null,
+      })),
+      canUnban: false,
+      deletedCount: 0,
+    },
+  ];
+  f.hookIndex = 0;
+  const markup = renderToStaticMarkup(CrowdsecWidget({ config: { connectionId: "fixture" } }));
+  return {
+    rows: (markup.match(/<li\b/g) ?? []).length,
+    first: markup.includes("fixture-address-0"),
+    hidden: !markup.includes("fixture-address-50<"),
+    total: markup.includes("12000"),
+  };
 });
 h.deregister();
 sql.close();

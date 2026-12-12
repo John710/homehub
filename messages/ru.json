@@ -20,7 +20,8 @@
     "next": "Следующая",
     "loading": "Загрузка…",
     "back": "Назад",
-    "refresh": "Обновить"
+    "refresh": "Обновить",
+    "apply": "Применить"
   },
   "login": {
     "title": "Вход",
@@ -798,7 +799,11 @@
     "imageUpload": "Загрузить с компьютера",
     "imageUploadFailed": "Не удалось загрузить изображение",
     "viewCode": "Код",
-    "viewPreview": "Предпросмотр"
+    "viewPreview": "Предпросмотр",
+    "url": "Адрес ссылки или изображения",
+    "bulletList": "Маркированный список",
+    "orderedList": "Нумерованный список",
+    "uploadImage": "Загрузить изображение"
   },
   "checklist": {
     "add": "Добавить пункт",
@@ -1140,7 +1145,10 @@
     "checkEmpty": "Действующих решений не найдено",
     "checkClear": "Очистить",
     "checkMore": "…и ещё {count}",
-    "unbanConfirmMany": "Будут сняты все решения для {value} — всего {count}."
+    "unbanConfirmMany": "Будут сняты все решения для {value} — всего {count}.",
+    "previousPage": "Назад",
+    "nextPage": "Далее",
+    "page": "{current} / {total}"
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",

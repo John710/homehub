@@ -9,7 +9,7 @@
 
 import { Archive, Database, Globe, ShieldAlert, ShieldOff, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
 import { WidgetCaption } from "@/widgets/widget-caption";
@@ -42,9 +42,14 @@ function useServiceData<T>(url: string | null, pollMs: number) {
     setData(null);
     setError(null);
     void load();
-    const id = window.setInterval(() => void load(), pollMs);
+    const refresh = () => {
+      if (!document.hidden) void load();
+    };
+    const id = window.setInterval(refresh, pollMs);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
       generation.current++;
       pending.current?.abort();
     };
@@ -459,15 +464,22 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     ? `/api/crowdsec?connectionId=${encodeURIComponent(cfg.connectionId)}`
     : null;
   const { data, error, load } = useServiceData<CrowdsecData>(url, 30_000);
-  const decisions = data?.decisions ?? [];
+  const decisions = useMemo(() => data?.decisions ?? [], [data]);
   // Distinct source countries across the whole decision list (from the geo lookup).
-  const countryCounts = new Map<string, number>();
-  for (const d of decisions) {
-    if (d.country) countryCounts.set(d.country, (countryCounts.get(d.country) ?? 0) + 1);
-  }
-  const countryRows = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]);
-  // One row per address; the badge right of it carries how many bans sit on it.
-  const groupedDecisions = groupDecisionsByValue(decisions);
+  const countryRows = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of decisions)
+      if (d.country) counts.set(d.country, (counts.get(d.country) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [decisions]);
+  const groupedDecisions = useMemo(() => groupDecisionsByValue(decisions), [decisions]);
+  const [decisionPage, setDecisionPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(groupedDecisions.length / 50));
+  const currentPage = Math.min(decisionPage, pageCount - 1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing the connection resets pagination
+  useEffect(() => {
+    setDecisionPage(0);
+  }, [url]);
   const canUnban = data?.canUnban === true;
   const [unbanningId, setUnbanningId] = useState<number | null>(null);
   const [unbanError, setUnbanError] = useState<string | null>(null);
@@ -490,18 +502,20 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
   // Ticking clock for the live remaining-ban countdown.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 1000);
     return () => window.clearInterval(id);
   }, []);
 
   // Full country names ("US" → "США") in the viewer's locale, for the hover details.
-  const regionDisplay = (() => {
+  const regionDisplay = useMemo(() => {
     try {
       return new Intl.DisplayNames([locale], { type: "region" });
     } catch {
       return null;
     }
-  })();
+  }, [locale]);
   const countryName = (code: string) => {
     if (!code) return code;
     try {
@@ -524,7 +538,10 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     return `${secs}s`;
   }
 
-  const groupedCheckResults = checkResults ? groupDecisionsByValue(checkResults) : null;
+  const groupedCheckResults = useMemo(
+    () => (checkResults ? groupDecisionsByValue(checkResults) : null),
+    [checkResults],
+  );
 
   // Still-running bans right now (the ticking clock drops them as they expire).
   const currentBans = decisions.filter(
@@ -678,7 +695,7 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
         ))}
       {unbanError && <p className="px-1 text-error text-xs">{unbanError}</p>}
       <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-        {groupedDecisions.map((g) => {
+        {groupedDecisions.slice(currentPage * 50, currentPage * 50 + 50).map((g) => {
           const d = g.rep;
           const key = d.value;
           return (
@@ -704,6 +721,29 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
           );
         })}
       </ul>
+      {pageCount > 1 && (
+        <div className="flex shrink-0 items-center justify-between gap-2 text-xs">
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            disabled={currentPage === 0}
+            onClick={() => setDecisionPage(currentPage - 1)}
+          >
+            {t("crowdsec.previousPage")}
+          </button>
+          <span className="tabular-nums">
+            {t("crowdsec.page", { current: currentPage + 1, total: pageCount })}
+          </span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            disabled={currentPage + 1 >= pageCount}
+            onClick={() => setDecisionPage(currentPage + 1)}
+          >
+            {t("crowdsec.nextPage")}
+          </button>
+        </div>
+      )}
     </Frame>
   );
 }
