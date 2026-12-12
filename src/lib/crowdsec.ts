@@ -34,6 +34,10 @@ export interface CrowdsecDecision {
    * widget can tick the remaining time live between polls; null in the pure normalizer.
    */
   expiresAt: number | null;
+  /** Geo enrichment from the matching alert's source (empty without machine credentials). */
+  country: string;
+  asn: string;
+  asName: string;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -95,7 +99,47 @@ export function normalizeCrowdsecDecisions(raw: unknown): CrowdsecDecision[] {
       duration,
       durationMs: parseGoDurationMs(duration),
       expiresAt: null,
+      country: "",
+      asn: "",
+      asName: "",
     });
+  }
+  return out;
+}
+
+export interface CrowdsecAlertSourceInfo {
+  country: string;
+  asn: string;
+  asName: string;
+}
+
+/**
+ * Pure: GET /v1/alerts answer → source value → geo info. Alert sources carry the country
+ * (cn), AS number and AS name that plain decisions do not — the widget's hover details.
+ */
+export function normalizeAlertSources(raw: unknown): Map<string, CrowdsecAlertSourceInfo> {
+  const list = Array.isArray(raw)
+    ? raw
+    : Array.isArray(recordOf(raw).alerts)
+      ? (recordOf(raw).alerts as unknown[])
+      : Array.isArray(recordOf(raw).items)
+        ? (recordOf(raw).items as unknown[])
+        : [];
+  const out = new Map<string, CrowdsecAlertSourceInfo>();
+  for (const entry of list) {
+    const source = recordOf(recordOf(entry).source);
+    const info: CrowdsecAlertSourceInfo = {
+      country: strOf(source, "cn", "country"),
+      asn: (() => {
+        const v = source.as_number ?? source.asn;
+        return typeof v === "number" ? String(v) : strOf(source, "as_number", "asn");
+      })(),
+      asName: strOf(source, "as_name", "asName"),
+    };
+    if (!info.country && !info.asn && !info.asName) continue;
+    for (const key of [strOf(source, "value"), strOf(source, "ip")]) {
+      if (key && !out.has(key)) out.set(key, info);
+    }
   }
   return out;
 }
@@ -172,6 +216,36 @@ export async function fetchCrowdsecDecisions(conn: ConnectionRow): Promise<Crowd
   for (const d of decisions) {
     d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
   }
+  await applyAlertSources(conn, decisions);
+  return decisions;
+}
+
+/** Decisions covering one IP/range (the widget's IP check): GET /v1/decisions?ip=… */
+export async function fetchCrowdsecDecisionForValue(
+  conn: ConnectionRow,
+  value: string,
+): Promise<CrowdsecDecision[]> {
+  const extra = extraOf(conn);
+  const headerName =
+    typeof extra.headerName === "string" && extra.headerName ? extra.headerName : "X-Api-Key";
+  const { apiKey: secret } = secretOf(conn);
+  const target = new URL("/v1/decisions", conn.baseUrl);
+  target.searchParams.set("ip", value);
+  const res = await httpRequest(target.toString(), {
+    headers: { [headerName]: secret },
+    timeoutMs: 10000,
+    maxBytes: 8 * 1024 * 1024,
+    insecureTls: extra.allowInsecureTls === true,
+  });
+  if (res.status >= 400) {
+    throw new Error(`CrowdSec HTTP ${res.status} /v1/decisions`);
+  }
+  const decisions = normalizeCrowdsecDecisions(JSON.parse(res.text || "[]") as unknown);
+  const now = Date.now();
+  for (const d of decisions) {
+    d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
+  }
+  await applyAlertSources(conn, decisions);
   return decisions;
 }
 
@@ -179,6 +253,58 @@ export async function fetchCrowdsecDecisions(conn: ConnectionRow): Promise<Crowd
 
 const tokenCache = new Map<string, { token: string; at: number }>();
 const TOKEN_TTL_MS = 30 * 60_000;
+const alertsCache = new Map<
+  string,
+  { at: number; sources: Map<string, CrowdsecAlertSourceInfo> }
+>();
+const ALERTS_TTL_MS = 5 * 60_000;
+
+/**
+ * Country/ASN per decision value from the recent alerts (machine JWT; cached a few
+ * minutes). Best-effort enrichment: without machine credentials or on any failure the
+ * decisions simply keep empty geo fields.
+ */
+async function applyAlertSources(
+  conn: ConnectionRow,
+  decisions: CrowdsecDecision[],
+): Promise<void> {
+  const creds = secretOf(conn);
+  if (!creds.machineId || !creds.machinePassword || decisions.length === 0) return;
+  let sources = alertsCache.get(conn.id)?.sources;
+  if (alertsCache.get(conn.id) && Date.now() - alertsCache.get(conn.id)!.at >= ALERTS_TTL_MS) {
+    sources = undefined;
+  }
+  if (!sources) {
+    try {
+      const extra = extraOf(conn);
+      const attempt = async (token: string) =>
+        httpRequest(new URL("/v1/alerts?limit=100", conn.baseUrl).toString(), {
+          headers: { authorization: `Bearer ${token}`, "user-agent": "crowdsec-homehub/1.0" },
+          timeoutMs: 10000,
+          maxBytes: 8 * 1024 * 1024,
+          insecureTls: extra.allowInsecureTls === true,
+        });
+      let res = await attempt(await machineToken(conn, creds));
+      if (res.status === 401) {
+        tokenCache.delete(conn.id);
+        res = await attempt(await machineToken(conn, creds));
+      }
+      if (res.status >= 400) return;
+      sources = normalizeAlertSources(JSON.parse(res.text || "[]") as unknown);
+      alertsCache.set(conn.id, { at: Date.now(), sources });
+    } catch {
+      return;
+    }
+  }
+  for (const d of decisions) {
+    const info = sources.get(d.value);
+    if (info) {
+      d.country = info.country;
+      d.asn = info.asn;
+      d.asName = info.asName;
+    }
+  }
+}
 
 async function machineToken(conn: ConnectionRow, creds: CrowdsecSecret): Promise<string> {
   const cached = tokenCache.get(conn.id);

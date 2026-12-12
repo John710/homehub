@@ -1083,6 +1083,7 @@
     "run": "Run measurement",
     "running": "Measuring…",
     "lastMeasured": "Last measured",
+    "average": "Average",
     "interval": "Measurement interval",
     "intManual": "Manual only",
     "int15": "Every 15 minutes",
@@ -1118,7 +1119,15 @@
     "fOrigin": "Origin",
     "fScenario": "Scenario",
     "fDuration": "Duration",
-    "fExpires": "Expires"
+    "fExpires": "Expires",
+    "total": "Total",
+    "current": "Current",
+    "countries": "Countries",
+    "fCountry": "Country",
+    "fAsn": "ASN",
+    "checkPlaceholder": "IP or range, e.g. 1.2.3.4",
+    "checkButton": "Check",
+    "checkEmpty": "No active decisions found"
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",

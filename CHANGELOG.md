@@ -53,7 +53,13 @@ versions — [Semantic Versioning](https://semver.org/).
 - **Backup card details parity**: Databasus cards now read like Zerobyte's — "Last run"
   (with the next run inferred from the spacing of the last two backups, since its API
   carries no schedule) and the backup size; Zerobyte cards gained the size of their
-  repository's latest snapshot.
+  repository's latest snapshot. Both widgets now put the size right in the card title
+  (`Name - 2.2 GB`).
+- **CrowdSec countries, IP check and averages**: decision rows gain country/ASN from
+  the matching alert sources (hover details), the header cards become Total / Current
+  bans / Countries (with a per-country summary on hover), and an IP check box looks up
+  the decisions covering one address or range; the Speedtest widget gains an averages
+  card under its history chart.
 
 ## [0.6.15] — 2026-12-12
 

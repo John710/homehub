@@ -261,6 +261,9 @@ interface CrowdsecData {
     duration: string;
     durationMs: number | null;
     expiresAt: number | null;
+    country?: string;
+    asn?: string;
+    asName?: string;
   }>;
   /** Whether the connection secret carries machine credentials (the unban button). */
   canUnban?: boolean;
@@ -277,9 +280,41 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
   const { data, error, load } = useServiceData<CrowdsecData>(url, 30_000);
   const decisions = data?.decisions ?? [];
   const bans = decisions.filter((d) => d.type === "ban").length;
+  // Distinct source countries across the whole decision list (from the alert enrichment).
+  const countryCounts = new Map<string, number>();
+  for (const d of decisions) {
+    if (d.country) countryCounts.set(d.country, (countryCounts.get(d.country) ?? 0) + 1);
+  }
+  const countryRows = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]);
   const canUnban = data?.canUnban === true;
   const [unbanningId, setUnbanningId] = useState<number | null>(null);
   const [unbanError, setUnbanError] = useState<string | null>(null);
+  // The IP/range check box under the counters.
+  const [checkValue, setCheckValue] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [checkResults, setCheckResults] = useState<CrowdsecData["decisions"] | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+
+  async function runCheck(event: React.FormEvent) {
+    event.preventDefault();
+    const value = checkValue.trim();
+    if (!value || checking) return;
+    setChecking(true);
+    setCheckError(null);
+    try {
+      const res = await fetch(
+        `/api/crowdsec?connectionId=${encodeURIComponent(cfg.connectionId)}&check=${encodeURIComponent(value)}`,
+      );
+      const body = (await res.json()) as CrowdsecData & { message?: string };
+      if (!res.ok) throw new Error(body.message ?? "error");
+      setCheckResults(body.decisions ?? []);
+    } catch (err) {
+      setCheckResults(null);
+      setCheckError((err as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  }
   // The row whose type pill was clicked (reveals the unban action).
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // Ticking clock for the live remaining-ban countdown.
@@ -341,10 +376,68 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
       emptyText={data && decisions.length === 0 ? t("crowdsec.empty") : undefined}
     >
       <div className="grid grid-cols-3 gap-1.5">
-        <StatCard label={t("crowdsec.decisions")} value={String(decisions.length)} />
-        <StatCard label={t("crowdsec.bans")} value={String(bans)} />
-        <StatCard label={t("crowdsec.other")} value={String(decisions.length - bans)} />
+        <StatCard label={t("crowdsec.total")} value={String(decisions.length)} />
+        <StatCard label={t("crowdsec.current")} value={String(bans)} />
+        {countryRows.length > 0 ? (
+          <Tooltip
+            className="block min-w-0"
+            label={
+              <span className="flex flex-col gap-0.5 whitespace-nowrap">
+                {countryRows.slice(0, 15).map(([country, count]) => (
+                  <span key={country} className="flex items-center justify-between gap-4">
+                    <span className="font-mono">{country}</span>
+                    <span className="tabular-nums">{count}</span>
+                  </span>
+                ))}
+              </span>
+            }
+          >
+            <StatCard label={t("crowdsec.countries")} value={String(countryRows.length)} />
+          </Tooltip>
+        ) : (
+          <StatCard label={t("crowdsec.countries")} value="—" />
+        )}
       </div>
+      <form onSubmit={(e) => void runCheck(e)} className="flex gap-1.5">
+        <input
+          className="input input-sm min-w-0 flex-1"
+          value={checkValue}
+          onChange={(e) => setCheckValue(e.target.value)}
+          placeholder={t("crowdsec.checkPlaceholder")}
+          aria-label={t("crowdsec.checkPlaceholder")}
+        />
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm shrink-0"
+          disabled={checking || !checkValue.trim()}
+        >
+          {t("crowdsec.checkButton")}
+        </button>
+      </form>
+      {checkError && <p className="px-1 text-error text-xs">{checkError}</p>}
+      {checkResults !== null &&
+        (checkResults.length === 0 ? (
+          <p className="px-1 text-[11px] text-base-content/60">{t("crowdsec.checkEmpty")}</p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {checkResults.slice(0, 5).map((d) => (
+              <li
+                key={`${d.id}-${d.value}-${d.type}`}
+                className="flex items-center gap-2 rounded-field bg-base-200/60 px-2 py-1 text-xs"
+              >
+                <span className="min-w-0 flex-1 truncate font-mono">{d.value}</span>
+                <span
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}
+                >
+                  {d.type || "—"}
+                </span>
+                <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+                  {d.expiresAt !== null ? formatRemaining(d.expiresAt - nowMs) : d.duration || "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
       {unbanError && <p className="px-1 text-error text-xs">{unbanError}</p>}
       <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
         {decisions.slice(0, 30).map((d) => {
@@ -356,6 +449,15 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
             [t("crowdsec.fScope"), d.scope],
             [t("crowdsec.fOrigin"), d.origin],
             [t("crowdsec.fScenario"), d.scenario],
+            ...(d.country ? [[t("crowdsec.fCountry"), d.country] as [string, string]] : []),
+            ...(d.asn
+              ? [
+                  [t("crowdsec.fAsn"), `AS${d.asn}${d.asName ? ` · ${d.asName}` : ""}`] as [
+                    string,
+                    string,
+                  ],
+                ]
+              : []),
             [t("crowdsec.fDuration"), d.duration],
             [
               t("crowdsec.fExpires"),
@@ -531,7 +633,6 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
           const sub = [
             lastAt ? `${t("databasus.lastRun")}: ${lastAt}` : "",
             nextAt ? `${t("databasus.nextRun")}: ${nextAt}` : "",
-            b.sizeMb !== null ? `${t("databasus.size")}: ${b.sizeMb.toFixed(1)} MB` : "",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -547,6 +648,7 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
                 />
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
                   {dbNameOf(b.databaseId)}
+                  {b.sizeMb !== null ? ` - ${b.sizeMb.toFixed(1)} MB` : ""}
                 </span>
                 {b.failMessage ? (
                   <Tooltip
@@ -673,7 +775,10 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                   className={`size-2 shrink-0 rounded-full ${DOT_TONES[meta.tone]}`}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate font-medium text-sm">{label}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-sm">
+                  {label}
+                  {b.sizeBytes != null ? ` - ${formatBytes(b.sizeBytes)}` : ""}
+                </span>
                 {b.enabled === false && <StatusPill text={t("zerobyte.disabled")} tone="neutral" />}
                 {/* The full error text lives on the pill's hover — inline it only ever truncated. */}
                 {b.error ? (
@@ -691,7 +796,6 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                   b.name && repoName !== label ? repoName : "",
                   lastAt ? `${t("zerobyte.lastRun")}: ${lastAt}` : "",
                   nextAt ? `${t("zerobyte.nextRun")}: ${nextAt}` : "",
-                  b.sizeBytes != null ? `${t("zerobyte.size")}: ${formatBytes(b.sizeBytes)}` : "",
                 ]
                   .filter(Boolean)
                   .join(" · ")}

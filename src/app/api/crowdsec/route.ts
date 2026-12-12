@@ -6,7 +6,12 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
-import { crowdsecCanUnban, deleteCrowdsecDecision, fetchCrowdsecDecisions } from "@/lib/crowdsec";
+import {
+  crowdsecCanUnban,
+  deleteCrowdsecDecision,
+  fetchCrowdsecDecisionForValue,
+  fetchCrowdsecDecisions,
+} from "@/lib/crowdsec";
 
 /**
  * /api/crowdsec — the CrowdSec widget's data and unban action.
@@ -44,6 +49,22 @@ export async function GET(request: Request) {
   const conn = await loadConnection(connectionId, session.user.id);
   if (!conn) {
     return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
+  }
+
+  const check = new URL(request.url).searchParams.get("check") ?? "";
+  if (check) {
+    if (check.length > 64 || !/^[0-9A-Za-z.:/-]+$/.test(check)) {
+      return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
+    }
+    try {
+      return NextResponse.json({ decisions: await fetchCrowdsecDecisionForValue(conn, check) });
+    } catch (err) {
+      console.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        "crowdsec check failed",
+      );
+      return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
+    }
   }
 
   try {

@@ -263,6 +263,18 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
   const latest = results[results.length - 1] ?? null;
   const fmtMbps = (v: number | null) =>
     v === null ? "—" : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
+  const averageOf = (values: Array<number | null>) => {
+    const present = values.filter((v): v is number => v !== null);
+    return present.length > 0 ? present.reduce((sum, v) => sum + v, 0) / present.length : null;
+  };
+  const averages =
+    results.length > 1
+      ? {
+          down: averageOf(results.map((r) => r.downMbps)),
+          up: averageOf(results.map((r) => r.upMbps)),
+          ping: averageOf(results.map((r) => r.pingMs)),
+        }
+      : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
@@ -299,6 +311,40 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
             ping: t("speedtest.ping"),
           }}
         />
+      )}
+      {averages && (
+        <div className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+          <p className="text-[10px] text-base-content/60 uppercase tracking-wide">
+            {t("speedtest.average")}
+          </p>
+          <div className="mt-0.5 grid grid-cols-3 gap-2">
+            {[
+              {
+                dotClass: "bg-success",
+                label: t("speedtest.download"),
+                value: averages.down !== null ? `${fmtMbps(averages.down)} Mbps` : "—",
+              },
+              {
+                dotClass: "bg-info",
+                label: t("speedtest.upload"),
+                value: averages.up !== null ? `${fmtMbps(averages.up)} Mbps` : "—",
+              },
+              {
+                dotClass: "bg-warning",
+                label: t("speedtest.ping"),
+                value: averages.ping !== null ? `${Math.round(averages.ping)} ms` : "—",
+              },
+            ].map((item) => (
+              <div key={item.label} className="flex min-w-0 flex-col">
+                <span className="flex items-center gap-1 truncate text-[10px] text-base-content/60">
+                  <span className={`size-2 shrink-0 rounded-full ${item.dotClass}`} aria-hidden />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <span className="truncate font-medium text-sm tabular-nums">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {error && <p className="px-1 text-error text-xs">{error}</p>}
       <button

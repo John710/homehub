@@ -1083,6 +1083,7 @@
     "run": "Запустить замер",
     "running": "Замеряется…",
     "lastMeasured": "Последний замер",
+    "average": "Среднее",
     "interval": "Периодичность замера",
     "intManual": "Только вручную",
     "int15": "Каждые 15 минут",
@@ -1118,7 +1119,15 @@
     "fOrigin": "Источник",
     "fScenario": "Сценарий",
     "fDuration": "Длительность",
-    "fExpires": "Истекает"
+    "fExpires": "Истекает",
+    "total": "Всего",
+    "current": "Текущие",
+    "countries": "Страны",
+    "fCountry": "Страна",
+    "fAsn": "ASN",
+    "checkPlaceholder": "IP или подсеть, например 1.2.3.4",
+    "checkButton": "Проверить",
+    "checkEmpty": "Действующих решений не найдено"
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",
