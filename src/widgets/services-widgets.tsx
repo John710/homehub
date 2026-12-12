@@ -141,6 +141,18 @@ function StatusPill({ text, tone }: { text: string; tone: StatusTone }) {
   );
 }
 
+/** Compact byte size ("1.5 GB") for the Zerobyte snapshot sizes. */
+function formatBytes(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
@@ -446,9 +458,26 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
     (a, b) => b.createdAt.localeCompare(a.createdAt),
   );
   const latestByDb = new Map<string, DatabasusData["backups"][number]>();
+  const previousByDb = new Map<string, DatabasusData["backups"][number]>();
   for (const b of allBackups) {
     if (!latestByDb.has(b.databaseId)) latestByDb.set(b.databaseId, b);
+    else if (!previousByDb.has(b.databaseId)) previousByDb.set(b.databaseId, b);
   }
+  // The API carries no schedule for a database, so the next run is inferred from the
+  // spacing of the last two backups (rolled forward past "now" when it is overdue).
+  const nextRunOf = (b: DatabasusData["backups"][number]): string => {
+    const prev = previousByDb.get(b.databaseId);
+    const lastMs = Date.parse(b.createdAt);
+    if (!prev || Number.isNaN(lastMs)) return "";
+    const prevMs = Date.parse(prev.createdAt);
+    if (Number.isNaN(prevMs)) return "";
+    const interval = lastMs - prevMs;
+    if (interval <= 0) return "";
+    let next = lastMs + interval;
+    let guard = 0;
+    while (next <= Date.now() && guard++ < 400) next += interval;
+    return new Date(next).toISOString();
+  };
   const backups = [...latestByDb.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const completed = backups.filter((b) => b.status === "COMPLETED").length;
   const failed = backups.filter((b) => b.status === "FAILED").length;
@@ -477,9 +506,6 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
           minute: "2-digit",
         })
       : "";
-  const fmtDuration = (ms: number | null) =>
-    ms === null ? "" : ms >= 60_000 ? `${Math.round(ms / 60_000)}m` : `${Math.round(ms / 1000)}s`;
-
   return (
     <Frame
       icon={<Database className="size-4" />}
@@ -500,10 +526,12 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
       <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto pr-0.5">
         {backups.map((b) => {
           const meta = statusMeta(b.status);
+          const lastAt = fmtDate(b.createdAt);
+          const nextAt = fmtDate(nextRunOf(b));
           const sub = [
-            fmtDate(b.createdAt),
-            b.sizeMb !== null ? `${b.sizeMb.toFixed(1)} MB` : "",
-            fmtDuration(b.durationMs),
+            lastAt ? `${t("databasus.lastRun")}: ${lastAt}` : "",
+            nextAt ? `${t("databasus.nextRun")}: ${nextAt}` : "",
+            b.sizeMb !== null ? `${t("databasus.size")}: ${b.sizeMb.toFixed(1)} MB` : "",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -564,6 +592,7 @@ interface ZerobyteData {
     enabled?: boolean;
     nextBackupAt?: string;
     error?: string;
+    sizeBytes?: number | null;
   }>;
 }
 
@@ -662,6 +691,7 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                   b.name && repoName !== label ? repoName : "",
                   lastAt ? `${t("zerobyte.lastRun")}: ${lastAt}` : "",
                   nextAt ? `${t("zerobyte.nextRun")}: ${nextAt}` : "",
+                  b.sizeBytes != null ? `${t("zerobyte.size")}: ${formatBytes(b.sizeBytes)}` : "",
                 ]
                   .filter(Boolean)
                   .join(" · ")}

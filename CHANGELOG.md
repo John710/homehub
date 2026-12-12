@@ -47,6 +47,13 @@ versions — [Semantic Versioning](https://semver.org/).
   as a bad password, so valid machine credentials were turned away; the client now
   sends a `crowdsec-homehub/1.0` User-Agent on the login and delete calls. The
   connection hint carries the exact `cscli machines add … --auto -f -` command.
+- **Speedtest chart hover**: the widget drops the "last measured" line and the chart's
+  "History" heading; hovering the shared history chart draws a vertical guide at the
+  nearest measurement with point markers and all three values (download, upload, ping).
+- **Backup card details parity**: Databasus cards now read like Zerobyte's — "Last run"
+  (with the next run inferred from the spacing of the last two backups, since its API
+  carries no schedule) and the backup size; Zerobyte cards gained the size of their
+  repository's latest snapshot.
 
 ## [0.6.15] — 2026-12-12
 

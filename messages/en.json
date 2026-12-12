@@ -1083,7 +1083,6 @@
     "run": "Run measurement",
     "running": "Measuring…",
     "lastMeasured": "Last measured",
-    "history": "History",
     "interval": "Measurement interval",
     "intManual": "Manual only",
     "int15": "Every 15 minutes",
@@ -1133,7 +1132,10 @@
     "statusCompleted": "Success",
     "statusFailed": "Failed",
     "statusInProgress": "Running",
-    "statusCanceled": "Canceled"
+    "statusCanceled": "Canceled",
+    "lastRun": "Last run",
+    "nextRun": "Next",
+    "size": "Size"
   },
   "zerobyte": {
     "noConnection": "Add a Zerobyte connection under Settings → Connections.",
@@ -1150,7 +1152,8 @@
     "statusNone": "Never run",
     "disabled": "Disabled",
     "lastRun": "Last run",
-    "nextRun": "Next"
+    "nextRun": "Next",
+    "size": "Size"
   },
   "link": {
     "empty": "No links",

@@ -10,7 +10,7 @@
  */
 
 import { Gauge } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
@@ -31,10 +31,13 @@ function HistoryChart({
   labels,
 }: {
   results: SpeedResult[];
-  labels: { title: string; download: string; upload: string; ping: string };
+  labels: { download: string; upload: string; ping: string };
 }) {
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const width = 100;
   const height = 30;
+  const fmtMbps = (v: number | null) =>
+    v === null ? "—" : v >= 100 ? `${Math.round(v)} Mbps` : `${v.toFixed(1)} Mbps`;
   const series = [
     {
       key: "down",
@@ -42,6 +45,7 @@ function HistoryChart({
       strokeClass: "stroke-success",
       label: labels.download,
       values: results.map((r) => r.downMbps ?? 0),
+      format: (r: SpeedResult) => fmtMbps(r.downMbps),
     },
     {
       key: "up",
@@ -49,6 +53,7 @@ function HistoryChart({
       strokeClass: "stroke-info",
       label: labels.upload,
       values: results.map((r) => r.upMbps ?? 0),
+      format: (r: SpeedResult) => fmtMbps(r.upMbps),
     },
     {
       key: "ping",
@@ -56,29 +61,29 @@ function HistoryChart({
       strokeClass: "stroke-warning",
       label: labels.ping,
       values: results.map((r) => r.pingMs ?? 0),
+      format: (r: SpeedResult) => (r.pingMs !== null ? `${Math.round(r.pingMs)} ms` : "—"),
     },
   ];
-  const pathOf = (values: number[]) => {
-    if (values.length < 2) return "";
+  const pointsOf = (values: number[]) => {
+    if (values.length < 2) return [];
     const min = Math.min(...values);
     const max = Math.max(...values);
     const lo = max === min ? min - (Math.abs(min) || 1) : min;
     const hi = max === min ? max + (Math.abs(max) || 1) : max;
-    return values
-      .map((value, index) => {
-        const x = (index / (values.length - 1)) * width;
-        const y = height - ((value - lo) / (hi - lo)) * height;
-        return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
+    return values.map((value, index) => ({
+      x: (index / (values.length - 1)) * width,
+      y: height - ((value - lo) / (hi - lo)) * height,
+    }));
   };
+  const pathOf = (values: number[]) =>
+    pointsOf(values)
+      .map((p, index) => `${index === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+      .join(" ");
+  const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
-      <div className="flex items-center gap-2 px-2 pt-1 pb-0.5">
-        <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
-          {labels.title}
-        </span>
-        <span className="ml-auto flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
+      <div className="flex items-center justify-end px-2 pt-1 pb-0.5">
+        <span className="flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
           {series.map((s) => (
             <span key={s.key} className="flex items-center gap-1">
               <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
@@ -87,23 +92,70 @@ function HistoryChart({
           ))}
         </span>
       </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="block h-10 w-full"
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
+      <div
+        className="relative"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (!rect.width || results.length < 2) return;
+          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          setHoverIndex(Math.round(ratio * (results.length - 1)));
+        }}
+        onMouseLeave={() => setHoverIndex(null)}
       >
-        {series.map((s) => (
-          <path
-            key={s.key}
-            d={pathOf(s.values)}
-            fill="none"
-            strokeWidth="1.5"
-            vectorEffect="non-scaling-stroke"
-            className={s.strokeClass}
-          />
-        ))}
-      </svg>
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="block h-10 w-full"
+        >
+          {series.map((s) => (
+            <path
+              key={s.key}
+              d={pathOf(s.values)}
+              fill="none"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+              className={s.strokeClass}
+            />
+          ))}
+        </svg>
+        {hoverIndex !== null && hovered && (
+          <>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-base-content/40"
+              style={{ left: `${(hoverIndex / (results.length - 1)) * 100}%` }}
+            />
+            {series.map((s) => {
+              const point = pointsOf(s.values)[hoverIndex];
+              if (!point) return null;
+              return (
+                <span
+                  key={s.key}
+                  aria-hidden
+                  className={`pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 ring-base-100 ${s.dotClass}`}
+                  style={{
+                    left: `${(point.x / width) * 100}%`,
+                    top: `${(point.y / height) * 100}%`,
+                  }}
+                />
+              );
+            })}
+            <span
+              className={`pointer-events-none absolute top-1 z-10 flex flex-col gap-0.5 rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] shadow ${hoverIndex > results.length / 2 ? "right-1" : "left-1"}`}
+            >
+              {series.map((s) => (
+                <span key={s.key} className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span className={`size-2 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
+                  <span className="text-base-content/60">{s.label}:</span>
+                  <span className="font-medium tabular-nums">{s.format(hovered)}</span>
+                </span>
+              ))}
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -154,7 +206,6 @@ function initialResults(config: Record<string, unknown>): SpeedResult[] {
 
 export function SpeedtestWidget({ config, id }: { config: Record<string, unknown>; id?: string }) {
   const t = useTranslations();
-  const locale = useLocale();
   const title =
     typeof config.title === "string" && config.title ? config.title : t("widgetType.speedtest");
   const showTitle = config.showTitle !== false;
@@ -243,23 +294,11 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         <HistoryChart
           results={results}
           labels={{
-            title: t("speedtest.history"),
             download: t("speedtest.download"),
             upload: t("speedtest.upload"),
             ping: t("speedtest.ping"),
           }}
         />
-      )}
-      {latest && (
-        <p className="px-1 text-[11px] text-base-content/50">
-          {t("speedtest.lastMeasured")}:{" "}
-          {new Date(latest.at).toLocaleString(locale, {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </p>
       )}
       {error && <p className="px-1 text-error text-xs">{error}</p>}
       <button

@@ -1083,7 +1083,6 @@
     "run": "Запустить замер",
     "running": "Замеряется…",
     "lastMeasured": "Последний замер",
-    "history": "История",
     "interval": "Периодичность замера",
     "intManual": "Только вручную",
     "int15": "Каждые 15 минут",
@@ -1133,7 +1132,10 @@
     "statusCompleted": "Успех",
     "statusFailed": "Ошибка",
     "statusInProgress": "Выполняется",
-    "statusCanceled": "Отменён"
+    "statusCanceled": "Отменён",
+    "lastRun": "Последний запуск",
+    "nextRun": "Следующий",
+    "size": "Размер"
   },
   "zerobyte": {
     "noConnection": "Добавьте подключение Zerobyte в «Настройки → Подключения».",
@@ -1150,7 +1152,8 @@
     "statusNone": "Ещё не запускался",
     "disabled": "Отключён",
     "lastRun": "Последний запуск",
-    "nextRun": "Следующий"
+    "nextRun": "Следующий",
+    "size": "Размер"
   },
   "link": {
     "empty": "Нет ссылок",

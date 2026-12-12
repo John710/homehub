@@ -23,7 +23,12 @@ import {
 import { speedResultsOf } from "@/lib/speedtest-history";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
 import { normalizeTraefikRouters, normalizeTraefikServices } from "@/lib/traefik";
-import { normalizeBackups, normalizeRepositories, zerobyteAuthHeaders } from "@/lib/zerobyte";
+import {
+  latestSnapshotSize,
+  normalizeBackups,
+  normalizeRepositories,
+  zerobyteAuthHeaders,
+} from "@/lib/zerobyte";
 
 /**
  * The normalizers behind the infra widgets: foreign panel shapes are coerced to the
@@ -320,6 +325,26 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
     ]);
     assert.equal(legacy[0].repositoryId, "r1");
     assert.equal(legacy[0].status, "completed");
+    assert.equal(schedules[0].sizeBytes, null);
+  });
+
+  it("reads the newest snapshot size for the zerobyte cards", () => {
+    assert.equal(
+      latestSnapshotSize([
+        { short_id: "a", time: 1000, size: 2048 },
+        { short_id: "b", time: 3000, size: 4096 },
+        { short_id: "c", time: 2000, size: 3072 },
+      ]),
+      4096,
+    );
+    assert.equal(
+      latestSnapshotSize([
+        { time: "2026-12-02T00:00:00Z", summary: { total_bytes_processed: 99 } },
+      ]),
+      99,
+    );
+    assert.equal(latestSnapshotSize([]), null);
+    assert.equal(latestSnapshotSize({ nope: true }), null);
   });
 
   it("sends a zb_ secret as the x-api-key header and a cookie pair as the cookie", () => {

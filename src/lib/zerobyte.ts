@@ -43,6 +43,8 @@ export interface ZerobyteBackup {
   /** Next scheduled run as an ISO string, or "" when unknown. */
   nextBackupAt: string;
   error: string;
+  /** Processed size (bytes) of the repository's latest snapshot, or null when unknown. */
+  sizeBytes: number | null;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -132,6 +134,7 @@ export function normalizeBackups(raw: unknown): ZerobyteBackup[] {
         enabled: row.enabled === true,
         nextBackupAt: isoOf(row.nextBackupAt),
         error: strOf(row, "lastBackupError"),
+        sizeBytes: null,
       });
     } else {
       const id = idOf(row, "id", "shortId", "snapshotId");
@@ -147,11 +150,47 @@ export function normalizeBackups(raw: unknown): ZerobyteBackup[] {
         enabled: true,
         nextBackupAt: "",
         error: strOf(row, "lastBackupError", "error"),
+        sizeBytes: null,
       });
     }
   }
   out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return out.slice(0, 50);
+}
+
+function numOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Pure: the processed size (bytes) of the newest snapshot in a
+ * GET /api/v1/repositories/:shortId/snapshots answer ({time, size, summary} items),
+ * or null when the list carries none.
+ */
+export function latestSnapshotSize(raw: unknown): number | null {
+  let bestTime = -Infinity;
+  let bestSize: number | null = null;
+  for (const entry of listOf(raw, "snapshots", "data", "items")) {
+    const row = recordOf(entry);
+    const timeRaw = row.time;
+    const time =
+      typeof timeRaw === "number"
+        ? timeRaw
+        : typeof timeRaw === "string"
+          ? Date.parse(timeRaw)
+          : NaN;
+    const size =
+      numOf(row.size) ??
+      numOf(recordOf(row.summary).total_bytes_processed) ??
+      numOf(row.total_bytes_processed);
+    if (size === null) continue;
+    const stamp = Number.isNaN(time) ? 0 : time;
+    if (stamp >= bestTime) {
+      bestTime = stamp;
+      bestSize = size;
+    }
+  }
+  return bestSize;
 }
 
 function target(conn: ConnectionRow, path: string): string {
@@ -206,8 +245,28 @@ export async function fetchZerobyte(conn: ConnectionRow): Promise<{
     get("/api/v1/repositories"),
     get("/api/v1/backups").catch(() => []),
   ]);
-  return {
-    repositories: normalizeRepositories(reposRaw),
-    backups: normalizeBackups(backupsRaw),
-  };
+  const repositories = normalizeRepositories(reposRaw);
+  const backups = normalizeBackups(backupsRaw);
+  // Each schedule card also shows a size: the latest snapshot's processed bytes in its
+  // repository (one snapshots read per repository, failures just leave the size empty).
+  const sizeByRepo = new Map<string, number>();
+  for (const repo of repositories.slice(0, 10)) {
+    const key = repo.shortId || repo.id;
+    if (!key) continue;
+    try {
+      const size = latestSnapshotSize(
+        await get(`/api/v1/repositories/${encodeURIComponent(key)}/snapshots`),
+      );
+      if (size !== null) {
+        sizeByRepo.set(repo.id, size);
+        if (repo.shortId) sizeByRepo.set(repo.shortId, size);
+      }
+    } catch {
+      // No size for this repository's cards.
+    }
+  }
+  for (const backup of backups) {
+    backup.sizeBytes = sizeByRepo.get(backup.repositoryId) ?? null;
+  }
+  return { repositories, backups };
 }
