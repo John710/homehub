@@ -1176,7 +1176,8 @@
     "fUpstream": "Апстрим",
     "catBlocked": "Заблокирован",
     "catAllowed": "Разрешён",
-    "catRewritten": "Перезаписан"
+    "catRewritten": "Перезаписан",
+    "catPlain": "Обычный"
   },
   "link": {
     "empty": "Нет ссылок",

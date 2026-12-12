@@ -98,9 +98,9 @@ versions — [Semantic Versioning](https://semver.org/).
   in-config markdown editor, its toolbar and the legacy-markup converter are deleted
   (existing note widgets need the Anchor connection and note picked in their settings).
 - **AdGuard query log**: the widget now lists the whole recent query log instead of
-  only blocked queries, colouring rows by outcome (blocked red, allowed green,
-  rewritten yellow) with full details (domain, type, client, time, answer, upstream)
-  on hover.
+  only blocked queries, colouring rows by outcome (blocked red, whitelisted allowed
+  green, rewritten yellow, plain pass-through uncoloured) with full details (domain,
+  type, client, time, answer, upstream) on hover; row times show the clock time only.
 - **Speedtest Tracker replaces the built-in measurement**: the Speedtest widget no
   longer measures the uplink itself (the Cloudflare/LibreSpeed engines, the stored
   history and the scheduled runner are gone); it reads results from a Speedtest

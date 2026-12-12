@@ -443,7 +443,7 @@ describe("adguard normalizers", () => {
     assert.equal(queries.length, 5);
     assert.deepEqual(
       queries.map((q) => q.category),
-      ["rewritten", "blocked", "allowed", "allowed", "blocked"],
+      ["rewritten", "blocked", "allowed", "plain", "blocked"],
     );
     assert.equal(queries[0].domain, "rewritten.example.org");
     assert.equal(queries[4].domain, "ads.example.com");

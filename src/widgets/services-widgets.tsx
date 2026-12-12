@@ -1150,13 +1150,17 @@ export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
                   ? t("adguard.catBlocked")
                   : q.category === "rewritten"
                     ? t("adguard.catRewritten")
-                    : t("adguard.catAllowed");
+                    : q.category === "allowed"
+                      ? t("adguard.catAllowed")
+                      : t("adguard.catPlain");
               const domainClass =
                 q.category === "blocked"
                   ? "text-error"
                   : q.category === "rewritten"
                     ? "text-warning"
-                    : "text-success";
+                    : q.category === "allowed"
+                      ? "text-success"
+                      : "";
               const rowTint =
                 q.category === "blocked"
                   ? "bg-error/5"

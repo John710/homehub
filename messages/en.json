@@ -1176,7 +1176,8 @@
     "fUpstream": "Upstream",
     "catBlocked": "Blocked",
     "catAllowed": "Allowed",
-    "catRewritten": "Rewritten"
+    "catRewritten": "Rewritten",
+    "catPlain": "Plain"
   },
   "link": {
     "empty": "No links",

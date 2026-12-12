@@ -27,7 +27,7 @@ export interface AdguardStats {
   avgMs: number | null;
 }
 
-export type AdguardQueryCategory = "blocked" | "allowed" | "rewritten";
+export type AdguardQueryCategory = "blocked" | "allowed" | "rewritten" | "plain";
 
 export interface AdguardQuery {
   domain: string;
@@ -91,8 +91,8 @@ export function normalizeAdguardStats(raw: unknown): AdguardStats {
 
 /**
  * Pure: GET /control/querylog answer ({data: [...]}) → every entry, newest first,
- * categorized by reason: Filtered* (except whitelists) is blocked, Rewritten* is
- * rewritten, everything else (NotFiltered*, whitelisted) is allowed.
+ * categorized by reason: Filtered* is blocked, *White* is allowed, Rewritten* is
+ * rewritten, and plain pass-through (NotFiltered) stays uncategorized.
  */
 export function normalizeAdguardQueryLog(raw: unknown): AdguardQuery[] {
   const root = recordOf(raw);
@@ -104,12 +104,15 @@ export function normalizeAdguardQueryLog(raw: unknown): AdguardQuery[] {
     const domain = strOf(question, "name") || strOf(row, "domain");
     if (!domain) continue;
     const reason = strOf(row, "reason");
-    const category: AdguardQueryCategory =
-      reason.startsWith("Filtered") && !reason.includes("White")
-        ? "blocked"
-        : reason.startsWith("Rewritten")
-          ? "rewritten"
-          : "allowed";
+    // Whitelisted traffic is explicitly allowed (green); plain pass-through entries
+    // (NotFiltered) stay uncategorized/colorless in the widget.
+    const category: AdguardQueryCategory = reason.startsWith("Rewritten")
+      ? "rewritten"
+      : reason.includes("White")
+        ? "allowed"
+        : reason.startsWith("Filtered")
+          ? "blocked"
+          : "plain";
     const at = Date.parse(strOf(row, "time"));
     const answer = Array.isArray(row.answer)
       ? row.answer
