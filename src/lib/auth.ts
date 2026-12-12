@@ -9,6 +9,7 @@ import { invite, user as userTable } from "@/db/schema";
 import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
 import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
+import { proxyIpOptions } from "@/lib/proxy-ip";
 
 /** Invite leases reserve a code atomically across concurrent requests and database dialects. */
 type InviteClaim = { id: string; token: string };
@@ -117,6 +118,7 @@ const trustedOrigins = env.TRUSTED_ORIGINS.split(",")
   .filter(Boolean);
 
 export const auth = betterAuth({
+  advanced: { ipAddress: proxyIpOptions(env.TRUSTED_PROXIES) },
   baseURL: env.BASE_URL,
   trustedOrigins,
   secret: env.AUTH_SECRET,

@@ -16,6 +16,7 @@ const envSchema = z.object({
   BASE_URL: z.string().url().default("http://localhost:3000"),
   // Additional trusted origins for better-auth (comma-separated). BASE_URL is always trusted.
   TRUSTED_ORIGINS: z.string().default(""),
+  TRUSTED_PROXIES: z.string().default(""),
   DATABASE_URL: z.string().default("file:./data/homehub.db"),
   DATA_DIR: optionalTrimmed,
   // Without a value the app must not start: a default would mean

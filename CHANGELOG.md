@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Forwarded client IPs now require explicit trusted proxy IPs/CIDRs; authentication uses the same proxy-chain policy as the suite. Add shared bounded-counter and proxy regression contracts.
+
 - Align the suite text/binary Git attributes so Windows checkouts keep LF without changing binary assets.
 
 ## [0.7.0] - 2026-12-12
