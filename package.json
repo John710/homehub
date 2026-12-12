@@ -19,14 +19,6 @@
     "check": "biome check ."
   },
   "dependencies": {
-    "@tiptap/core": "3.35.2",
-    "@tiptap/extension-image": "3.35.2",
-    "@tiptap/extension-list": "3.35.2",
-    "@tiptap/extension-table": "3.35.2",
-    "@tiptap/markdown": "3.35.2",
-    "@tiptap/pm": "3.35.2",
-    "@tiptap/react": "3.35.2",
-    "@tiptap/starter-kit": "3.35.2",
     "better-auth": "1.7.30",
     "better-sqlite3": "13.2.0",
     "clsx": "2.1.1",
@@ -43,8 +35,6 @@
     "quill": "2.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-markdown": "10.1.0",
-    "remark-gfm": "4.0.1",
     "tailwind-merge": "3.7.3",
     "undici": "8.14.1",
     "web-push": "4.0.0",

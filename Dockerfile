@@ -20,7 +20,11 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --fund=false
 # itself is bundled by Next, and mysql2's dynamic requires elude the tracer).
 # Stage exactly their trees here for the run stage to copy in one piece.
 COPY scripts/stage-drivers.mjs ./scripts/stage-drivers.mjs
-RUN node scripts/stage-drivers.mjs /drivers
+RUN node scripts/stage-drivers.mjs /drivers && \
+    rm -rf node_modules/better-sqlite3 && \
+    cp -a /drivers/better-sqlite3 node_modules/better-sqlite3
+# Prune before tracing too: copying /drivers over a full standalone package later
+# would leave its SQLite sources and foreign prebuilds in the earlier image layer.
 
 FROM node:26-alpine AS build
 WORKDIR /app

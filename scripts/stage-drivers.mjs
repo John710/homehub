@@ -27,7 +27,33 @@ function copyPackage(name, requireFrom, optional = false) {
   const relative = path.relative(root, directory);
   if (relative.startsWith("..") || path.isAbsolute(relative))
     throw new Error("Driver escaped node_modules");
-  fs.cpSync(directory, path.join(output, relative), { recursive: true });
+  const destination = path.join(output, relative);
+  if (name === "better-sqlite3") {
+    // Resolve the binary actually loaded on this native runner (including libc),
+    // rather than shipping SQLite sources and every foreign prebuild.
+    const before = new Set(Object.keys(requireFrom.cache));
+    const Database = requireFrom(name);
+    const probe = new Database(":memory:");
+    probe.close();
+    const binary =
+      Object.keys(requireFrom.cache).find(
+        (file) =>
+          file.startsWith(`${directory}${path.sep}`) && file.endsWith(".node") && !before.has(file),
+      ) ??
+      Object.keys(requireFrom.cache).find(
+        (file) => file.startsWith(`${directory}${path.sep}`) && file.endsWith(".node"),
+      );
+    if (!binary) throw new Error("Could not locate the active SQLite native binding");
+    fs.mkdirSync(destination, { recursive: true });
+    for (const entry of ["lib", "package.json", "LICENSE"]) {
+      fs.cpSync(path.join(directory, entry), path.join(destination, entry), { recursive: true });
+    }
+    const target = path.join(destination, path.relative(directory, binary));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(binary, target);
+  } else {
+    fs.cpSync(directory, destination, { recursive: true });
+  }
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
   const requireChild = createRequire(path.join(directory, "package.json"));
   for (const dependency of Object.keys(manifest.dependencies || {}))
