@@ -17,18 +17,9 @@
 </div>
 ---
 
-Anchor notes use a shared lazy rich-text editor with Anchor-compatible highlights, undo/redo,
-headings, lists, indentation, links and image attachments (up to 10 MiB each, stored in Anchor).
-Autosaves are serialized; failed drafts remain available in the current tab, and create fields
-are locked while submitting. CrowdSec geodata provisioning is unchanged in this release.
-AdGuard protection uses `/control/protection`; query-log failures are visible. Speedtest Tracker
-uses one visibility-aware polling loop; a delayed manual result is reported after two minutes.
-Unused Markdown/Tiptap dependencies and built-in speedtest code are removed; runtime SQLite
-staging includes only the native binding for the image platform.
-
-The Anchor toolbar follows the compact icon layout of Anchor; its empty-note hint follows the active theme. Speed history uses smooth curves without altering measured values.
-
-Anchor controls wrap in narrow widgets. Highlight swatches and text use Anchor’s original light/dark palettes; the corner resize grip follows the card corner.
+Stable **0.7.0** includes Anchor notes, Speedtest Tracker and the infrastructure widgets.
+Existing note and speed widgets need the corresponding service connection selected.
+The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migration changes.
 
 ## Screenshots
 
@@ -44,10 +35,10 @@ Anchor controls wrap in narrow widgets. Highlight swatches and text use Anchor�
 ## Features
 
 - The dashboard starts empty — the user builds it.
-- Notes have one visual Markdown editor with a source toggle in its top-right corner.
-  Standard Markdown/GFM formatting is stored without custom HTML colour tags; legacy
-  note text is retained when edited. Every connection type supports a custom icon.
-  CrowdSec lists are paginated (50 addresses per page) to keep large decision sets responsive.
+- Anchor notes have an inline rich-text editor with a responsive toolbar, theme-aware highlights,
+  serialized autosave and image attachments (up to 10 MiB each, stored in Anchor).
+  Failed drafts remain available in the current tab; create fields are locked during submission.
+  Every connection type supports a custom icon. CrowdSec lists show 50 addresses per page.
 - Each user has their own pages, widgets, connections and secrets.
 - Sign-in, OIDC (Authentik/Keycloak/Authelia) and invitations; a fresh install is
   set up at `/setup`, everybody else joins through an invite link.

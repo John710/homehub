@@ -5,154 +5,49 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- **Responsive Anchor tools**: wrap controls onto additional rows in narrow widgets,
-  use Anchor's original light/dark highlight colors and slanted marker swatches,
-  and keep the palette below the full toolbar. Editor and display share the same colors.
-- **Corner resize grip**: anchor the diagonal handle to the card corner and override
-  GridStack's rotation, which turned the custom diagonal grip into vertical lines.
+## [0.7.0] - 2026-12-12
 
-- **Anchor editor appearance**: match Anchor's compact icon toolbar and grouped controls,
-  use a highlight split button, and make the empty-note hint readable in both themes.
-- **Speedtest history**: draw smooth curves through measured points without adding
-  artificial peaks; hover values still show the original measurements.
+### Added
 
-- **Anchor integration reliability**: use Anchor-compatible highlights and toolbar actions,
-  serialize autosaves, keep failed drafts open, cancel stale reads and lock create fields
-  during submission. Forward image attachments to Anchor with bounded uploads and owner checks.
-- **Service integration fixes**: guard Anchor, AdGuard and Speedtest mutations against
-  untrusted origins, use AdGuard's protection endpoint and surface query-log failures.
-  Poll Speedtest once per interval, cancel obsolete requests and report run timeouts.
-- **Runtime cleanup**: remove obsolete Markdown/Tiptap dependencies and measurement probes,
-  stop retaining built-in speedtest history on config saves, and stage only the active
-  SQLite native binary instead of its sources and foreign prebuilds.
+- Anchor connections and note display/create widgets with inline rich-text editing,
+  undo/redo, headings, lists, links, original light/dark highlights and image attachments.
+- Speedtest Tracker connections for completed measurements, smooth shared history charts,
+  hover readouts, averages and manual test requests. Measurement scheduling lives in Tracker.
+- Traefik, CrowdSec, Databasus, Zerobyte and AdGuard Home connections and widgets.
+  AdGuard includes protection controls and its recent query log with outcome details.
+- CrowdSec country/ASN enrichment, grouped decisions, partial-address search, country summaries
+  and machine-authenticated unban actions. Offline GeoLite2 provisioning remains unchanged.
 
-- **Visual Markdown notes and lighter dashboards**: replace the textarea-plus-preview
-  with one editable Markdown/GFM document and a source toggle in its top-right corner.
-  Preserve legacy note text while removing presentation tags outside code; formatting,
-  tasks, tables and uploads round-trip through Markdown. Load editors on demand.
-  Paginate CrowdSec at 50 addresses, memoize summaries, and pause service polling/countdown
-  updates in hidden tabs. All decisions remain available through pages and search.
-- **Widget editor and connection icons**: portal the editor outside the grid and hide
-  resize handles while it is open; remove the speedtest averages heading and its spacing.
-  Support custom icons for every existing and future connection provider, including removal.
+### Changed
 
-- **Speedtest providers and nodes**: choose Cloudflare or LibreSpeed, with automatic
-  latency-based selection, a fixed public node, or a custom LibreSpeed PHP backend.
-  History retains provider/node metadata and charts compare the same node; manual
-  and scheduled transfers share an uplink lease. Invalid requests are rejected before
-  measurement, and concurrent history/config changes preserve stored results.
-- **Service and note audit fixes**: bind Databasus sessions and CrowdSec JWTs to
-  connection credentials/URL, preserve pipes in CrowdSec machine passwords, apply
-  configured Traefik authentication and retain provider-qualified resource names.
-  Surface Zerobyte API failures and errors alongside stale widget data, cancel obsolete
-  widget requests, and check mutation origins. Nested note formatting renders recursively,
-  and image uploads preserve text typed while the upload was in progress.
+- All connection providers support custom icons. The widget editor is portalled above the grid,
+  and resize handles remain hidden while it is open; corner grips align with card corners.
+- Anchor tools wrap in narrow widgets; palette choices match Anchor and follow the active theme.
+  Speed history interpolation preserves measured points without artificial peaks.
+- CrowdSec renders 50 addresses per page and memoizes summaries. Hidden tabs pause service polling.
+- Backup widgets show the latest result per database/schedule, with sizes, status and error details.
+  Proxmox guest names, actions and node memory/disk charts are corrected.
 
-- **Note editor, speedtest and service widgets**: the note editor starts in rendered
-  preview with a code/visual toggle, its toolbar sits above the field (the "Текст"
-  label is gone) with solid highlight colours (three more added) and image insertion
-  by URL or upload; a Speedtest widget measures this server's uplink against
-  Cloudflare's edge on demand and keeps the last result; Traefik (routers/services),
-  CrowdSec (current decisions), Databasus (databases and logical backups) and
-  Zerobyte (repositories and recent backups) join the infra providers with widgets.
-  The Proxmox RRD charts also read node memory/disk again (memused/rootused fields).
-- **Note typing, speedtest schedule and service-connection fixes**: the note editor
-  keeps its input field in the preview mode (typing works again) and the mint
-  highlight/text colour is a real mint instead of the theme's grey accent; the
-  Speedtest widget gains a measurement interval (15 min–daily) with server-side
-  scheduled runs and a stored history charted in the widget; Databasus reads go
-  through workspaces (`/workspaces` → `/databases?workspaceId=` →
-  `/logical-backups?databaseId=`), Zerobyte uses its official API keys (`zb_…` in the
-  `x-api-key` header, with the session-cookie fallback) and reads backup schedules
-  (last status/time), and Traefik reads the capitalised `Version` field. The service
-  widgets expect the internal service addresses (e.g. `http://traefik:8080`),
-  not the external domains behind the proxy auth.
-- **Backup cards only, CrowdSec unban, resize grips and editor layout**: the Databasus
-  and Zerobyte widgets now show nothing but backup cards (one per backup/schedule,
-  deduplicated by id) with a coloured outcome pill (success/failed/running), the time
-  and the error text, plus total/successful/failed counters; the Traefik services
-  counter reads the upper-case `UP` health values; CrowdSec decisions carry their id
-  and gain an unban button (machine-JWT `DELETE /v1/decisions/:id`, enabled by adding
-  `|machine:password` to the connection secret); the Speedtest history is charted
-  like the System widget's chart cards; widget resize handles are larger, visible in
-  edit mode and include the right/bottom edges; the note editor is wider, its toolbar
-  breaks into two structured rows and the preview hugs its content.
-- **CrowdSec machine fields, one backup card per database, speedtest chart**: the
-  CrowdSec connection form gains separate machine login/password fields for the unban
-  action (merged into the encrypted secret on save; a rejected machine login now says
-  so instead of a generic "unavailable"); the Databasus widget shows only the latest
-  backup per database, and the full error text of Databasus/Zerobyte failures appears
-  on hovering the status pill instead of a truncated line; the Speedtest widget keeps
-  its three value cards and adds one taller shared history chart (green download, blue
-  upload, yellow ping).
-- **CrowdSec machine login User-Agent**: the LAPI authenticator rejects logins whose
-  User-Agent has no `/` (Node's default) with the same "incorrect Username or Password"
-  as a bad password, so valid machine credentials were turned away; the client now
-  sends a `crowdsec-homehub/1.0` User-Agent on the login and delete calls. The
-  connection hint carries the exact `cscli machines add … --auto -f -` command.
-- **Speedtest chart hover**: the widget drops the "last measured" line and the chart's
-  "History" heading; hovering the shared history chart draws a vertical guide at the
-  nearest measurement with point markers and all three values (download, upload, ping).
-- **Backup card details parity**: Databasus cards now read like Zerobyte's — "Last run"
-  (with the next run inferred from the spacing of the last two backups, since its API
-  carries no schedule) and the backup size; Zerobyte cards gained the size of their
-  repository's latest snapshot. Both widgets now put the size right in the card title
-  (`Name - 2.2 GB`).
-- **Proxmox guest name and action buttons, calmer resize handles**: the guest widget
-  shows the guest's name next to its id (`CT 104 · Immich`) and its power buttons
-  (reboot/shutdown/stop) carry a visible plate instead of appearing only on hover;
-  while a widget editor window is open, the grid's resize/drag handles behind it stay
-  inert instead of grabbing the cursor through the modal.
-- **Test suite tidy-up (no behaviour change)**: the incident grab-bag
-  `audit-security.test.ts` is redistributed to its subject files (shoutrrr/state keys
-  to notify-rules, MySQL bootstrap repair to migrations, tunnel SSRF to ssrf, redirect
-  safety to its own file), the dead `network-database-probe.mjs` is removed, the
-  speedtest history test joins the other speedtest tests, widget-config families share
-  grouping/connection-caption assertions, and several small suites are table-driven.
-- **Taller speedtest chart**: the shared history chart is drawn taller with area
-  fills under the throughput lines, a faint grid, latest-point markers and the
-  current values in its legend.
-- **Anchor notes replace the built-in note editor**: notes now live in Anchor (new
-  infra provider, API token or email:password). The picker offers two widgets under
-  one "Notes" card — a note display widget rendering one picked Anchor note's Quill
-  Delta content, and a create-note widget posting straight to Anchor; the old
-  in-config markdown editor, its toolbar and the legacy-markup converter are deleted
-  (existing note widgets need the Anchor connection and note picked in their settings).
-  The display widget also edits inline in the normal view with the same rich-text
-  toolbar and debounced autosave to Anchor, and the create widget's success note
-  dismisses itself after a few seconds.
-- **AdGuard query log**: the widget now lists the whole recent query log instead of
-  only blocked queries, colouring rows by outcome (blocked red, whitelisted allowed
-  green, rewritten yellow, plain pass-through uncoloured) with full details (domain,
-  type, client, time, answer, upstream) on hover; row times show the clock time only.
-- **Speedtest Tracker replaces the built-in measurement**: the Speedtest widget no
-  longer measures the uplink itself (the Cloudflare/LibreSpeed engines, the stored
-  history and the scheduled runner are gone); it reads results from a Speedtest
-  Tracker connection (new infra provider, Sanctum bearer token), shows the Ookla
-  server name instead of a HomeHub-server caption, and its run button queues a test
-  in the tracker. Existing speedtest widgets need the connection picked in their
-  settings.
-- **AdGuard Home provider and widget**: a new infra connection (Basic auth against the
-  Pi's control API) with a widget showing protection state and version, query/blocked
-  counters, average processing time, a protection on/off toggle and the recent blocked
-  queries. The Speedtest Tracker connection should use the tracker's internal address
-  (`http://speedtest`), not the external domain behind the proxy auth.
-- **CrowdSec count badge only when meaningful**: the per-address ban-count badge now
-  shows only above one ban (verified against the live stream: every address currently
-  carries exactly one active decision).
-- **CrowdSec grouped by address, partial IP search**: the decision list renders one
-  row per address with a count badge for its bans (unban lifts them all at once), and
-  the IP check matches partial input (even a single digit) against the loaded list
-  instead of demanding a complete address from LAPI.
-- **CrowdSec countries, IP check and averages**: decision rows gain country/ASN from
-  an offline GeoLite2 lookup baked into the image (alert sources covered only a
-  handful of mostly-CAPI bans), shown as full country names in the hover details; the
-  header cards become Total (active + expired from the stream) / Current bans /
-  Countries (with a per-country summary on hover); an IP check box with a clear button
-  looks up the decisions covering one address or range; rows sharing one address show
-  a ×N badge, and the list renders every active ban (memoized rows, so the live
-  countdown stays cheap); the Speedtest widget gains an averages card under its
-  history chart.
+### Fixed
+
+- Serialize Anchor autosaves, retain failed drafts in the current tab, flush pending writes when
+  changing widgets, lock create fields during submission and cancel obsolete reads.
+- Bind upstream session caches to connection destinations and credentials. Preserve CrowdSec
+  password delimiters, apply Traefik authentication and retain provider-qualified resource names.
+- Validate mutation origins for service actions, use AdGuard's protection endpoint, and expose
+  upstream failures alongside stale data instead of silently showing empty results.
+- Use one cancellable Tracker polling loop and report delayed manual results after two minutes.
+
+### Removed
+
+- Built-in Markdown notes, Cloudflare/LibreSpeed measurement engines, the local speed scheduler
+  and obsolete editor dependencies/probe code. Existing note and speed widgets need their new
+  Anchor/Speedtest Tracker connection selected; note content is stored in Anchor.
+
+### Build
+
+- Stage only SQLite's active native binding, without its sources or foreign prebuilds.
+- Expand integration/editor regression coverage and consolidate obsolete incident test scaffolding.
 
 ## [0.6.15] — 2026-12-12
 
