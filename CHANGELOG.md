@@ -5,6 +5,11 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Anchor editor appearance**: match Anchor's compact icon toolbar and grouped controls,
+  use a highlight split button, and make the empty-note hint readable in both themes.
+- **Speedtest history**: draw smooth curves through measured points without adding
+  artificial peaks; hover values still show the original measurements.
+
 - **Anchor integration reliability**: use Anchor-compatible highlights and toolbar actions,
   serialize autosaves, keep failed drafts open, cancel stale reads and lock create fields
   during submission. Forward image attachments to Anchor with bounded uploads and owner checks.

@@ -42,3 +42,54 @@ describe("normalizeTrackerResults", () => {
     assert.deepEqual(normalizeTrackerResults([{ noId: true }]), []);
   });
 });
+
+describe("smooth speed history", () => {
+  it("keeps measured anchors and does not overshoot a sharp peak", async () => {
+    const { smoothChartPath } = await import("@/lib/chart-path");
+    const points = [
+      { x: 0, y: 30 },
+      { x: 50, y: 0 },
+      { x: 100, y: 30 },
+    ];
+    const path = smoothChartPath(points);
+    assert.match(path, /^M0\.000,30\.000 C/);
+    assert.match(path, /50\.000,0\.000 C/);
+    const segments = path.split(" C").slice(1);
+    assert.equal(segments.length, 2);
+    for (const segment of segments) {
+      const numbers = segment.match(/-?\d+\.\d+/g)?.map(Number) ?? [];
+      for (let index = 1; index < numbers.length; index += 2)
+        assert.ok(numbers[index] >= 0 && numbers[index] <= 30);
+    }
+  });
+  it("keeps constant data flat and handles short or invalid series", async () => {
+    const { smoothChartPath } = await import("@/lib/chart-path");
+    const path = smoothChartPath([
+      { x: 0, y: 15 },
+      { x: 50, y: 15 },
+      { x: 100, y: 15 },
+    ]);
+    assert.ok(!path.includes("NaN"));
+    assert.ok(
+      path
+        .split(/[MC ]+/)
+        .filter(Boolean)
+        .every((pair) => Number(pair.split(",")[1]) === 15),
+    );
+    assert.equal(smoothChartPath([]), "");
+    assert.equal(
+      smoothChartPath([
+        { x: 0, y: 1 },
+        { x: 1, y: 2 },
+      ]),
+      "M0.000,1.000 L1.000,2.000",
+    );
+    assert.equal(
+      smoothChartPath([
+        { x: 1, y: 1 },
+        { x: 1, y: 2 },
+      ]),
+      "",
+    );
+  });
+});

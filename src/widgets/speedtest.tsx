@@ -9,6 +9,7 @@
 import { Gauge } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { smoothChartPath } from "@/lib/chart-path";
 import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
@@ -82,10 +83,7 @@ function HistoryChart({
       y: height - ((value - lo) / (hi - lo)) * height,
     }));
   };
-  const pathOf = (values: number[]) =>
-    pointsOf(values)
-      .map((p, index) => `${index === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-      .join(" ");
+  const pathOf = (values: number[]) => smoothChartPath(pointsOf(values));
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   return (
     <div className="relative">
@@ -148,6 +146,8 @@ function HistoryChart({
                 d={pathOf(s.values)}
                 fill="none"
                 strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 vectorEffect="non-scaling-stroke"
                 className={s.strokeClass}
               />

@@ -44,6 +44,8 @@ dom.window.Range.prototype.getBoundingClientRect = () => ({
 dom.window.Range.prototype.getClientRects = () => [];
 const hooks = registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === "@/i18n/navigation")
+      return { url: 'data:text/javascript,export const usePathname=()=>"/";', shortCircuit: true };
     if (specifier === "next-intl")
       return {
         url: 'data:text/javascript,export const useTranslations=()=>key=>key;export const useLocale=()=>"en";',
@@ -161,6 +163,15 @@ describe("Anchor editing", () => {
         });
         assert.match(content, /highlight.*pink/);
         assert.ok(document.querySelector('button.ql-list[value="unchecked"]'));
+        await act(async () => {
+          quill().setSelection(0, 3, "silent");
+          button("anchor.tools.italic").click();
+        });
+        assert.equal(quill().getFormat(0, 3).italic, true);
+        await act(async () => button("anchor.tools.undo").click());
+        assert.equal(quill().getFormat(0, 3).italic, undefined);
+        await act(async () => button("anchor.tools.redo").click());
+        assert.equal(quill().getFormat(0, 3).italic, true);
       },
     );
   });

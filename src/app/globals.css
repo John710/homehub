@@ -394,3 +394,127 @@ body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
 .hh-anchor-editor mark[data-hl="purple"] {
   background-color: #c2a0df;
 }
+
+/* Anchor's compact toolbar uses the same Lucide silhouettes and grouping as Anchor. */
+.hh-anchor-toolbar {
+  position: relative;
+  flex-shrink: 0;
+  height: 36px;
+  border: 1px solid var(--color-base-300);
+  border-radius: 14px;
+  background: var(--color-base-200);
+  color: #647084;
+}
+.dark .hh-anchor-toolbar {
+  background: #191b1d;
+  border-color: #2b2d32;
+  color: #9aa7b8;
+}
+.hh-anchor-toolbar-row {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 4px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hh-anchor-toolbar-row::-webkit-scrollbar {
+  display: none;
+}
+.hh-anchor-toolbar-row > span {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.hh-anchor-tool {
+  display: inline-flex;
+  position: relative;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.hh-anchor-tool svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+.hh-anchor-tool:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.hh-anchor-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.hh-anchor-tool:hover:not(:disabled),
+.hh-anchor-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.hh-anchor-toolbar-row > .hh-anchor-divider {
+  flex-shrink: 0;
+  border: 0;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+.hh-anchor-highlight {
+  display: inline-flex;
+}
+.hh-anchor-highlight-menu {
+  width: 20px;
+}
+.hh-anchor-highlight-menu svg {
+  width: 10px;
+  height: 10px;
+}
+.hh-anchor-highlight-swatch {
+  position: absolute;
+  width: 12px;
+  height: 3px;
+  bottom: 3px;
+  border-radius: 1px;
+}
+.hh-anchor-palette {
+  position: absolute;
+  top: 40px;
+  left: clamp(0px, 180px, calc(100% - 208px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-base-300);
+  border-radius: 10px;
+  background: var(--color-base-100);
+  box-shadow: 0 4px 12px #0003;
+  z-index: 40;
+}
+.hh-anchor-color {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.hh-anchor-color[aria-pressed="true"] {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 2px;
+}
+.hh-anchor-editor.ql-container.ql-snow {
+  border-color: var(--color-base-300);
+  font-family: inherit;
+}
+.hh-anchor-editor .ql-editor {
+  color: var(--color-base-content);
+}
+.hh-anchor-editor .ql-editor.ql-blank::before {
+  color: color-mix(in oklch, var(--color-base-content) 55%, transparent);
+  font-style: normal;
+}

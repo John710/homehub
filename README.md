@@ -26,6 +26,8 @@ uses one visibility-aware polling loop; a delayed manual result is reported afte
 Unused Markdown/Tiptap dependencies and built-in speedtest code are removed; runtime SQLite
 staging includes only the native binding for the image platform.
 
+The Anchor toolbar follows the compact icon layout of Anchor; its empty-note hint follows the active theme. Speed history uses smooth curves without altering measured values.
+
 ## Screenshots
 
 <table>

@@ -811,7 +811,10 @@
       "quote": "Quote",
       "code": "Code block",
       "link": "Link",
-      "attachment": "Attach image"
+      "attachment": "Attach image",
+      "toolbar": "Note formatting",
+      "highlightColors": "Highlight colors",
+      "invalidLink": "Use an http:// or https:// link."
     }
   },
   "noteAdd": {
