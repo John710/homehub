@@ -41,16 +41,37 @@ function isAllowedUrl(href: string): boolean {
 }
 
 /** Inline markup — anything unrecognised stays plain text. */
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(text: string, keyPrefix: string, depth = 0): ReactNode[] {
+  if (depth >= 16) return [text];
   const nodes: ReactNode[] = [];
   const pattern =
-    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue|violet|mint|gray)")?>[^<]+<\/mark>|<span class="tc-(yellow|green|pink|blue|violet|mint|gray)">[^<]+<\/span>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue|violet|mint|gray)")?>|<span class="tc-(yellow|green|pink|blue|violet|mint|gray)">|<u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
   let count = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     if (match.index > last) nodes.push(text.slice(last, match.index));
-    const token = match[0];
+    let token = match[0];
     const key = `${keyPrefix}-${count++}`;
+    const nested = (inner: string) => renderInline(inner, key, depth + 1);
+    if (token.startsWith("<")) {
+      const tag = token.startsWith("<mark") ? "mark" : token.startsWith("<span") ? "span" : "u";
+      const tags = new RegExp(`</?${tag}\\b[^>]*>`, "g");
+      tags.lastIndex = pattern.lastIndex;
+      let level = 1;
+      let close: RegExpExecArray | null = tags.exec(text);
+      while (close) {
+        level += close[0].startsWith("</") ? -1 : 1;
+        if (level === 0) break;
+        close = tags.exec(text);
+      }
+      if (level !== 0 || !close) {
+        nodes.push(token);
+        last = pattern.lastIndex;
+        continue;
+      }
+      token = text.slice(match.index, tags.lastIndex);
+      pattern.lastIndex = tags.lastIndex;
+    }
     if (token.startsWith("![")) {
       const image = token.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
       const src = image?.[2] ?? "";
@@ -69,15 +90,15 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
         nodes.push(token);
       }
     } else if (token.startsWith("**")) {
-      nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+      nodes.push(<strong key={key}>{nested(token.slice(2, -2))}</strong>);
     } else if (token.startsWith("~~")) {
-      nodes.push(<del key={key}>{token.slice(2, -2)}</del>);
+      nodes.push(<del key={key}>{nested(token.slice(2, -2))}</del>);
     } else if (token.startsWith("<mark")) {
       const color = match[2] ?? "yellow";
       const inner = token.replace(/^<mark[^>]*>/, "").replace(/<\/mark>$/, "");
       nodes.push(
         <mark key={key} className={`rounded px-0.5 ${HIGHLIGHT_CLASSES[color]}`}>
-          {inner}
+          {nested(inner)}
         </mark>,
       );
     } else if (token.startsWith("<span")) {
@@ -85,19 +106,19 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       const inner = token.replace(/^<span[^>]*>/, "").replace(/<\/span>$/, "");
       nodes.push(
         <span key={key} className={TEXT_COLOR_CLASSES[color] ?? TEXT_COLOR_CLASSES.yellow}>
-          {inner}
+          {nested(inner)}
         </span>,
       );
     } else if (token.startsWith("<u>")) {
-      nodes.push(<u key={key}>{token.slice(3, -4)}</u>);
+      nodes.push(<u key={key}>{nested(token.slice(3, -4))}</u>);
     } else if (token.startsWith("==")) {
       nodes.push(
         <mark key={key} className={`rounded px-0.5 ${HIGHLIGHT_CLASSES.yellow}`}>
-          {token.slice(2, -2)}
+          {nested(token.slice(2, -2))}
         </mark>,
       );
     } else if (token.startsWith("*")) {
-      nodes.push(<em key={key}>{token.slice(1, -1)}</em>);
+      nodes.push(<em key={key}>{nested(token.slice(1, -1))}</em>);
     } else if (token.startsWith("`")) {
       nodes.push(
         <code key={key} className="rounded bg-base-200 px-1 py-0.5 font-mono text-[0.85em]">

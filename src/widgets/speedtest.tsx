@@ -4,22 +4,22 @@
  * HomeHub — the "Speedtest" widget: measure this server's uplink on demand (or on the
  * configured interval, by the server-side scheduler) and chart the history.
  *
- * The button POSTs /api/speedtest (the measurement runs server-side against Cloudflare's
- * edge, a few seconds); results persist in the widget config server-side, so the history
+ * The button POSTs /api/speedtest (the measurement runs server-side against the configured
+ * provider/node); results persist in the widget config server-side, so the history
  * chart below survives reloads and keeps filling while the panel is closed.
  */
 
 import { Gauge } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import {
+  type StoredSpeedResult,
+  speedHistoryForSelection,
+  speedResultsOf,
+} from "@/lib/speedtest-history";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
-interface SpeedResult {
-  pingMs: number | null;
-  downMbps: number | null;
-  upMbps: number | null;
-  at: number;
-}
+type SpeedResult = StoredSpeedResult;
 
 /**
  * One shared history chart (download/upload/ping together), drawn a bit taller than the
@@ -172,45 +172,22 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
   );
 }
 
-function initialResults(config: Record<string, unknown>): SpeedResult[] {
-  const raw = Array.isArray(config.results) ? config.results : [];
-  const out: SpeedResult[] = [];
-  for (const entry of raw) {
-    if (entry === null || typeof entry !== "object") continue;
-    const row = entry as Record<string, unknown>;
-    if (typeof row.at !== "number") continue;
-    out.push({
-      pingMs: typeof row.pingMs === "number" ? row.pingMs : null,
-      downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
-      upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
-      at: row.at,
-    });
-  }
-  if (out.length > 0) return out;
-  const last = config.lastResult;
-  if (last !== null && typeof last === "object") {
-    const row = last as Record<string, unknown>;
-    if (typeof row.at === "number") {
-      return [
-        {
-          pingMs: typeof row.pingMs === "number" ? row.pingMs : null,
-          downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
-          upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
-          at: row.at,
-        },
-      ];
-    }
-  }
-  return [];
-}
-
 export function SpeedtestWidget({ config, id }: { config: Record<string, unknown>; id?: string }) {
   const t = useTranslations();
   const title =
     typeof config.title === "string" && config.title ? config.title : t("widgetType.speedtest");
   const showTitle = config.showTitle !== false;
 
-  const [results, setResults] = useState<SpeedResult[]>(() => initialResults(config));
+  const [allResults, setResults] = useState<SpeedResult[]>(() => speedResultsOf(config));
+  const selection = {
+    provider: config.provider === "librespeed" ? "librespeed" : "cloudflare",
+    serverId: typeof config.serverId === "string" ? config.serverId : "auto",
+    serverUrl: typeof config.serverUrl === "string" ? config.serverUrl : undefined,
+  };
+  const results = speedHistoryForSelection(allResults, selection);
+  useEffect(() => {
+    setResults(speedResultsOf(config));
+  }, [config]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -220,7 +197,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
       const res = await fetch(`/api/speedtest?widgetId=${encodeURIComponent(id)}`);
       if (!res.ok) return;
       const data = (await res.json()) as { results?: SpeedResult[] };
-      if (Array.isArray(data.results) && data.results.length > 0) setResults(data.results);
+      if (Array.isArray(data.results)) setResults(data.results);
     } catch {
       // The next poll retries.
     }
@@ -229,6 +206,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
   // Scheduled measurements land in the config server-side; pull them in once a minute.
   useEffect(() => {
     if (!id) return;
+    void loadHistory();
     const timer = window.setInterval(() => void loadHistory(), 60_000);
     return () => window.clearInterval(timer);
   }, [id, loadHistory]);
@@ -241,7 +219,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
       const res = await fetch("/api/speedtest", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(id ? { widgetId: id } : {}),
+        body: JSON.stringify(id ? { widgetId: id } : selection),
       });
       const data = (await res.json()) as SpeedResult & {
         results?: SpeedResult[];
@@ -284,6 +262,10 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         showTitle={showTitle}
         onRefresh={loadHistory}
       />
+      <p className="px-1 text-[10px] text-base-content/60">
+        {latest?.serverName ?? (selection.provider === "cloudflare" ? "Cloudflare" : "LibreSpeed")}{" "}
+        · {t("speedtest.fromServer")}
+      </p>
       {/* The value cards always stay on top; the shared history chart sits below them. */}
       <div className="grid grid-cols-3 gap-1.5">
         <StatCard

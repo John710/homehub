@@ -90,6 +90,7 @@ const CODE_KEYS: Record<string, string> = {
   NOT_DOCKER: "notDocker",
   INDEX_UNAVAILABLE: "indexUnavailable",
   CROWDSEC_LOGIN_FAILED: "crowdsecLoginFailed",
+  SPEEDTEST_BUSY: "speedtestBusy",
 };
 
 /**

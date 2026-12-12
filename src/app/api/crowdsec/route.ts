@@ -12,6 +12,7 @@ import {
   fetchCrowdsecDecisionForValue,
   fetchCrowdsecDecisions,
 } from "@/lib/crowdsec";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 /**
  * /api/crowdsec — the CrowdSec widget's data and unban action.
@@ -86,6 +87,8 @@ const postSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

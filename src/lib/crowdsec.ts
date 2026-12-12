@@ -12,6 +12,7 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
+import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { decryptSecret } from "@/lib/crypto";
 import { type GeoInfo, lookupGeo } from "@/lib/geoip";
 import { httpRequest } from "@/lib/http";
@@ -130,7 +131,9 @@ export interface CrowdsecSecret {
 
 /** Pure: "<bouncerKey>" (read-only) or "<bouncerKey>|<machineId>:<machinePassword>". */
 export function parseCrowdsecSecret(secret: string): CrowdsecSecret {
-  const [apiKeyPart = "", credsPart = ""] = secret.split("|");
+  const delimiter = secret.indexOf("|");
+  const apiKeyPart = delimiter < 0 ? secret : secret.slice(0, delimiter);
+  const credsPart = delimiter < 0 ? "" : secret.slice(delimiter + 1);
   const separator = credsPart.indexOf(":");
   return {
     apiKey: apiKeyPart.trim(),
@@ -252,7 +255,7 @@ async function applyGeoEnrichment(decisions: CrowdsecDecision[]): Promise<void> 
 }
 
 async function machineToken(conn: ConnectionRow, creds: CrowdsecSecret): Promise<string> {
-  const cached = tokenCache.get(conn.id);
+  const cached = tokenCache.get(connectionCacheKey(conn));
   if (cached && Date.now() - cached.at < TOKEN_TTL_MS) return cached.token;
   const extra = extraOf(conn);
   const res = await httpRequest(new URL("/v1/watchers/login", conn.baseUrl).toString(), {
@@ -269,7 +272,7 @@ async function machineToken(conn: ConnectionRow, creds: CrowdsecSecret): Promise
   if (res.status >= 400 || !token) {
     throw new Error(`CrowdSec machine login HTTP ${res.status}`);
   }
-  tokenCache.set(conn.id, { token, at: Date.now() });
+  tokenCache.set(connectionCacheKey(conn), { token, at: Date.now() });
   return token;
 }
 
@@ -294,7 +297,7 @@ export async function deleteCrowdsecDecision(
   let res = await attempt(await machineToken(conn, creds));
   if (res.status === 401) {
     // A stale cached token: drop it, log in again and retry once.
-    tokenCache.delete(conn.id);
+    tokenCache.delete(connectionCacheKey(conn));
     res = await attempt(await machineToken(conn, creds));
   }
   if (res.status >= 400) {

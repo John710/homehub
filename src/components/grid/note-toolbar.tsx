@@ -96,6 +96,8 @@ export function MarkdownToolbar({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
+  const currentValueRef = useRef(value);
+  currentValueRef.current = value;
   const pastRef = useRef<HistoryEntry[]>([]);
   const futureRef = useRef<HistoryEntry[]>([]);
   const applyingRef = useRef(false);
@@ -120,16 +122,17 @@ export function MarkdownToolbar({
 
   function selection(): { start: number; end: number } {
     const ta = getTextarea();
-    const start = ta?.selectionStart ?? value.length;
+    const start = ta?.selectionStart ?? currentValueRef.current.length;
     return { start, end: ta?.selectionEnd ?? start };
   }
 
   function commit(next: string, start: number, end: number) {
     const { start: selStart, end: selEnd } = selection();
-    pastRef.current.push({ value, start: selStart, end: selEnd });
+    pastRef.current.push({ value: currentValueRef.current, start: selStart, end: selEnd });
     if (pastRef.current.length > 100) pastRef.current.shift();
     futureRef.current = [];
     applyingRef.current = true;
+    currentValueRef.current = next;
     onChange(next);
     requestAnimationFrame(() => {
       const ta = getTextarea();
@@ -141,6 +144,7 @@ export function MarkdownToolbar({
 
   function applyEntry(entry: HistoryEntry) {
     applyingRef.current = true;
+    currentValueRef.current = entry.value;
     onChange(entry.value);
     requestAnimationFrame(() => {
       const ta = getTextarea();
@@ -262,10 +266,11 @@ export function MarkdownToolbar({
       const res = await fetch("/api/uploads", { method: "POST", body: form });
       const data = (await res.json()) as { url?: string };
       if (!res.ok || !data.url) throw new Error("upload failed");
+      const current = currentValueRef.current;
       const { start, end } = selection();
-      const alt = value.slice(start, end) || t("noteToolbar.imageAlt");
+      const alt = current.slice(start, end) || t("noteToolbar.imageAlt");
       const inserted = `![${alt}](${data.url})`;
-      const next = value.slice(0, start) + inserted + value.slice(end);
+      const next = current.slice(0, start) + inserted + current.slice(end);
       commit(next, start + inserted.length, start + inserted.length);
     } catch {
       setUploadError(true);

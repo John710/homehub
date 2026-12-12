@@ -6,10 +6,20 @@ import { isUniqueViolation } from "@/db/helpers";
 import { notificationState } from "@/db/schema";
 import { stateKey } from "@/lib/state-key";
 
-export async function acquireDbLock(resource: string): Promise<() => Promise<void>> {
+export class DbLockBusyError extends Error {
+  constructor() {
+    super("Resource is busy; retry the request");
+    this.name = "DbLockBusyError";
+  }
+}
+
+export async function acquireDbLock(
+  resource: string,
+  waitMs = 15_000,
+): Promise<() => Promise<void>> {
   const key = stateKey(`lock:${resource}`);
   const token = randomUUID();
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + waitMs;
   for (;;) {
     try {
       await db
@@ -33,7 +43,7 @@ export async function acquireDbLock(resource: string): Promise<() => Promise<voi
       .where(eq(notificationState.stateKey, key))
       .limit(1);
     if (row?.token === token) break;
-    if (Date.now() >= deadline) throw new Error("Resource is busy; retry the request");
+    if (Date.now() >= deadline) throw new DbLockBusyError();
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const owned = and(eq(notificationState.stateKey, key), eq(notificationState.valueJson, token));

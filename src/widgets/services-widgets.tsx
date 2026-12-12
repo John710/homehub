@@ -9,7 +9,7 @@
 
 import { Archive, Database, Globe, ShieldAlert, ShieldOff, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
 import { WidgetCaption } from "@/widgets/widget-caption";
@@ -18,22 +18,36 @@ import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 function useServiceData<T>(url: string | null, pollMs: number) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
+  const pending = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    const current = ++generation.current;
+    pending.current?.abort();
     if (!url) return;
+    const controller = new AbortController();
+    pending.current = controller;
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: controller.signal });
       const json = (await res.json()) as T & { message?: string };
       if (!res.ok) throw new Error(json.message ?? "error");
+      if (current !== generation.current || controller.signal.aborted) return;
       setData(json);
       setError(null);
     } catch (err) {
+      if (current !== generation.current || controller.signal.aborted) return;
       setError((err as Error).message);
     }
   }, [url]);
   useEffect(() => {
+    setData(null);
+    setError(null);
     void load();
     const id = window.setInterval(() => void load(), pollMs);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      generation.current++;
+      pending.current?.abort();
+    };
   }, [load, pollMs]);
   return { data, error, load };
 }
@@ -103,6 +117,11 @@ function Frame({
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
+      {error && (
+        <p role="alert" className="px-2 text-error text-xs">
+          {error}
+        </p>
+      )}
       {emptyText ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
           {emptyText}
@@ -441,7 +460,6 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     : null;
   const { data, error, load } = useServiceData<CrowdsecData>(url, 30_000);
   const decisions = data?.decisions ?? [];
-  const bans = decisions.filter((d) => d.type === "ban").length;
   // Distinct source countries across the whole decision list (from the geo lookup).
   const countryCounts = new Map<string, number>();
   for (const d of decisions) {

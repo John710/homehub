@@ -153,7 +153,7 @@ describe("normalizeProxmoxResources", () => {
 });
 
 describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
-  it("strips providers and reads tls/health from traefik representations", () => {
+  it("preserves providers and reads tls/health from traefik representations", () => {
     const routers = normalizeTraefikRouters([
       {
         name: "api@docker",
@@ -164,7 +164,7 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       },
       { name: "old@file", status: "disabled", entryPoints: [], service: "old@file" },
     ]);
-    assert.equal(routers[0].name, "api");
+    assert.equal(routers[0].name, "api@docker");
     assert.equal(routers[0].tls, true);
     assert.equal(routers[1].tls, false);
     const services = normalizeTraefikServices([
@@ -175,7 +175,9 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
         serverStatus: { "10.0.0.1:8080": "UP", "10.0.0.2:8080": "DOWN" },
       },
     ]);
-    assert.deepEqual(services, [{ name: "api", status: "enabled", serversUp: 1, serversTotal: 2 }]);
+    assert.deepEqual(services, [
+      { name: "api@docker", status: "enabled", serversUp: 1, serversTotal: 2 },
+    ]);
   });
 
   it("reads crowdsec stream decisions with their ids", () => {

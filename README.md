@@ -48,6 +48,10 @@
   speedtest (scheduled uplink measurements with a history chart), immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
+- Speedtest runs from the HomeHub server. Choose Cloudflare (automatic edge routing) or
+  LibreSpeed (lowest-latency reachable node, a fixed public node, or your own PHP backend URL).
+  The selected node is stored with each result; charts and averages compare one node at a time.
+  Manual and scheduled measurements share a single uplink lock to avoid distorting each other.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration packs (finapp, familee) on a single contract.

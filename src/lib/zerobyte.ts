@@ -243,7 +243,7 @@ export async function fetchZerobyte(conn: ConnectionRow): Promise<{
   };
   const [reposRaw, backupsRaw] = await Promise.all([
     get("/api/v1/repositories"),
-    get("/api/v1/backups").catch(() => []),
+    get("/api/v1/backups"),
   ]);
   const repositories = normalizeRepositories(reposRaw);
   const backups = normalizeBackups(backupsRaw);

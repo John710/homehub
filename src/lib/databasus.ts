@@ -8,6 +8,7 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
+import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
 
@@ -169,7 +170,7 @@ async function apiGet(conn: ConnectionRow, path: string, cookieHeader: string): 
     insecureTls: extra.allowInsecureTls === true,
   });
   if (res.status === 401) {
-    sessionCache.delete(conn.id);
+    sessionCache.delete(connectionCacheKey(conn));
     throw new Error(`Databasus HTTP 401 ${path}`);
   }
   if (res.status >= 400) {
@@ -183,7 +184,7 @@ async function sessionCookie(conn: ConnectionRow, secret: string): Promise<strin
   if (!secret.includes(":")) {
     return `databasus_session=${secret};`;
   }
-  const cached = sessionCache.get(conn.id);
+  const cached = sessionCache.get(connectionCacheKey(conn));
   if (cached && Date.now() - cached.at < SESSION_TTL_MS) return cached.cookie;
   const separator = secret.indexOf(":");
   const extra = extraOf(conn);
@@ -201,7 +202,7 @@ async function sessionCookie(conn: ConnectionRow, secret: string): Promise<strin
   if (res.status >= 400 || !cookie) {
     throw new Error(`Databasus sign-in HTTP ${res.status}`);
   }
-  sessionCache.set(conn.id, { cookie, at: Date.now() });
+  sessionCache.set(connectionCacheKey(conn), { cookie, at: Date.now() });
   return cookie;
 }
 
@@ -223,7 +224,7 @@ export async function fetchDatabasus(conn: ConnectionRow): Promise<{
     } catch (err) {
       // A stale cached sign-in session: wipe it and sign in once more.
       if (secret.includes(":") && err instanceof Error && err.message.includes("401")) {
-        sessionCache.delete(conn.id);
+        sessionCache.delete(connectionCacheKey(conn));
         cookie = await sessionCookie(conn, secret);
         return apiGet(conn, path, cookie);
       }

@@ -52,6 +52,7 @@
     "daisyui": "5.8.3",
     "drizzle-kit": "0.31.11",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "esbuild": "0.28.2"
   }
 }

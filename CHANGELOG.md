@@ -5,6 +5,18 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Speedtest providers and nodes**: choose Cloudflare or LibreSpeed, with automatic
+  latency-based selection, a fixed public node, or a custom LibreSpeed PHP backend.
+  History retains provider/node metadata and charts compare the same node; manual
+  and scheduled transfers share an uplink lease. Invalid requests are rejected before
+  measurement, and concurrent history/config changes preserve stored results.
+- **Service and note audit fixes**: bind Databasus sessions and CrowdSec JWTs to
+  connection credentials/URL, preserve pipes in CrowdSec machine passwords, apply
+  configured Traefik authentication and retain provider-qualified resource names.
+  Surface Zerobyte API failures and errors alongside stale widget data, cancel obsolete
+  widget requests, and check mutation origins. Nested note formatting renders recursively,
+  and image uploads preserve text typed while the upload was in progress.
+
 - **Note editor, speedtest and service widgets**: the note editor starts in rendered
   preview with a code/visual toggle, its toolbar sits above the field (the "Текст"
   label is gone) with solid highlight colours (three more added) and image insertion

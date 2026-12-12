@@ -11,9 +11,43 @@ export interface StoredSpeedResult {
   downMbps: number | null;
   upMbps: number | null;
   at: number;
+  provider?: "cloudflare" | "librespeed";
+  serverId?: string;
+  serverName?: string;
+  serverUrl?: string;
 }
 
 export const SPEED_HISTORY_MAX = 50;
+
+/** Graphs and averages compare one provider and one actual node, including custom backend paths. */
+export function speedHistoryForSelection(
+  history: StoredSpeedResult[],
+  selection: { provider?: string; serverId?: string; serverUrl?: string },
+): StoredSpeedResult[] {
+  const provider = selection.provider ?? "cloudflare";
+  const normalized = (value: string) => {
+    try {
+      return new URL(`${value.replace(/\/$/, "")}/`).toString();
+    } catch {
+      return value;
+    }
+  };
+  const matching = history.filter((row) => {
+    if ((row.provider ?? "cloudflare") !== provider) return false;
+    if (provider !== "librespeed" || !selection.serverId || selection.serverId === "auto")
+      return true;
+    if (row.serverId !== selection.serverId) return false;
+    return (
+      selection.serverId !== "custom" ||
+      normalized(row.serverUrl ?? "") === normalized(selection.serverUrl ?? "")
+    );
+  });
+  const latest = matching.at(-1);
+  if (!latest) return [];
+  const identity = (row: StoredSpeedResult) =>
+    `${row.provider ?? "cloudflare"}|${row.serverId ?? "auto"}|${normalized(row.serverUrl ?? "https://speed.cloudflare.com/")}`;
+  return matching.filter((row) => identity(row) === identity(latest));
+}
 
 /** The stored history of a speedtest widget config (results, with the legacy lastResult). */
 export function speedResultsOf(config: Record<string, unknown>): StoredSpeedResult[] {
@@ -30,6 +64,12 @@ export function speedResultsOf(config: Record<string, unknown>): StoredSpeedResu
         downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
         upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
         at,
+        ...(row.provider === "cloudflare" || row.provider === "librespeed"
+          ? { provider: row.provider }
+          : {}),
+        ...(typeof row.serverId === "string" ? { serverId: row.serverId } : {}),
+        ...(typeof row.serverName === "string" ? { serverName: row.serverName } : {}),
+        ...(typeof row.serverUrl === "string" ? { serverUrl: row.serverUrl } : {}),
       });
     }
     if (out.length > 0) return out.slice(-SPEED_HISTORY_MAX);
@@ -44,6 +84,12 @@ export function speedResultsOf(config: Record<string, unknown>): StoredSpeedResu
           downMbps: typeof row.downMbps === "number" ? row.downMbps : null,
           upMbps: typeof row.upMbps === "number" ? row.upMbps : null,
           at: row.at,
+          ...(row.provider === "cloudflare" || row.provider === "librespeed"
+            ? { provider: row.provider }
+            : {}),
+          ...(typeof row.serverId === "string" ? { serverId: row.serverId } : {}),
+          ...(typeof row.serverName === "string" ? { serverName: row.serverName } : {}),
+          ...(typeof row.serverUrl === "string" ? { serverUrl: row.serverUrl } : {}),
         },
       ];
     }

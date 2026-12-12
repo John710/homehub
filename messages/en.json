@@ -1091,7 +1091,17 @@
     "int60": "Every hour",
     "int360": "Every 6 hours",
     "int1440": "Once a day",
-    "hint": "The measurement runs from this server to the nearest Cloudflare edge — no connection needed."
+    "hint": "Choose the measurement provider and node. History and averages compare the same actual node.",
+    "provider": "Measurement provider",
+    "server": "Test server",
+    "autoServer": "Automatic — lowest reachable latency",
+    "customServer": "Custom LibreSpeed node",
+    "serverUrl": "LibreSpeed backend URL",
+    "savedServer": "Saved server {id}",
+    "catalogueError": "Could not load the server list.",
+    "retry": "Retry",
+    "cloudflareRouting": "Cloudflare chooses its edge through network routing; a city cannot be pinned.",
+    "fromServer": "Measured from the HomeHub server"
   },
   "traefik": {
     "noConnection": "Add a Traefik connection under Settings → Connections.",
@@ -1225,7 +1235,8 @@
     "startPage": "The start page cannot be changed",
     "notDocker": "Connection is not a Docker connection",
     "indexUnavailable": "Icon index is unavailable",
-    "crowdsecLoginFailed": "The CrowdSec machine login was rejected — check the machine login and password in the connection"
+    "crowdsecLoginFailed": "The CrowdSec machine login was rejected — check the machine login and password in the connection",
+    "speedtestBusy": "Another speed measurement is already running. Try again shortly."
   },
   "notFound": {
     "message": "Page not found.",

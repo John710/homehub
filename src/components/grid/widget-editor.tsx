@@ -26,6 +26,7 @@ import {
 import { NoteWidget } from "@/widgets/note";
 import type { ConnectionOption } from "./grid-board";
 import { MarkdownToolbar } from "./note-toolbar";
+import { SpeedtestFields } from "./speedtest-fields";
 
 const inputClass = "input w-full";
 const textareaClass = "textarea w-full";
@@ -121,7 +122,7 @@ export function WidgetEditor({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
     <div
-      className="widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="hh-editor-backdrop widget-no-drag fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) void requestClose();
       }}
@@ -371,6 +372,9 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "speedtest":
       return {
+        provider: get("provider") || "cloudflare",
+        serverId: get("serverId") || "auto",
+        serverUrl: get("serverUrl"),
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
         intervalMinutes:
@@ -729,6 +733,9 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         results = undefined;
       }
       return {
+        provider: form.provider || "cloudflare",
+        serverId: form.serverId || "auto",
+        serverUrl: optional(form.serverUrl),
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
         intervalMinutes: Math.min(10080, Math.max(0, Number(form.intervalMinutes) || 0)),
@@ -1743,6 +1750,7 @@ function Fields({
       return (
         <>
           <p className="text-base-content/60 text-xs">{t("speedtest.hint")}</p>
+          <SpeedtestFields form={form} set={set} />
           <label className={labelClass}>
             <span className="text-base-content/60">{t("speedtest.interval")}</span>
             <select

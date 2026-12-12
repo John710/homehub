@@ -1,83 +1,94 @@
-/**
- * HomeHub — an internet speed measurement against Cloudflare's edge, run server-side.
- *
- * The endpoints are the ones Cloudflare's own speedtest engine uses (`__down?bytes=N`
- * returns N bytes, `__up` accepts a payload of zeros): latency is the median of tiny
- * requests, throughput is measured adaptively — a 1 MB probe sizes a ~1.5 s follow-up
- * transfer per direction. No account or key is involved; the measurement runs from the
- * panel's own network position, which is exactly the home link it reports on.
- */
-
+/** Bounded HTTP measurements share one uplink lease across manual jobs and schedulers. */
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { widget } from "@/db/schema";
+import { acquireDbLock, withDbLock } from "@/lib/db-lock";
 import { httpRequest } from "@/lib/http";
+import { type SpeedSelection, speedSelectionSchema } from "@/lib/speedtest-config";
 import { SPEED_HISTORY_MAX, type StoredSpeedResult, speedResultsOf } from "@/lib/speedtest-history";
+import { probeSpeedServer, resolveSpeedServer, type SpeedServer } from "@/lib/speedtest-providers";
 
-export interface SpeedtestResult {
-  pingMs: number | null;
-  downMbps: number | null;
-  upMbps: number | null;
-  provider: "cloudflare";
-  at: number;
+export interface SpeedtestResult extends StoredSpeedResult {
+  provider: "cloudflare" | "librespeed";
+  serverId: string;
+  serverName: string;
+  serverUrl: string;
 }
+const MIB = 1024 * 1024;
+const MAX_TRANSFER_BYTES = 50 * MIB;
 
-const BASE = "https://speed.cloudflare.com";
-const MAX_TRANSFER_BYTES = 50_000_000;
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
-}
-
-async function timedBytes(url: string, body?: string): Promise<{ bytes: number; ms: number }> {
-  const started = Date.now();
-  const res = await httpRequest(url, {
-    method: body ? "POST" : "GET",
-    body,
-    timeoutMs: 30_000,
-    maxBytes: Math.max(1024 * 1024, body ? 1024 * 1024 : MAX_TRANSFER_BYTES + 1024),
-  });
-  if (res.status >= 400) {
-    throw new Error(`speedtest endpoint HTTP ${res.status}`);
+async function measureDirection(
+  server: SpeedServer,
+  provider: string,
+  upload: boolean,
+): Promise<number> {
+  async function stage(bytes: number) {
+    const url = new URL(upload ? server.uploadUrl : server.downloadUrl);
+    url.searchParams.set("r", String(Date.now()));
+    if (!upload)
+      url.searchParams.set(
+        provider === "librespeed" ? "ckSize" : "bytes",
+        String(provider === "librespeed" ? Math.ceil(bytes / MIB) : bytes),
+      );
+    const payload = upload ? randomBytes(bytes) : undefined;
+    const start = performance.now();
+    const res = await httpRequest(url.toString(), {
+      method: upload ? "POST" : "GET",
+      body: payload,
+      headers: {
+        "content-type": "application/octet-stream",
+        "accept-encoding": "identity",
+        "cache-control": "no-cache",
+      },
+      timeoutMs: 30_000,
+      maxBytes: upload ? MIB : MAX_TRANSFER_BYTES + 1024,
+      maxRedirects: 0,
+    });
+    if (
+      res.status < 200 ||
+      res.status >= 300 ||
+      (res.body.length > 0 && res.headers.get("content-type")?.includes("text/html"))
+    )
+      throw new Error("Invalid speed measurement response");
+    if (!upload && res.body.length < bytes * 0.9)
+      throw new Error("Speed server returned too little measurement data");
+    return (
+      ((upload ? bytes : res.body.length) * 8) / Math.max((performance.now() - start) / 1000, 0.001)
+    );
   }
-  return { bytes: body ? Buffer.byteLength(body) : res.body.length, ms: Date.now() - started };
+  const first = await stage(MIB);
+  const sized = Math.min(
+    MAX_TRANSFER_BYTES,
+    Math.max(MIB, Math.ceil(((first / 8) * 1.5) / MIB) * MIB),
+  );
+  return sized === MIB ? first : stage(sized);
 }
 
-/** One throughput stage: bits per second over a transfer of `bytes`. */
-async function stage(url: string, bytes: number, body?: string): Promise<number> {
-  const { bytes: transferred, ms } = await timedBytes(url, body);
-  return (transferred * 8) / Math.max(ms / 1000, 0.001);
-}
-
-/** Probe small, then size a ~1.5 s transfer from the estimate and measure that. */
-async function measureDirection(kind: "down" | "up"): Promise<number> {
-  const url = kind === "down" ? (n: number) => `${BASE}/__down?bytes=${n}` : () => `${BASE}/__up`;
-  const bodyFor = (n: number) => (kind === "up" ? "0".repeat(n) : undefined);
-  const first = await stage(url(1_000_000), 1_000_000, bodyFor(1_000_000));
-  const sized = Math.round((first / 8) * 1.5);
-  const bytes = Math.min(MAX_TRANSFER_BYTES, Math.max(1_000_000, sized));
-  if (bytes === 1_000_000) return first;
-  return stage(url(bytes), bytes, bodyFor(bytes));
-}
-
-/** A full measurement: latency median, then download and upload throughput. */
-export async function measureSpeed(): Promise<SpeedtestResult> {
-  const pings: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    const { ms } = await timedBytes(`${BASE}/__down?bytes=0`);
-    pings.push(ms);
+export async function measureSpeed(config: SpeedSelection = {}): Promise<SpeedtestResult> {
+  const selection = speedSelectionSchema.parse(config);
+  const release = await acquireDbLock("speedtest-uplink", 0);
+  try {
+    const provider = selection.provider ?? "cloudflare";
+    const server = await resolveSpeedServer(selection);
+    const pings: number[] = [];
+    for (let i = 0; i < 3; i++) pings.push(await probeSpeedServer(server));
+    pings.sort((a, b) => a - b);
+    const downMbps = (await measureDirection(server, provider, false)) / 1_000_000;
+    const upMbps = (await measureDirection(server, provider, true)) / 1_000_000;
+    return {
+      pingMs: pings[1],
+      downMbps,
+      upMbps,
+      provider,
+      serverId: server.id,
+      serverName: server.name,
+      serverUrl: server.url,
+      at: Date.now(),
+    };
+  } finally {
+    await release();
   }
-  const downBps = await measureDirection("down");
-  const upBps = await measureDirection("up");
-  return {
-    pingMs: median(pings),
-    downMbps: downBps / 1_000_000,
-    upMbps: upBps / 1_000_000,
-    provider: "cloudflare",
-    at: Date.now(),
-  };
 }
 
 // ── History in the widget config + the scheduled runner ───────────────────────────────────────
@@ -88,32 +99,38 @@ export async function appendSpeedResult(
   widgetId: string,
   result: SpeedtestResult,
 ): Promise<StoredSpeedResult[]> {
-  const [row] = await db
-    .select({ configJson: widget.configJson })
-    .from(widget)
-    .where(eq(widget.id, widgetId))
-    .limit(1);
-  if (!row) return [];
-  let config: Record<string, unknown> = {};
-  try {
-    config = JSON.parse(row.configJson || "{}") as Record<string, unknown>;
-  } catch {
-    config = {};
-  }
-  const entry: StoredSpeedResult = {
-    pingMs: result.pingMs,
-    downMbps: result.downMbps,
-    upMbps: result.upMbps,
-    at: result.at,
-  };
-  const results = [...speedResultsOf(config), entry].slice(-SPEED_HISTORY_MAX);
-  config.results = results;
-  config.lastResult = entry;
-  await db
-    .update(widget)
-    .set({ configJson: JSON.stringify(config), updatedAt: new Date() })
-    .where(eq(widget.id, widgetId));
-  return results;
+  return withDbLock(`widget-config:${widgetId}`, async () => {
+    const [row] = await db
+      .select({ configJson: widget.configJson })
+      .from(widget)
+      .where(eq(widget.id, widgetId))
+      .limit(1);
+    if (!row) return [];
+    let config: Record<string, unknown> = {};
+    try {
+      config = JSON.parse(row.configJson || "{}") as Record<string, unknown>;
+    } catch {
+      config = {};
+    }
+    const entry: StoredSpeedResult = {
+      pingMs: result.pingMs,
+      downMbps: result.downMbps,
+      upMbps: result.upMbps,
+      at: result.at,
+      provider: result.provider,
+      serverId: result.serverId,
+      serverName: result.serverName,
+      serverUrl: result.serverUrl,
+    };
+    const results = [...speedResultsOf(config), entry].slice(-SPEED_HISTORY_MAX);
+    config.results = results;
+    config.lastResult = entry;
+    await db
+      .update(widget)
+      .set({ configJson: JSON.stringify(config), updatedAt: new Date() })
+      .where(eq(widget.id, widgetId));
+    return results;
+  });
 }
 
 let scheduledRunning = false;
@@ -140,7 +157,7 @@ export async function runScheduledSpeedtests(): Promise<void> {
       const lastAt = results[results.length - 1]?.at ?? 0;
       if (Date.now() - lastAt < interval * 60_000) continue;
       try {
-        const result = await measureSpeed();
+        const result = await measureSpeed(speedSelectionSchema.parse(config));
         await appendSpeedResult(row.id, result);
       } catch {
         // The next tick retries.

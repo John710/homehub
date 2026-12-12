@@ -7,6 +7,8 @@
  */
 
 import type { integrationConnection } from "@/db/schema";
+import { type AuthType, buildAuth } from "@/lib/connections";
+import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
 import { safeJson } from "@/lib/tenant";
 
@@ -48,18 +50,13 @@ function strOf(row: Record<string, unknown>, ...keys: string[]): string {
   return "";
 }
 
-/** "name@provider" → "name". */
-function bareName(value: string): string {
-  return value.split("@")[0] ?? value;
-}
-
 /** Pure: /api/http/routers representations. */
 export function normalizeTraefikRouters(raw: unknown): TraefikRouter[] {
   if (!Array.isArray(raw)) return [];
   const out: TraefikRouter[] = [];
   for (const entry of raw) {
     const row = recordOf(entry);
-    const name = bareName(strOf(row, "name"));
+    const name = strOf(row, "name");
     if (!name) continue;
     const entryPoints = Array.isArray(row.entryPoints)
       ? row.entryPoints.filter((p): p is string => typeof p === "string")
@@ -68,7 +65,7 @@ export function normalizeTraefikRouters(raw: unknown): TraefikRouter[] {
       name,
       status: strOf(row, "status"),
       entryPoints,
-      service: bareName(strOf(row, "service")),
+      service: strOf(row, "service"),
       tls: row.tls !== null && typeof row.tls === "object",
       error: strOf(row, "error"),
     });
@@ -82,7 +79,7 @@ export function normalizeTraefikServices(raw: unknown): TraefikService[] {
   const out: TraefikService[] = [];
   for (const entry of raw) {
     const row = recordOf(entry);
-    const name = bareName(strOf(row, "name"));
+    const name = strOf(row, "name");
     if (!name) continue;
     const serverStatus = recordOf(row.serverStatus);
     const values = Object.values(serverStatus).filter((v): v is string => typeof v === "string");
@@ -107,7 +104,15 @@ function target(conn: ConnectionRow, path: string): string {
 
 async function getJson(conn: ConnectionRow, path: string): Promise<unknown> {
   const extra = safeJson(conn.extraJson);
-  const res = await httpRequest(target(conn, path), {
+  const built = buildAuth(
+    conn.authType as AuthType,
+    conn.secretBlob ? decryptSecret(conn.secretBlob) : null,
+    extra,
+    target(conn, path),
+    conn.baseUrl,
+  );
+  const res = await httpRequest(built.url, {
+    headers: built.headers,
     timeoutMs: 10000,
     maxBytes: 4 * 1024 * 1024,
     insecureTls: extra.allowInsecureTls === true,
