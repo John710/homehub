@@ -664,6 +664,11 @@
         "description": "DNS filtering and ad blocking",
         "secretLabel": "Password",
         "secretHelp": "The AdGuard Home web UI login and password (set at first setup). The login goes into the connection's username field, the password here. On a Raspberry Pi the address is usually http://<ip>:3000."
+      },
+      "anchor": {
+        "description": "Notes",
+        "secretLabel": "API token or email:password",
+        "secretHelp": "Anchor → Settings → API token → generate a token (full access if the create-note widget should work) and paste it here. Or email:password joined with a colon."
       }
     },
     "packs": {
@@ -770,50 +775,20 @@
     "groupCameras": "Cameras",
     "groupVacuum": "Vacuums"
   },
-  "note": {
-    "markdownHint": "Light markdown is supported: **bold**, *italic*, `code`, [link](https://example.com), lists with “- ” and headings with “# ”."
+  "anchor": {
+    "noConnection": "Add an Anchor connection under Settings → Connections.",
+    "addConnectionHint": "No Anchor connection yet — add one in the connection settings (the service's internal address, e.g. http://anchor:3000).",
+    "pickNote": "Note",
+    "noNotes": "The Anchor user has no notes yet.",
+    "notesUnavailable": "Could not load the note list.",
+    "empty": "This note has no text yet."
   },
-  "noteToolbar": {
-    "undo": "Undo",
-    "redo": "Redo",
-    "bold": "Bold",
-    "italic": "Italic",
-    "underline": "Underline",
-    "strike": "Strikethrough",
-    "highlight": "Highlight",
-    "textColor": "Text color",
-    "hlYellow": "Yellow",
-    "hlGreen": "Green",
-    "hlPink": "Pink",
-    "hlBlue": "Blue",
-    "h1": "Heading 1",
-    "h2": "Heading 2",
-    "h3": "Heading 3",
-    "ul": "Bulleted list",
-    "ol": "Numbered list",
-    "checklist": "Checklist",
-    "indent": "Increase indent",
-    "outdent": "Decrease indent",
-    "quote": "Quote",
-    "code": "Code",
-    "link": "Link",
-    "image": "Image",
-    "linkText": "text",
-    "imageAlt": "image",
-    "textPlaceholder": "text",
-    "codePlaceholder": "code",
-    "hlViolet": "Violet",
-    "hlMint": "Mint",
-    "hlGray": "Gray",
-    "imageFromLink": "From URL",
-    "imageUpload": "Upload from computer",
-    "imageUploadFailed": "Failed to upload the image",
-    "viewCode": "Code",
-    "viewPreview": "Preview",
-    "url": "Link or image URL",
-    "bulletList": "Bullet list",
-    "orderedList": "Numbered list",
-    "uploadImage": "Upload image"
+  "noteAdd": {
+    "titlePlaceholder": "Title",
+    "bodyPlaceholder": "Text of the new note…",
+    "create": "Create in Anchor",
+    "creating": "Creating…",
+    "created": "Note created in Anchor."
   },
   "checklist": {
     "add": "Add item",
@@ -941,6 +916,8 @@
   "widgetType": {
     "link": "Link",
     "note": "Note",
+    "note-add": "Create note",
+    "notes": "Notes",
     "checklist": "Checklist",
     "clock": "Clock",
     "status": "Status",
@@ -1190,7 +1167,16 @@
     "avgTime": "Avg time",
     "enableProtection": "Enable protection",
     "disableProtection": "Disable protection",
-    "recentBlocked": "Recently blocked"
+    "recentQueries": "Recent queries",
+    "fDomain": "Domain",
+    "fType": "Type",
+    "fClient": "Client",
+    "fTime": "Time",
+    "fAnswer": "Answer",
+    "fUpstream": "Upstream",
+    "catBlocked": "Blocked",
+    "catAllowed": "Allowed",
+    "catRewritten": "Rewritten"
   },
   "link": {
     "empty": "No links",

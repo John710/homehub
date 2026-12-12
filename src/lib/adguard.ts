@@ -27,17 +27,25 @@ export interface AdguardStats {
   avgMs: number | null;
 }
 
+export type AdguardQueryCategory = "blocked" | "allowed" | "rewritten";
+
 export interface AdguardQuery {
   domain: string;
   client: string;
   /** Epoch ms of the query, 0 when unknown. */
   at: number;
+  /** Raw querylog reason ("FilteredBlackList", "NotFiltered", …). */
+  reason: string;
+  category: AdguardQueryCategory;
+  /** Joined answer values ("1.2.3.4, 5.6.7.8"), "" when unknown. */
+  answer: string;
+  upstream: string;
 }
 
 export interface AdguardState {
   status: AdguardStatus;
   stats: AdguardStats;
-  blockedQueries: AdguardQuery[];
+  queries: AdguardQuery[];
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -82,9 +90,9 @@ export function normalizeAdguardStats(raw: unknown): AdguardStats {
 }
 
 /**
- * Pure: GET /control/querylog answer ({data: [...]}) → the blocked-looking entries.
- * Reasons arrive as enum names ("FilteredBlackList", "FilteredBlockedService", …);
- * plain allowed traffic ("NotFiltered"/"Whitelisted") is dropped here.
+ * Pure: GET /control/querylog answer ({data: [...]}) → every entry, newest first,
+ * categorized by reason: Filtered* (except whitelists) is blocked, Rewritten* is
+ * rewritten, everything else (NotFiltered*, whitelisted) is allowed.
  */
 export function normalizeAdguardQueryLog(raw: unknown): AdguardQuery[] {
   const root = recordOf(raw);
@@ -92,16 +100,31 @@ export function normalizeAdguardQueryLog(raw: unknown): AdguardQuery[] {
   const out: AdguardQuery[] = [];
   for (const entry of list) {
     const row = recordOf(entry);
-    const reason = strOf(row, "reason");
-    if (!reason || reason === "NotFiltered" || reason === "Whitelisted") continue;
     const question = recordOf(row.question);
     const domain = strOf(question, "name") || strOf(row, "domain");
     if (!domain) continue;
+    const reason = strOf(row, "reason");
+    const category: AdguardQueryCategory =
+      reason.startsWith("Filtered") && !reason.includes("White")
+        ? "blocked"
+        : reason.startsWith("Rewritten")
+          ? "rewritten"
+          : "allowed";
     const at = Date.parse(strOf(row, "time"));
+    const answer = Array.isArray(row.answer)
+      ? row.answer
+          .map((a) => strOf(recordOf(a), "value"))
+          .filter(Boolean)
+          .join(", ")
+      : "";
     out.push({
       domain,
       client: strOf(row, "client"),
       at: Number.isNaN(at) ? 0 : at,
+      reason,
+      category,
+      answer,
+      upstream: strOf(row, "upstream"),
     });
   }
   out.sort((a, b) => b.at - a.at);
@@ -158,12 +181,12 @@ export async function fetchAdguardState(conn: ConnectionRow): Promise<AdguardSta
   const [statusRaw, statsRaw, logRaw] = await Promise.all([
     getJson(conn, "/control/status"),
     getJson(conn, "/control/stats"),
-    getJson(conn, "/control/querylog", { limit: "20", offset: "0" }).catch(() => ({ data: [] })),
+    getJson(conn, "/control/querylog", { limit: "50", offset: "0" }).catch(() => ({ data: [] })),
   ]);
   return {
     status: normalizeAdguardStatus(statusRaw),
     stats: normalizeAdguardStats(statsRaw),
-    blockedQueries: normalizeAdguardQueryLog(logRaw).slice(0, 15),
+    queries: normalizeAdguardQueryLog(logRaw).slice(0, 50),
   };
 }
 

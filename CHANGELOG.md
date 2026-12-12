@@ -88,6 +88,19 @@ versions — [Semantic Versioning](https://semver.org/).
   safety to its own file), the dead `network-database-probe.mjs` is removed, the
   speedtest history test joins the other speedtest tests, widget-config families share
   grouping/connection-caption assertions, and several small suites are table-driven.
+- **Taller speedtest chart**: the shared history chart is drawn taller with area
+  fills under the throughput lines, a faint grid, latest-point markers and the
+  current values in its legend.
+- **Anchor notes replace the built-in note editor**: notes now live in Anchor (new
+  infra provider, API token or email:password). The picker offers two widgets under
+  one "Notes" card — a note display widget rendering one picked Anchor note's Quill
+  Delta content, and a create-note widget posting straight to Anchor; the old
+  in-config markdown editor, its toolbar and the legacy-markup converter are deleted
+  (existing note widgets need the Anchor connection and note picked in their settings).
+- **AdGuard query log**: the widget now lists the whole recent query log instead of
+  only blocked queries, colouring rows by outcome (blocked red, allowed green,
+  rewritten yellow) with full details (domain, type, client, time, answer, upstream)
+  on hover.
 - **Speedtest Tracker replaces the built-in measurement**: the Speedtest widget no
   longer measures the uplink itself (the Cloudflare/LibreSpeed engines, the stored
   history and the scheduled runner are gone); it reads results from a Speedtest

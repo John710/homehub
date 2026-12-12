@@ -37,30 +37,37 @@ function HistoryChart({
   const height = 30;
   const fmtMbps = (v: number | null) =>
     v === null ? "—" : v >= 100 ? `${Math.round(v)} Mbps` : `${v.toFixed(1)} Mbps`;
+  const lastPoint = results[results.length - 1];
   const series = [
     {
       key: "down",
       dotClass: "bg-success",
       strokeClass: "stroke-success",
+      fillClass: "fill-success/10",
       label: labels.download,
       values: results.map((r) => r.downMbps ?? 0),
       format: (r: SpeedResult) => fmtMbps(r.downMbps),
+      latest: lastPoint ? fmtMbps(lastPoint.downMbps) : "—",
     },
     {
       key: "up",
       dotClass: "bg-info",
       strokeClass: "stroke-info",
+      fillClass: "fill-info/10",
       label: labels.upload,
       values: results.map((r) => r.upMbps ?? 0),
       format: (r: SpeedResult) => fmtMbps(r.upMbps),
+      latest: lastPoint ? fmtMbps(lastPoint.upMbps) : "—",
     },
     {
       key: "ping",
       dotClass: "bg-warning",
       strokeClass: "stroke-warning",
+      fillClass: "",
       label: labels.ping,
       values: results.map((r) => r.pingMs ?? 0),
       format: (r: SpeedResult) => (r.pingMs !== null ? `${Math.round(r.pingMs)} ms` : "—"),
+      latest: lastPoint && lastPoint.pingMs !== null ? `${Math.round(lastPoint.pingMs)} ms` : "—",
     },
   ];
   const pointsOf = (values: number[]) => {
@@ -80,54 +87,75 @@ function HistoryChart({
       .join(" ");
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
-      <div className="flex items-center justify-end px-2 pt-1 pb-0.5">
-        <span className="flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
-          {series.map((s) => (
-            <span key={s.key} className="flex items-center gap-1">
-              <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
-              {s.label}
-            </span>
-          ))}
-        </span>
-      </div>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
-      <div
-        className="relative"
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          if (!rect.width || results.length < 2) return;
-          const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-          setHoverIndex(Math.round(ratio * (results.length - 1)));
-        }}
-        onMouseLeave={() => setHoverIndex(null)}
-      >
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          className="block h-10 w-full"
+    <div className="relative">
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
+        <div className="flex items-center justify-end px-2 pt-1 pb-0.5">
+          <span className="flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
+            {series.map((s) => (
+              <span key={s.key} className="flex items-center gap-1">
+                <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
+                {s.label}
+                <span className="font-medium text-base-content/80 tabular-nums">{s.latest}</span>
+              </span>
+            ))}
+          </span>
+        </div>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
+        <div
+          className="relative"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (!rect.width || results.length < 2) return;
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            setHoverIndex(Math.round(ratio * (results.length - 1)));
+          }}
+          onMouseLeave={() => setHoverIndex(null)}
         >
-          {series.map((s) => (
-            <path
-              key={s.key}
-              d={pathOf(s.values)}
-              fill="none"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-              className={s.strokeClass}
-            />
-          ))}
-        </svg>
-        {hoverIndex !== null && hovered && (
-          <>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 w-px bg-base-content/40"
-              style={{ left: `${(hoverIndex / (results.length - 1)) * 100}%` }}
-            />
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="block h-24 w-full"
+          >
+            {[0.25, 0.5, 0.75].map((f) => (
+              <line
+                key={f}
+                x1={0}
+                x2={width}
+                y1={height * f}
+                y2={height * f}
+                className="stroke-base-content/10"
+                strokeWidth={0.5}
+                strokeDasharray="2 2"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
             {series.map((s) => {
-              const point = pointsOf(s.values)[hoverIndex];
+              if (!s.fillClass || pointsOf(s.values).length < 2) return null;
+              return (
+                <path
+                  key={`${s.key}-area`}
+                  d={`${pathOf(s.values)} L${width},${height} L0,${height} Z`}
+                  stroke="none"
+                  className={s.fillClass}
+                />
+              );
+            })}
+            {series.map((s) => (
+              <path
+                key={s.key}
+                d={pathOf(s.values)}
+                fill="none"
+                strokeWidth="1.5"
+                vectorEffect="non-scaling-stroke"
+                className={s.strokeClass}
+              />
+            ))}
+          </svg>
+          {hoverIndex === null &&
+            series.map((s) => {
+              const points = pointsOf(s.values);
+              const point = points[points.length - 1];
               if (!point) return null;
               return (
                 <span
@@ -141,20 +169,46 @@ function HistoryChart({
                 />
               );
             })}
-            <span
-              className={`pointer-events-none absolute top-1 z-10 flex flex-col gap-0.5 rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] shadow ${hoverIndex > results.length / 2 ? "right-1" : "left-1"}`}
-            >
-              {series.map((s) => (
-                <span key={s.key} className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className={`size-2 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
-                  <span className="text-base-content/60">{s.label}:</span>
-                  <span className="font-medium tabular-nums">{s.format(hovered)}</span>
-                </span>
-              ))}
-            </span>
-          </>
-        )}
+          {hoverIndex !== null && hovered && (
+            <>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 w-px bg-base-content/40"
+                style={{ left: `${(hoverIndex / (results.length - 1)) * 100}%` }}
+              />
+              {series.map((s) => {
+                const point = pointsOf(s.values)[hoverIndex];
+                if (!point) return null;
+                return (
+                  <span
+                    key={s.key}
+                    aria-hidden
+                    className={`pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-1 ring-base-100 ${s.dotClass}`}
+                    style={{
+                      left: `${(point.x / width) * 100}%`,
+                      top: `${(point.y / height) * 100}%`,
+                    }}
+                  />
+                );
+              })}
+            </>
+          )}
+        </div>
       </div>
+      {/* The readout floats above the card so the plaque never clips it. */}
+      {hoverIndex !== null && hovered && (
+        <span
+          className={`pointer-events-none absolute -top-2 z-20 flex -translate-y-full flex-col gap-0.5 rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] shadow ${hoverIndex > results.length / 2 ? "right-1" : "left-1"}`}
+        >
+          {series.map((s) => (
+            <span key={s.key} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className={`size-2 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
+              <span className="text-base-content/60">{s.label}:</span>
+              <span className="font-medium tabular-nums">{s.format(hovered)}</span>
+            </span>
+          ))}
+        </span>
+      )}
     </div>
   );
 }

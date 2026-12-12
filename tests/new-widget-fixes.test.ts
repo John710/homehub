@@ -3,24 +3,6 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { it } from "node:test";
 import { promisify } from "node:util";
-import { normalizeNoteMarkdown } from "@/lib/note-markdown";
-
-it("keeps literal code intact while converting legacy presentation markup to Markdown", () => {
-  assert.equal(
-    normalizeNoteMarkdown(
-      '<mark class="hl-pink"><span class="tc-mint">**Keep**</span></mark> <u>text</u>',
-    ),
-    "**Keep** text",
-  );
-  assert.equal(normalizeNoteMarkdown("a==b==c"), "a==b==c");
-  for (const code of [
-    '`<mark class="hl-pink">code</mark>`',
-    '```html\n<span class="tc-pink">code</span>\n```',
-    "~~~~html\n<mark>code</mark>\n~~~~",
-    '    <span class="tc-pink">code</span>',
-  ])
-    assert.equal(normalizeNoteMarkdown(code), code);
-});
 
 it("keeps new widgets correct across account changes, failures and concurrent work", async () => {
   const { stdout } = await promisify(execFile)(
@@ -37,7 +19,7 @@ it("keeps new widgets correct across account changes, failures and concurrent wo
         return [r.scenario, r];
       }),
   );
-  assert.equal(cases.size, 13);
+  assert.equal(cases.size, 11);
   assert.equal(cases.get("databasus-switch-credentials").newLogin, true);
   assert.equal(
     cases.get("databasus-switch-credentials").cookie,
@@ -57,20 +39,6 @@ it("keeps new widgets correct across account changes, failures and concurrent wo
   const crowdsec = cases.get("crowdsec-bounded-render");
   assert.equal(crowdsec.rows, 50);
   assert.ok(crowdsec.first && crowdsec.hidden && crowdsec.total);
-  const note = cases.get("note-rendering");
-  assert.ok(note.bold && note.legacyText && note.task && note.scriptEscaped && note.nestedBold);
-  assert.equal(note.nestedMarkersVisible, false);
-  const editor = cases.get("note-upload-loses-typing");
-  assert.ok(!editor.error, JSON.stringify(editor));
-  assert.equal(editor.typingLost, false);
-  assert.ok(
-    editor.image &&
-      editor.singleVisual &&
-      editor.singleSource &&
-      editor.clean &&
-      editor.restoredVisual,
-    JSON.stringify(editor),
-  );
   assert.equal(cases.get("service-old-request-overwrites-new").shownSource, "new");
   assert.equal(cases.get("service-error-hidden-with-stale-data").errorShown, true);
 });

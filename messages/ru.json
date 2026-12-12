@@ -664,6 +664,11 @@
         "description": "DNS-фильтр и блокировка рекламы",
         "secretLabel": "Пароль",
         "secretHelp": "Логин и пароль веб-интерфейса AdGuard Home (задаются при первой настройке). Логин указывается в поле «Имя пользователя» подключения, пароль — сюда. На Raspberry Pi адрес обычно http://<ip>:3000."
+      },
+      "anchor": {
+        "description": "Заметки",
+        "secretLabel": "API-токен или email:пароль",
+        "secretHelp": "Anchor → Настройки → API token → сгенерируйте токен (полный доступ, если нужен виджет создания заметок) и вставьте сюда. Либо логин и пароль через двоеточие: email:password."
       }
     },
     "packs": {
@@ -770,50 +775,20 @@
     "groupCameras": "Камеры",
     "groupVacuum": "Пылесосы"
   },
-  "note": {
-    "markdownHint": "Поддерживается простой markdown: **жир**, *курсив*, `код`, [ссылка](https://example.com), списки через «- » и заголовки через «# »."
+  "anchor": {
+    "noConnection": "Добавьте подключение Anchor в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Anchor пока нет — добавьте его в настройках подключений (внутренний адрес сервиса, например http://anchor:3000).",
+    "pickNote": "Заметка",
+    "noNotes": "У пользователя в Anchor заметок пока нет.",
+    "notesUnavailable": "Не удалось загрузить список заметок.",
+    "empty": "У заметки пока нет текста."
   },
-  "noteToolbar": {
-    "undo": "Отменить",
-    "redo": "Вернуть",
-    "bold": "Жирный",
-    "italic": "Курсив",
-    "underline": "Подчёркнутый",
-    "strike": "Зачёркнутый",
-    "highlight": "Подсветка",
-    "textColor": "Цвет текста",
-    "hlYellow": "Жёлтая",
-    "hlGreen": "Зелёная",
-    "hlPink": "Розовая",
-    "hlBlue": "Синяя",
-    "h1": "Заголовок 1",
-    "h2": "Заголовок 2",
-    "h3": "Заголовок 3",
-    "ul": "Маркированный список",
-    "ol": "Нумерованный список",
-    "checklist": "Чеклист",
-    "indent": "Увеличить отступ",
-    "outdent": "Уменьшить отступ",
-    "quote": "Цитата",
-    "code": "Код",
-    "link": "Ссылка",
-    "image": "Изображение",
-    "linkText": "текст",
-    "imageAlt": "изображение",
-    "textPlaceholder": "текст",
-    "codePlaceholder": "код",
-    "hlViolet": "Фиолетовая",
-    "hlMint": "Мятная",
-    "hlGray": "Серая",
-    "imageFromLink": "По ссылке",
-    "imageUpload": "Загрузить с компьютера",
-    "imageUploadFailed": "Не удалось загрузить изображение",
-    "viewCode": "Код",
-    "viewPreview": "Предпросмотр",
-    "url": "Адрес ссылки или изображения",
-    "bulletList": "Маркированный список",
-    "orderedList": "Нумерованный список",
-    "uploadImage": "Загрузить изображение"
+  "noteAdd": {
+    "titlePlaceholder": "Заголовок",
+    "bodyPlaceholder": "Текст новой заметки…",
+    "create": "Создать в Anchor",
+    "creating": "Создаётся…",
+    "created": "Заметка создана в Anchor."
   },
   "checklist": {
     "add": "Добавить пункт",
@@ -941,6 +916,8 @@
   "widgetType": {
     "link": "Ссылка",
     "note": "Заметка",
+    "note-add": "Создать заметку",
+    "notes": "Заметки",
     "checklist": "Чеклист",
     "clock": "Часы",
     "status": "Статус",
@@ -1190,7 +1167,16 @@
     "avgTime": "Среднее время",
     "enableProtection": "Включить защиту",
     "disableProtection": "Выключить защиту",
-    "recentBlocked": "Недавно заблокировано"
+    "recentQueries": "Недавние запросы",
+    "fDomain": "Домен",
+    "fType": "Тип",
+    "fClient": "Клиент",
+    "fTime": "Время",
+    "fAnswer": "Ответ",
+    "fUpstream": "Апстрим",
+    "catBlocked": "Заблокирован",
+    "catAllowed": "Разрешён",
+    "catRewritten": "Перезаписан"
   },
   "link": {
     "empty": "Нет ссылок",

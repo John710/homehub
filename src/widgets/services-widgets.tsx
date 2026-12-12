@@ -1032,7 +1032,15 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
 interface AdguardData {
   status: { version: string; protectionEnabled: boolean };
   stats: { queries: number; blocked: number; blockedPercent: number; avgMs: number | null };
-  blockedQueries: Array<{ domain: string; client: string; at: number }>;
+  queries: Array<{
+    domain: string;
+    client: string;
+    at: number;
+    reason: string;
+    category: "blocked" | "allowed" | "rewritten";
+    answer: string;
+    upstream: string;
+  }>;
 }
 
 export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
@@ -1048,15 +1056,9 @@ export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
 
   const enabled = data?.status.protectionEnabled ?? false;
   const fmtInt = (n: number) => new Intl.NumberFormat(locale).format(n);
+  // Time of day only — the row already carries domain and client; the date is noise.
   const fmtTime = (at: number) =>
-    at > 0
-      ? new Date(at).toLocaleString(locale, {
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "";
+    at > 0 ? new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "";
 
   async function toggle(next: boolean) {
     if (toggling) return;
@@ -1089,18 +1091,28 @@ export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
       hasData={data !== null}
       noConnectionText={t("adguard.noConnection")}
     >
-      <div className="grid grid-cols-3 gap-1.5">
-        <StatCard
-          label={t("adguard.protection")}
-          value={enabled ? t("adguard.on") : t("adguard.off")}
-          sub={data?.status.version ? `v${data.status.version}` : undefined}
-        />
-        <StatCard label={t("adguard.queries")} value={data ? fmtInt(data.stats.queries) : "—"} />
-        <StatCard
-          label={t("adguard.blocked")}
-          value={data ? fmtInt(data.stats.blocked) : "—"}
-          sub={data ? `${data.stats.blockedPercent.toFixed(1)}%` : undefined}
-        />
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className="flex min-w-0 flex-col rounded-box bg-gradient-to-br from-success/25 via-success/5 to-transparent px-2 py-1.5">
+          <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
+            {t("adguard.queries")}
+          </span>
+          <span className="truncate font-medium text-base tabular-nums">
+            {data ? fmtInt(data.stats.queries) : "—"}
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col rounded-box bg-gradient-to-br from-error/25 via-error/5 to-transparent px-2 py-1.5">
+          <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
+            {t("adguard.blocked")}
+          </span>
+          <span className="truncate font-medium text-base tabular-nums">
+            {data ? fmtInt(data.stats.blocked) : "—"}
+          </span>
+          {data && (
+            <span className="truncate text-[10px] text-base-content/50 tabular-nums">
+              {data.stats.blockedPercent.toFixed(1)}%
+            </span>
+          )}
+        </div>
       </div>
       <div className="flex items-center gap-2 px-1">
         <span
@@ -1126,26 +1138,74 @@ export function AdguardWidget({ config }: { config: Record<string, unknown> }) {
         </button>
       </div>
       {toggleError && <p className="px-1 text-error text-xs">{toggleError}</p>}
-      {data && data.blockedQueries.length > 0 && (
+      {data && data.queries.length > 0 && (
         <>
           <p className="px-1 pt-1 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
-            {t("adguard.recentBlocked")}
+            {t("adguard.recentQueries")}
           </p>
-          <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-            {data.blockedQueries.map((q) => (
-              <li
-                key={`${q.domain}-${q.at}-${q.client}`}
-                className="flex items-center gap-2 rounded-field px-1 py-0.5 text-xs hover:bg-base-200/60"
-              >
-                <span className="min-w-0 flex-1 truncate font-mono">{q.domain}</span>
-                {q.client && <span className="shrink-0 text-base-content/50">{q.client}</span>}
-                {q.at > 0 && (
-                  <span className="shrink-0 text-base-content/50 tabular-nums">
-                    {fmtTime(q.at)}
-                  </span>
-                )}
-              </li>
-            ))}
+          <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto pr-0.5">
+            {data.queries.map((q) => {
+              const categoryLabel =
+                q.category === "blocked"
+                  ? t("adguard.catBlocked")
+                  : q.category === "rewritten"
+                    ? t("adguard.catRewritten")
+                    : t("adguard.catAllowed");
+              const domainClass =
+                q.category === "blocked"
+                  ? "text-error"
+                  : q.category === "rewritten"
+                    ? "text-warning"
+                    : "text-success";
+              const rowTint =
+                q.category === "blocked"
+                  ? "bg-error/5"
+                  : q.category === "rewritten"
+                    ? "bg-warning/5"
+                    : "";
+              const detailRows: Array<[string, string]> = [
+                [t("adguard.fDomain"), q.domain],
+                [t("adguard.fType"), q.reason ? `${categoryLabel} (${q.reason})` : categoryLabel],
+                [t("adguard.fClient"), q.client],
+                [t("adguard.fTime"), q.at > 0 ? fmtTime(q.at) : ""],
+                [t("adguard.fAnswer"), q.answer],
+                [t("adguard.fUpstream"), q.upstream],
+              ];
+              return (
+                <li
+                  key={`${q.domain}-${q.at}-${q.client}-${q.reason}`}
+                  className={`rounded-field px-1 py-0.5 ${rowTint}`}
+                >
+                  <Tooltip
+                    className="block w-full"
+                    label={
+                      <span className="flex flex-col gap-0.5 text-left">
+                        {detailRows.map(([label, value]) => (
+                          <span key={label}>
+                            <span className="text-base-content/50">{label}: </span>
+                            <span className="font-mono">{value || "—"}</span>
+                          </span>
+                        ))}
+                      </span>
+                    }
+                  >
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className={`min-w-0 flex-1 truncate font-mono ${domainClass}`}>
+                        {q.domain}
+                      </span>
+                      {q.client && (
+                        <span className="shrink-0 text-base-content/50">{q.client}</span>
+                      )}
+                      {q.at > 0 && (
+                        <span className="shrink-0 text-base-content/50 tabular-nums">
+                          {fmtTime(q.at)}
+                        </span>
+                      )}
+                    </div>
+                  </Tooltip>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

@@ -121,6 +121,18 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretHelpKey: "connections.providers.crowdsec.secretHelp",
   },
   {
+    id: "anchor",
+    name: "Anchor",
+    descriptionKey: "connections.providers.anchor.description",
+    defaultBaseUrl: "http://anchor.local:3000",
+    authType: "bearer",
+    defaultExtra: {},
+    statusPath: "/api/health",
+    secretLabelKey: "connections.providers.anchor.secretLabel",
+    secretHelpKey: "connections.providers.anchor.secretHelp",
+    docsUrl: "https://github.com/ZhFahim/anchor",
+  },
+  {
     id: "speedtest-tracker",
     name: "Speedtest Tracker",
     descriptionKey: "connections.providers.speedtest-tracker.description",

@@ -5,6 +5,7 @@ import {
   normalizeAdguardStats,
   normalizeAdguardStatus,
 } from "@/lib/adguard";
+import { normalizeAnchorNote, normalizeAnchorNotes, textToDelta } from "@/lib/anchor";
 import {
   buildCrowdsecSecret,
   decisionIpOf,
@@ -402,7 +403,7 @@ describe("adguard normalizers", () => {
     });
   });
 
-  it("keeps blocked querylog entries newest first and drops allowed ones", () => {
+  it("keeps the whole querylog newest first, categorized by reason", () => {
     const queries = normalizeAdguardQueryLog({
       data: [
         {
@@ -410,6 +411,8 @@ describe("adguard normalizers", () => {
           client: "192.168.1.50",
           time: "2026-12-12T10:00:00Z",
           reason: "FilteredBlackList",
+          answer: [{ value: "0.0.0.0" }],
+          upstream: "https://dns.example/dns-query",
         },
         {
           question: { name: "ok.example.com" },
@@ -418,18 +421,75 @@ describe("adguard normalizers", () => {
           reason: "NotFiltered",
         },
         {
+          question: { name: "white.example.com" },
+          client: "192.168.1.53",
+          time: "2026-12-12T11:30:00Z",
+          reason: "NotFilteredWhiteList",
+        },
+        {
           question: { name: "tracker.example.net" },
           client: "192.168.1.52",
           time: "2026-12-12T12:00:00Z",
           reason: "FilteredBlockedService",
         },
+        {
+          question: { name: "rewritten.example.org" },
+          client: "192.168.1.54",
+          time: "2026-12-12T12:30:00Z",
+          reason: "RewrittenHost",
+        },
       ],
     });
-    assert.equal(queries.length, 2);
-    assert.equal(queries[0].domain, "tracker.example.net");
-    assert.equal(queries[1].domain, "ads.example.com");
-    assert.equal(queries[1].client, "192.168.1.50");
-    assert.equal(queries[1].at, Date.parse("2026-12-12T10:00:00Z"));
+    assert.equal(queries.length, 5);
+    assert.deepEqual(
+      queries.map((q) => q.category),
+      ["rewritten", "blocked", "allowed", "allowed", "blocked"],
+    );
+    assert.equal(queries[0].domain, "rewritten.example.org");
+    assert.equal(queries[4].domain, "ads.example.com");
+    assert.equal(queries[4].client, "192.168.1.50");
+    assert.equal(queries[4].at, Date.parse("2026-12-12T10:00:00Z"));
+    assert.equal(queries[4].answer, "0.0.0.0");
+    assert.equal(queries[4].upstream, "https://dns.example/dns-query");
+  });
+});
+
+describe("anchor normalizers", () => {
+  it("reads note payloads and lists, tolerating junk", () => {
+    assert.deepEqual(
+      normalizeAnchorNote({
+        id: "n1",
+        title: "Shopping",
+        content: '{"ops":[{"insert":"milk\\n"}]}',
+        updatedAt: "2026-12-12T10:00:00Z",
+        createdAt: "2026-12-12T09:00:00Z",
+      }),
+      {
+        id: "n1",
+        title: "Shopping",
+        content: '{"ops":[{"insert":"milk\\n"}]}',
+        updatedAt: "2026-12-12T10:00:00Z",
+        createdAt: "2026-12-12T09:00:00Z",
+      },
+    );
+    assert.equal(normalizeAnchorNote({ title: "no id" }), null);
+    assert.deepEqual(
+      normalizeAnchorNotes({ notes: [{ id: "a" }, { nope: true }] }).map((n) => n.id),
+      ["a"],
+    );
+    assert.deepEqual(
+      normalizeAnchorNotes([{ id: "b", title: "B" }]).map((n) => n.title),
+      ["B"],
+    );
+  });
+
+  it("builds a one-paragraph Quill delta from plain text", () => {
+    assert.equal(
+      textToDelta("milk\nbread"),
+      JSON.stringify({ ops: [{ insert: "milk\nbread\n" }] }),
+    );
+    assert.equal(textToDelta(""), JSON.stringify({ ops: [{ insert: "\n" }] }));
+    assert.equal(textToDelta("trailing\n\n"), JSON.stringify({ ops: [{ insert: "trailing\n" }] }));
   });
 });
 

@@ -26,7 +26,7 @@ import {
 } from "@/widgets/homeassistant-widgets";
 import { ImmichWidget } from "@/widgets/immich";
 import { LinkWidget } from "@/widgets/link";
-import { NoteWidget } from "@/widgets/note";
+import { NoteAddWidget, NoteWidget } from "@/widgets/note";
 import { OpenwrtWidget } from "@/widgets/openwrt";
 import { ProxmoxWidget } from "@/widgets/proxmox";
 import {
@@ -74,6 +74,8 @@ export function WidgetView({
       return <LinkWidget config={config} />;
     case "note":
       return <NoteWidget config={config} />;
+    case "note-add":
+      return <NoteAddWidget config={config} />;
     case "checklist":
       return <ChecklistWidget config={config} id={id} onConfigChange={onConfigChange} />;
     case "clock":

@@ -5,6 +5,7 @@ import { DOCKER_ID_RE } from "@/lib/docker-id";
 export const WIDGET_TYPES = [
   "link",
   "note",
+  "note-add",
   "checklist",
   "clock",
   "status",
@@ -126,6 +127,7 @@ export const PROXMOX_WIDGET_TYPES = [
 ] as const;
 
 export const WIDGET_GROUPS = [
+  { id: "notes", types: ["note", "note-add"] },
   { id: "finapp", types: FINAPP_WIDGET_TYPES },
   { id: "homeassistant", types: HOMEASSISTANT_WIDGET_TYPES },
   { id: "three-x-ui", types: THREE_XUI_WIDGET_TYPES },
@@ -189,9 +191,16 @@ export const configSchemas = {
     /** A small availability dot per link (checked through the proxy, like the status widget). */
     showStatus: z.boolean().optional(),
   }),
+  /** One Anchor note by id — the content lives in Anchor, not in the config. */
   note: z.object({
-    /** Light markdown text (bold, italic, code, links, lists, headings). */
-    text: z.string().max(4000),
+    connectionId: z.string().trim().max(64).optional(),
+    noteId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Creates a note in Anchor from a small in-widget form. */
+  "note-add": z.object({
+    connectionId: z.string().trim().max(64).optional(),
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
   }),
@@ -530,7 +539,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "link":
       return { links: [{ url: "", title: "", icon: "" }], view: "cards", showStatus: false };
     case "note":
-      return { text: "", showTitle: true };
+      return { connectionId: "", noteId: "", showTitle: true };
     case "checklist":
       return { items: [{ text: "", done: false }], showTitle: true };
     case "clock":
@@ -609,6 +618,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "databasus":
     case "zerobyte":
     case "adguard":
+    case "note-add":
       return { connectionId: "", showTitle: true };
   }
 }

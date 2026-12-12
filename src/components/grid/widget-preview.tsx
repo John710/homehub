@@ -49,6 +49,7 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
         </div>
       );
     case "note":
+    case "note-add":
       return (
         <div className="flex flex-col gap-1.5">
           <Line className="w-5" />

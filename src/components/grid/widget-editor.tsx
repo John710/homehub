@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import dynamic from "next/dynamic";
+
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,7 +15,6 @@ import {
   isHaSensorDomain,
 } from "@/lib/homeassistant";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
-import { normalizeNoteMarkdown } from "@/lib/note-markdown";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
 import { UPTIME_METHODS } from "@/lib/uptime";
@@ -26,8 +25,6 @@ import {
   type WidgetType,
 } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
-
-const NoteEditor = dynamic(() => import("./note-editor").then((m) => m.NoteEditor), { ssr: false });
 
 const inputClass = "input w-full";
 const textareaClass = "textarea w-full";
@@ -202,7 +199,8 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
       };
     case "note":
       return {
-        text: normalizeNoteMarkdown(get("text")),
+        connectionId: get("connectionId"),
+        noteId: get("noteId"),
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
@@ -388,6 +386,7 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
     case "databasus":
     case "zerobyte":
     case "adguard":
+    case "note-add":
       return {
         connectionId: get("connectionId"),
         title: get("title"),
@@ -503,7 +502,8 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     }
     case "note":
       return {
-        text: normalizeNoteMarkdown(form.text ?? ""),
+        connectionId: optional(form.connectionId),
+        noteId: optional(form.noteId),
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
@@ -729,6 +729,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
     case "databasus":
     case "zerobyte":
     case "adguard":
+    case "note-add":
       return {
         connectionId: optional(form.connectionId),
         title: optional(form.title),
@@ -1120,24 +1121,28 @@ function Fields({
     case "note":
       return (
         <>
-          <NoteEditor value={form.text ?? ""} onChange={(next) => set("text", next)} />
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-            />
-          </label>
-          <label className="flex items-center gap-1.5 text-sm">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={form.showTitle !== "false"}
-              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
-            />
-            <span>{t("field.showTitle")}</span>
-          </label>
+          <ProviderConnectionSelect
+            providerId="anchor"
+            hintKey="anchor.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <AnchorNoteSelect form={form} set={set} />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "note-add":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="anchor"
+            hintKey="anchor.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
         </>
       );
     case "checklist":
@@ -2020,6 +2025,74 @@ function Fields({
     default:
       return null;
   }
+}
+
+/** The Anchor note picker for the display widget's editor: lists the connection's notes. */
+function AnchorNoteSelect({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
+  const t = useTranslations();
+  const [notes, setNotes] = useState<Array<{ id: string; title: string }>>([]);
+  const [failed, setFailed] = useState(false);
+  const connectionId = form.connectionId ?? "";
+
+  useEffect(() => {
+    if (!connectionId) {
+      setNotes([]);
+      setFailed(false);
+      return;
+    }
+    let alive = true;
+    void fetch(`/api/anchor?connectionId=${encodeURIComponent(connectionId)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("failed");
+        return res.json() as Promise<{ notes?: Array<{ id: string; title: string }> }>;
+      })
+      .then((data) => {
+        if (!alive) return;
+        setNotes(Array.isArray(data.notes) ? data.notes : []);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (alive) {
+          setNotes([]);
+          setFailed(true);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [connectionId]);
+
+  if (!connectionId) return null;
+  return (
+    <label className={labelClass}>
+      <span className="text-base-content/60">{t("anchor.pickNote")}</span>
+      <select
+        className={inputClass}
+        value={form.noteId ?? ""}
+        onChange={(e) => set("noteId", e.target.value)}
+      >
+        <option value="">{t("anchor.pickNote")}</option>
+        {notes.map((note) => (
+          <option key={note.id} value={note.id}>
+            {note.title.trim() || note.id}
+          </option>
+        ))}
+      </select>
+      {failed ? (
+        <span className="text-error text-xs">{t("anchor.notesUnavailable")}</span>
+      ) : (
+        notes.length === 0 && (
+          <span className="text-base-content/60 text-xs">{t("anchor.noNotes")}</span>
+        )
+      )}
+    </label>
+  );
 }
 
 /** A connection picker filtered to one provider (the traefik/crowdsec/databasus/zerobyte editors). */
