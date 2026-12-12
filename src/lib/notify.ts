@@ -10,10 +10,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
+import { isUniqueViolation } from "@/db/helpers";
 import { notification, user } from "@/db/schema";
 import { isNotificationEnabled, parseNotificationPrefs } from "@/lib/notify-types";
 import { sendPushToAll } from "@/lib/push";
 import { sendShoutrrr } from "@/lib/shoutrrr";
+import { stateKey } from "@/lib/state-key";
 import ruMessages from "../../messages/ru.json";
 
 export type NotificationChannel = "bell" | "push" | "shoutrrr";
@@ -59,6 +61,7 @@ export async function notifyUser(
   userId: string,
   input: NewNotification,
 ): Promise<{ bell: boolean; push: boolean; shoutrrr: boolean }> {
+  input = { ...input, dedupeKey: input.dedupeKey ? stateKey(input.dedupeKey) : undefined };
   const result = { bell: false, push: false, shoutrrr: false };
   const channels = input.channels ?? ["bell"];
 
@@ -106,12 +109,14 @@ export async function notifyUser(
         bodyKey: input.bodyKey ?? null,
         href: input.href ?? null,
         dedupeKey: input.dedupeKey ?? null,
+        activeDedupeKey: input.dedupeKey ?? null,
         readAt: null,
         createdAt: new Date(),
       });
       result.bell = true;
     }
   } catch (err) {
+    if (isUniqueViolation(err)) return result;
     console.warn(err, "Bell notification failed");
   }
 
@@ -123,8 +128,8 @@ export async function notifyUser(
         tag: `${input.type}-${input.dedupeKey ?? Date.now()}`,
         data: { url: input.href ?? "/" },
       });
-      await sendPushToAll(userId, payload);
-      result.push = true;
+      const delivery = await sendPushToAll(userId, payload);
+      result.push = delivery.sent > 0;
     }
   } catch (err) {
     console.warn(err, "Push notification failed");

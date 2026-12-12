@@ -136,7 +136,7 @@ function PageRow({
       });
       if (!res.ok) throw new Error("request failed");
       const { page: updated } = (await res.json()) as { page: PageSummary };
-      onRenamed(updated);
+      onRenamed({ ...updated, isStart: page.isStart });
       setEditing(false);
     } catch {
       setError(t("common.genericError"));

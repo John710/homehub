@@ -1,4 +1,4 @@
-import { datetime, double, index, int, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
+import { bigint, datetime, double, index, mysqlTable, text, varchar } from "drizzle-orm/mysql-core";
 
 /* ── Container consumption history (for charts) ── */
 
@@ -9,8 +9,8 @@ export const containerStat = mysqlTable(
     connectionId: varchar("connection_id", { length: 64 }).notNull(),
     containerId: varchar("container_id", { length: 191 }).notNull(),
     cpuPercent: double("cpu_percent").notNull().default(0),
-    memUsed: int("mem_used").notNull().default(0),
-    memLimit: int("mem_limit").notNull().default(0),
+    memUsed: bigint("mem_used", { mode: "number" }).notNull().default(0),
+    memLimit: bigint("mem_limit", { mode: "number" }).notNull().default(0),
     sampledAt: datetime("sampled_at", { mode: "date" }).notNull(),
   },
   (t) => [index("container_stat_lookup_idx").on(t.connectionId, t.containerId, t.sampledAt)],

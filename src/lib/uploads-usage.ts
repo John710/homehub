@@ -6,6 +6,7 @@
  * it in the stored JSON, which covers every nested field without knowing each widget's shape.
  */
 
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
 
@@ -19,7 +20,7 @@ export function findUploadNames(text: string): string[] {
 }
 
 /** Upload name → the places that use it ("widget:link", "page:home", "connection:agent"). */
-export async function uploadUsage(): Promise<Map<string, string[]>> {
+export async function uploadUsage(userId: string): Promise<Map<string, string[]>> {
   const usage = new Map<string, string[]>();
   const add = (text: string, where: string) => {
     for (const name of findUploadNames(text)) {
@@ -30,20 +31,24 @@ export async function uploadUsage(): Promise<Map<string, string[]>> {
   };
 
   for (const row of await db
-    .select({ type: widget.type, configJson: widget.configJson })
-    .from(widget)) {
-    add(row.configJson, `widget:${row.type}`);
+    .select({ type: widget.type, configJson: widget.configJson, userId: page.userId })
+    .from(widget)
+    .innerJoin(page, eq(widget.pageId, page.id))) {
+    add(row.configJson, row.userId === userId ? `widget:${row.type}` : "shared");
   }
   for (const row of await db
     .select({
       providerId: integrationConnection.providerId,
       extraJson: integrationConnection.extraJson,
+      userId: integrationConnection.userId,
     })
     .from(integrationConnection)) {
-    add(row.extraJson, `connection:${row.providerId}`);
+    add(row.extraJson, row.userId === userId ? `connection:${row.providerId}` : "shared");
   }
-  for (const row of await db.select({ title: page.title, icon: page.icon }).from(page)) {
-    if (row.icon) add(row.icon, `page:${row.title}`);
+  for (const row of await db
+    .select({ title: page.title, icon: page.icon, userId: page.userId })
+    .from(page)) {
+    if (row.icon) add(row.icon, row.userId === userId ? `page:${row.title}` : "shared");
   }
 
   return usage;

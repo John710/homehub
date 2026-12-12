@@ -59,6 +59,19 @@ function normalizeDisks(value: unknown): DiskUsage[] {
 /** Reads one host's metrics from its agent. Throws when the agent is unreachable. */
 export async function fetchHostMetrics(conn: ConnectionRow): Promise<HostMetrics> {
   const raw = await connectionJson<Record<string, unknown>>(conn, "/metrics", "GET", 256 * 1024);
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    Array.isArray(raw) ||
+    !["cpuPercent", "memUsed", "memTotal", "memPercent", "uptime", "cpus"].every(
+      (key) => typeof raw[key] === "number" && Number.isFinite(raw[key]) && Number(raw[key]) >= 0,
+    ) ||
+    Number(raw.memTotal) <= 0 ||
+    Number(raw.cpus) < 1 ||
+    !Array.isArray(raw.disks)
+  ) {
+    throw new Error("Invalid agent metrics response");
+  }
   return {
     cpuPercent: num(raw?.cpuPercent),
     memUsed: num(raw?.memUsed),

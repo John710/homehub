@@ -7,10 +7,11 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { sendNotification } from "web-push";
+import { generateRequestDetails } from "web-push";
 import { db } from "@/db";
 import { pushSubscription, user } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
+import { httpRequest } from "@/lib/http";
 
 const PUSH_SEND_TIMEOUT_MS = 10_000;
 const CONCURRENCY = 5;
@@ -55,27 +56,39 @@ export async function sendPushToAll(
   let failed = 0;
 
   const sendOne = async (sub: (typeof subs)[number]) => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
-      await Promise.race([
-        sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256Dh, auth: sub.auth },
+      if (new URL(sub.endpoint).protocol !== "https:")
+        throw new Error("Push endpoint must use HTTPS");
+      const request = generateRequestDetails(
+        {
+          endpoint: sub.endpoint,
+          keys: { p256dh: sub.p256Dh, auth: sub.auth },
+        },
+        payload,
+        {
+          vapidDetails: {
+            subject: userRow.subject || "mailto:admin@localhost",
+            publicKey: userRow.publicKey as string,
+            privateKey,
           },
-          payload,
-          {
-            vapidDetails: {
-              subject: userRow.subject || "mailto:admin@localhost",
-              publicKey: userRow.publicKey as string,
-              privateKey,
-            },
-          },
+        },
+      );
+      const response = await httpRequest(sub.endpoint, {
+        method: "POST",
+        headers: Object.fromEntries(
+          Object.entries(request.headers).map(([key, value]) => [key, String(value)]),
         ),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("Push send timeout")), PUSH_SEND_TIMEOUT_MS);
-        }),
-      ]);
+        body: request.body ?? undefined,
+        timeoutMs: PUSH_SEND_TIMEOUT_MS,
+        maxBytes: 64 * 1024,
+        // A push endpoint is an opaque capability and must not redirect to another recipient.
+        maxRedirects: 0,
+      });
+      if (response.status < 200 || response.status >= 300) {
+        throw Object.assign(new Error("Push service rejected delivery"), {
+          statusCode: response.status,
+        });
+      }
       sent++;
     } catch (err) {
       const e = err as { statusCode?: number; message?: string };
@@ -92,8 +105,6 @@ export async function sendPushToAll(
         }
       }
       failed++;
-    } finally {
-      if (timer) clearTimeout(timer);
     }
   };
 

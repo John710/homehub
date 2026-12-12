@@ -7,6 +7,7 @@ import { z } from "zod";
 import { apiErrorBody, localizedErrorMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { HttpError, httpRequest } from "@/lib/http";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import {
   guessIconRef,
   type IconVariant,
@@ -85,6 +86,8 @@ const REF_RE = /^[a-z0-9][a-z0-9-]*$/;
  * We request PNG: every icon has it and it is safe to serve directly (unlike SVG).
  */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

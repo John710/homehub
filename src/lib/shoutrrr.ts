@@ -11,6 +11,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
+import { notificationGateway } from "@/lib/notification-gateway";
+import { splitShoutrrrTargets } from "@/lib/notify-types";
 import { assertUrlAllowed } from "@/lib/ssrf";
 
 const execFileAsync = promisify(execFile);
@@ -79,10 +81,7 @@ export async function sendShoutrrr(
     throw new Error("Shoutrrr URL is required");
   }
 
-  const urls = url
-    .split(",")
-    .map((u) => u.trim())
-    .filter(Boolean);
+  const urls = splitShoutrrrTargets(url);
   const errors: string[] = [];
 
   for (const u of urls) {
@@ -118,10 +117,18 @@ export async function sendShoutrrr(
     }
 
     // Everything else (gotify, discord, telegram, slack, email, …) goes through the CLI.
+    const gateway = await notificationGateway();
     try {
       const args = ["send", "--url", u, "--message", message];
       if (title) args.push("--title", title);
-      await execFileAsync("shoutrrr", args, { timeout: 30_000 });
+      await execFileAsync("homehub-shoutrrr", args, {
+        timeout: 30_000,
+        env: {
+          ...process.env,
+          HH_NOTIFICATION_GATEWAY: gateway.address,
+          HH_NOTIFICATION_GATEWAY_TOKEN: gateway.token,
+        },
+      });
     } catch (err) {
       const e = err as { stderr?: unknown };
       console.warn(
@@ -129,6 +136,8 @@ export async function sendShoutrrr(
         "Shoutrrr CLI failed",
       );
       errors.push(`Shoutrrr (${maskUrl(u)}) failed`);
+    } finally {
+      await gateway.close();
     }
   }
 

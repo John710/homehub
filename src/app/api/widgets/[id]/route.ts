@@ -6,13 +6,16 @@ import { updateReturning } from "@/db/helpers";
 import { widget } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
-import { getOwnedWidget, toWidgetData } from "@/lib/tenant";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
+import { getOwnedWidget, ownsConfigConnections, toWidgetData } from "@/lib/tenant";
 import { isWidgetType, validateWidgetConfig, widgetUpdateSchema } from "@/lib/widgets";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 /** PATCH /api/widgets/:id — update config and/or layout. */
 export async function PATCH(request: Request, { params }: RouteContext) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
@@ -38,6 +41,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         status: 400,
       });
     }
+    if (!(await ownsConfigConnections(session.user.id, config.config)))
+      return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
     patch.configJson = JSON.stringify(config.config);
   }
   if (parsed.data.layout) {
@@ -55,7 +60,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 }
 
 /** DELETE /api/widgets/:id — delete a widget. */
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

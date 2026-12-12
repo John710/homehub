@@ -12,6 +12,7 @@ export interface ImageRef {
   registry: string;
   repository: string;
   tag: string;
+  digest?: string;
 }
 
 export interface UpdateCheck {
@@ -36,7 +37,8 @@ const ACCEPT = [
 export function parseImageRef(image: string): ImageRef | null {
   let ref = image.trim();
   if (!ref) return null;
-  ref = ref.split("@")[0];
+  const [name, digest] = ref.split("@");
+  ref = name;
 
   let tag = "latest";
   const lastSlash = ref.lastIndexOf("/");
@@ -56,7 +58,7 @@ export function parseImageRef(image: string): ImageRef | null {
   }
   if (!repository) return null;
   if (registry === DOCKER_HUB && !repository.includes("/")) repository = `library/${repository}`;
-  return { registry, repository, tag };
+  return { registry, repository, tag, ...(digest ? { digest } : {}) };
 }
 
 /** The local digest from `RepoDigests` (matching by repository). */
@@ -115,6 +117,9 @@ export async function remoteDigest(ref: ImageRef): Promise<string | null> {
 export async function checkUpdate(image: string, repoDigests: string[]): Promise<UpdateCheck> {
   const ref = parseImageRef(image);
   if (!ref) return { supported: false, updateAvailable: false, current: null, latest: null };
+  // An immutable reference has no moving tag to update to.
+  if (ref.digest)
+    return { supported: false, updateAvailable: false, current: ref.digest, latest: null };
   const current = localDigest(repoDigests, ref);
   const latest = await remoteDigest(ref);
   const supported = Boolean(current && latest);

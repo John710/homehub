@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rasterContentType } from "@/lib/image-content";
 import { fetchImmichThumbnail } from "@/lib/immich-api";
 
 /**
@@ -49,9 +50,12 @@ export async function GET(request: Request) {
 
   try {
     const thumb = await fetchImmichThumbnail(conn, parsed.data.assetId);
+    const contentType = rasterContentType(thumb.body);
+    if (!contentType) throw new Error("Invalid preview image");
     return new NextResponse(new Uint8Array(thumb.body), {
       headers: {
-        "content-type": thumb.contentType,
+        "content-type": contentType,
+        "x-content-type-options": "nosniff",
         "cache-control": "private, max-age=3600",
       },
     });

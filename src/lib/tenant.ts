@@ -1,6 +1,37 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/db";
-import { page, widget } from "@/db/schema";
+import { integrationConnection, page, widget } from "@/db/schema";
+
+/** Container jobs must never obtain credentials through another user's widget reference. */
+export async function ownedContainerWidgets() {
+  const rows = await db
+    .select({ widget, ownerId: page.userId })
+    .from(widget)
+    .innerJoin(page, eq(widget.pageId, page.id))
+    .where(eq(widget.type, "container"));
+  return rows.map(({ widget: row, ownerId }) => ({ ...row, ownerId }));
+}
+
+/** Validate every connection reference before a widget config can reach a background job. */
+export async function ownsConfigConnections(
+  userId: string,
+  config: Record<string, unknown>,
+): Promise<boolean> {
+  const ids = new Set<string>();
+  if (typeof config.connectionId === "string" && config.connectionId) ids.add(config.connectionId);
+  if (Array.isArray(config.connectionIds))
+    for (const id of config.connectionIds) if (typeof id === "string" && id) ids.add(id);
+  for (const id of ids) {
+    const [owned] = await db
+      .select({ id: integrationConnection.id })
+      .from(integrationConnection)
+      .where(and(eq(integrationConnection.id, id), eq(integrationConnection.userId, userId)))
+      .limit(1);
+    if (!owned) return false;
+  }
+  return true;
+}
+
 import type { WidgetData } from "@/lib/widgets";
 
 export type PageRow = typeof page.$inferSelect;

@@ -47,6 +47,7 @@ function frameSize(buffer: Uint8Array, offset: number): number {
  * output passes through untouched.
  */
 export class DockerLogDemuxer {
+  private decoder = new TextDecoder();
   private leftover: Uint8Array = new Uint8Array(0);
   private decided = false;
   private framed = false;
@@ -78,7 +79,7 @@ export class DockerLogDemuxer {
 
     if (!this.framed) {
       this.leftover = new Uint8Array(0);
-      return new TextDecoder().decode(buffer);
+      return this.decoder.decode(buffer, { stream: true });
     }
 
     const parts: string[] = [];
@@ -86,7 +87,9 @@ export class DockerLogDemuxer {
     while (buffer.length - offset >= 8) {
       const size = frameSize(buffer, offset);
       if (size < 0 || offset + 8 + size > buffer.length) break;
-      parts.push(new TextDecoder().decode(buffer.subarray(offset + 8, offset + 8 + size)));
+      parts.push(
+        this.decoder.decode(buffer.subarray(offset + 8, offset + 8 + size), { stream: true }),
+      );
       offset += 8 + size;
     }
     this.leftover = buffer.subarray(offset);
@@ -97,9 +100,10 @@ export class DockerLogDemuxer {
   flush(): string {
     const rest = this.leftover;
     this.leftover = new Uint8Array(0);
-    if (rest.length === 0) return "";
-    if (this.framed && rest.length > 8) return new TextDecoder().decode(rest.subarray(8));
-    return new TextDecoder().decode(rest);
+    if (rest.length === 0) return this.decoder.decode();
+    if (this.framed)
+      return this.decoder.decode(rest.length > 8 ? rest.subarray(8) : new Uint8Array());
+    return this.decoder.decode(rest);
   }
 }
 

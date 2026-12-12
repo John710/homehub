@@ -5,10 +5,13 @@ import { db } from "@/db";
 import { user } from "@/db/schema";
 import { apiErrorBody, translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { sendPushToAll } from "@/lib/push";
 
 /** POST /api/push/send-test — sends a test push to the caller's devices (as in FinApp). */
-export async function POST() {
+export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

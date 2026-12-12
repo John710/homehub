@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, or } from "drizzle-orm";
 import { db } from "@/db";
-import { containerStat, integrationConnection, widget } from "@/db/schema";
+import { containerStat, integrationConnection } from "@/db/schema";
+import { withDbLock } from "@/lib/db-lock";
 import { containerStats } from "@/lib/docker-api";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
-import { safeJson } from "@/lib/tenant";
+import { ownedContainerWidgets, safeJson } from "@/lib/tenant";
 
 /** At most one write per this interval (dedup between the widget and the scheduler). */
 export const MIN_STAT_INTERVAL_MS = 60_000;
@@ -30,24 +31,29 @@ export async function recordStat(
   containerId: string,
   stats: StatInput,
 ): Promise<void> {
-  const [last] = await db
-    .select({ at: containerStat.sampledAt })
-    .from(containerStat)
-    .where(
-      and(eq(containerStat.connectionId, connectionId), eq(containerStat.containerId, containerId)),
-    )
-    .orderBy(desc(containerStat.sampledAt))
-    .limit(1);
-  if (last && Date.now() - last.at.getTime() < MIN_STAT_INTERVAL_MS) return;
+  return withDbLock(`container-stat:${connectionId}:${containerId}`, async () => {
+    const [last] = await db
+      .select({ at: containerStat.sampledAt })
+      .from(containerStat)
+      .where(
+        and(
+          eq(containerStat.connectionId, connectionId),
+          eq(containerStat.containerId, containerId),
+        ),
+      )
+      .orderBy(desc(containerStat.sampledAt))
+      .limit(1);
+    if (last && Date.now() - last.at.getTime() < MIN_STAT_INTERVAL_MS) return;
 
-  await db.insert(containerStat).values({
-    id: randomUUID(),
-    connectionId,
-    containerId,
-    cpuPercent: stats.cpuPercent,
-    memUsed: stats.memUsed,
-    memLimit: stats.memLimit,
-    sampledAt: new Date(),
+    await db.insert(containerStat).values({
+      id: randomUUID(),
+      connectionId,
+      containerId,
+      cpuPercent: stats.cpuPercent,
+      memUsed: stats.memUsed,
+      memLimit: stats.memLimit,
+      sampledAt: new Date(),
+    });
   });
 }
 
@@ -70,7 +76,7 @@ export async function loadHistory(connectionId: string, containerId: string): Pr
 
 /** Background-captures consumption of containers referenced by "Container" widgets. */
 export async function runContainerStatsChecks(): Promise<void> {
-  const widgets = await db.select().from(widget).where(eq(widget.type, "container"));
+  const widgets = await ownedContainerWidgets();
   if (widgets.length === 0) return;
 
   const connectionRows = await db
@@ -88,7 +94,7 @@ export async function runContainerStatsChecks(): Promise<void> {
     const config = safeJson(row.configJson);
     const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
     const conn = connections.get(connectionId);
-    if (!conn) continue;
+    if (!conn || conn.userId !== row.ownerId) continue;
 
     const items = Array.isArray(config.items) ? config.items : [];
     const ids = items

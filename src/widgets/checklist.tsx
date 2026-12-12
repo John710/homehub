@@ -29,11 +29,21 @@ function readItems(config: Record<string, unknown>): ChecklistItem[] {
     .filter((item) => item.text.trim() !== "");
 }
 
-export function ChecklistWidget({ config, id }: { config: Record<string, unknown>; id?: string }) {
+export function ChecklistWidget({
+  config,
+  id,
+  onConfigChange,
+}: {
+  config: Record<string, unknown>;
+  id?: string;
+  onConfigChange?: (config: Record<string, unknown>) => void;
+}) {
   const t = useTranslations();
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
   const [items, setItems] = useState<ChecklistItem[]>(() => readItems(config));
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // The config is the source of truth when it changes elsewhere (the editor saved, a reload).
   useEffect(() => {
@@ -41,17 +51,27 @@ export function ChecklistWidget({ config, id }: { config: Record<string, unknown
   }, [config]);
 
   async function toggle(index: number) {
+    if (pending) return;
     const next = items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
     setItems(next);
     if (!id) return;
+    setPending(true);
+    setFailed(false);
     try {
-      await fetch(`/api/widgets/${id}`, {
+      const response = await fetch(`/api/widgets/${id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ config: { ...config, items: next } }),
       });
+      if (!response.ok) throw new Error("Checklist save failed");
+      const data = (await response.json()) as { widget: { config: Record<string, unknown> } };
+      setItems(readItems(data.widget.config));
+      onConfigChange?.(data.widget.config);
     } catch {
-      // The tick stays painted; the next edit/save reconciles. A silent failure beats a lost tap.
+      setItems(items);
+      setFailed(true);
+    } finally {
+      setPending(false);
     }
   }
 
@@ -62,6 +82,11 @@ export function ChecklistWidget({ config, id }: { config: Record<string, unknown
         title={title || t("widgetType.checklist")}
         showTitle={showTitle}
       />
+      {failed && (
+        <p role="alert" className="text-error text-xs">
+          {t("common.genericError")}
+        </p>
+      )}
       {items.length === 0 ? (
         <div className="flex flex-1 items-center justify-center text-center text-base-content/60 text-sm">
           {t("checklist.empty")}
@@ -76,6 +101,7 @@ export function ChecklistWidget({ config, id }: { config: Record<string, unknown
                   type="checkbox"
                   className="checkbox checkbox-sm shrink-0"
                   checked={item.done}
+                  disabled={pending}
                   onChange={() => void toggle(index)}
                 />
                 <span

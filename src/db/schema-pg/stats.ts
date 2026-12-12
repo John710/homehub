@@ -1,4 +1,4 @@
-import { doublePrecision, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, doublePrecision, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 /* ── Container consumption history (for charts) ── */
 
@@ -9,8 +9,8 @@ export const containerStat = pgTable(
     connectionId: text("connection_id").notNull(),
     containerId: text("container_id").notNull(),
     cpuPercent: doublePrecision("cpu_percent").notNull().default(0),
-    memUsed: integer("mem_used").notNull().default(0),
-    memLimit: integer("mem_limit").notNull().default(0),
+    memUsed: bigint("mem_used", { mode: "number" }).notNull().default(0),
+    memLimit: bigint("mem_limit", { mode: "number" }).notNull().default(0),
     sampledAt: timestamp("sampled_at").notNull(),
   },
   (t) => [index("container_stat_lookup_idx").on(t.connectionId, t.containerId, t.sampledAt)],

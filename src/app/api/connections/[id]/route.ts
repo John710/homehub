@@ -1,18 +1,21 @@
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { deleteReturning, updateReturning } from "@/db/helpers";
+import { deleteReturning, isUniqueViolation, updateReturning } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionUpdateSchema } from "@/lib/connections";
 import { encryptSecret } from "@/lib/crypto";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 /** PATCH /api/connections/:id — update a connection. */
 export async function PATCH(request: Request, { params }: RouteContext) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
@@ -32,13 +35,19 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     patch.secretBlob = parsed.data.secret ? encryptSecret(parsed.data.secret) : null;
   }
 
-  const updated = await updateReturning(
-    integrationConnection,
-    integrationConnection.id,
-    id,
-    patch,
-    eq(integrationConnection.userId, session.user.id),
-  );
+  let updated: typeof integrationConnection.$inferSelect | undefined;
+  try {
+    updated = await updateReturning(
+      integrationConnection,
+      integrationConnection.id,
+      id,
+      patch,
+      eq(integrationConnection.userId, session.user.id),
+    );
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return NextResponse.json(await apiErrorBody("ALREADY_EXISTS"), { status: 409 });
+  }
 
   if (!updated) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
 
@@ -56,7 +65,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 }
 
 /** DELETE /api/connections/:id — delete a connection. */
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

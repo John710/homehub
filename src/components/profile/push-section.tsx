@@ -18,6 +18,7 @@ import {
   normalizeShoutrrrUrl,
   SHOUTRRR_PROVIDERS,
   shoutrrrUrlProblem,
+  splitShoutrrrTargets,
 } from "@/lib/notify-types";
 
 const MASK = "••••••••••";
@@ -58,19 +59,39 @@ export function PushSection() {
     setSupported(ok);
     let active = true;
     void (async () => {
+      let existing: PushSubscription | null = null;
       if (ok) {
         try {
           const registration = await navigator.serviceWorker.register("/sw.js");
-          const existing = await registration.pushManager.getSubscription();
-          if (active) setSubscription(existing);
+          existing = await registration.pushManager.getSubscription();
         } catch {
           // Without a service worker the switch simply stays off.
         }
       }
       try {
         const res = await fetch("/api/push/vapid-public-key");
+        if (!res.ok) throw new Error("Push settings could not be loaded");
         const data = (await res.json()) as { publicKey: string | null };
         if (active) setVapidKey(data.publicKey);
+        if (existing) {
+          const actual = existing.options.applicationServerKey;
+          const expected = data.publicKey ? urlBase64ToUint8Array(data.publicKey) : null;
+          const matches =
+            actual &&
+            expected &&
+            new Uint8Array(actual).length === expected.length &&
+            new Uint8Array(actual).every((value, index) => value === expected[index]);
+          const status = await fetch(
+            `/api/push/subscribe?endpoint=${encodeURIComponent(existing.endpoint)}`,
+          );
+          if (!status.ok) throw new Error("Push subscription could not be checked");
+          const owned = ((await status.json()) as { subscribed: boolean }).subscribed;
+          if (!matches || !owned) {
+            await existing.unsubscribe();
+            existing = null;
+          }
+          if (active) setSubscription(existing);
+        }
       } catch {
         if (active) setVapidKey(null);
       }
@@ -281,7 +302,7 @@ export function PushSection() {
   function onShoutrrrChange(value: string) {
     setShoutrrrUrl(value);
     if (!shoutrrrProvider) {
-      const detected = detectShoutrrrProvider(value.split(",")[0] ?? "");
+      const detected = detectShoutrrrProvider(splitShoutrrrTargets(value)[0] ?? "");
       if (detected) setShoutrrrProvider(detected);
     }
   }
@@ -290,11 +311,7 @@ export function PushSection() {
   async function persistShoutrrr(): Promise<boolean> {
     setError(null);
     setMessage(null);
-    const normalized = shoutrrrUrl
-      .split(",")
-      .map((target) => normalizeShoutrrrUrl(target.trim()))
-      .filter(Boolean)
-      .join(",");
+    const normalized = splitShoutrrrTargets(shoutrrrUrl).map(normalizeShoutrrrUrl).join("\n");
     try {
       const res = await fetch("/api/profile/notifications", {
         method: "PATCH",

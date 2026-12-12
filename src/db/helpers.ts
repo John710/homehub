@@ -9,6 +9,19 @@ import {
 } from "drizzle-orm";
 import { db, dialect } from "./index";
 
+/** Recognize only uniqueness conflicts, including errors wrapped by Drizzle. */
+export function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const value = error as { code?: string; cause?: unknown };
+  return (
+    value.code === "23505" ||
+    value.code === "ER_DUP_ENTRY" ||
+    value.code === "SQLITE_CONSTRAINT_UNIQUE" ||
+    value.code === "SQLITE_CONSTRAINT_PRIMARYKEY" ||
+    (value.cause !== error && isUniqueViolation(value.cause))
+  );
+}
+
 /**
  * HomeHub — dialect-agnostic write helpers for the sites that used
  * `INSERT/UPDATE … RETURNING`, which MySQL does not support.
@@ -35,6 +48,11 @@ function runnableDb() {
   };
 }
 
+function returningRows(query: AnyRunnable): Promise<unknown[]> {
+  if (!query.returning) throw new Error("This database driver does not support RETURNING");
+  return query.returning();
+}
+
 export async function insertReturning<T extends Table>(
   table: T,
   values: InferInsertModel<T>,
@@ -50,7 +68,7 @@ export async function insertReturning<T extends Table>(
       .where(eq(idColumn, id) as never);
     return rows[0] as InferSelectModel<T>;
   }
-  const rows = await d.insert(table as never).values(values as never).returning!();
+  const rows = await returningRows(d.insert(table as never).values(values as never));
   return rows[0] as InferSelectModel<T>;
 }
 
@@ -77,7 +95,7 @@ export async function deleteReturning<T extends Table>(
     await del(table as never).where(cond as never);
     return rows[0] as InferSelectModel<T>;
   }
-  const rows = await del(table as never).where(cond as never).returning!();
+  const rows = await returningRows(del(table as never).where(cond as never));
   return rows[0] as InferSelectModel<T> | undefined;
 }
 
@@ -98,12 +116,14 @@ export async function updateReturning<T extends Table>(
     const rows = await d
       .select()
       .from(table as never)
-      .where(eq(idColumn, id) as never);
+      .where(cond as never);
     return rows[0] as InferSelectModel<T> | undefined;
   }
-  const rows = await d
-    .update(table as never)
-    .set(patch as never)
-    .where(cond as never).returning!();
+  const rows = await returningRows(
+    d
+      .update(table as never)
+      .set(patch as never)
+      .where(cond as never),
+  );
   return rows[0] as InferSelectModel<T> | undefined;
 }

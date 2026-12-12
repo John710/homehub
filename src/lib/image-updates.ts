@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { imageUpdate, integrationConnection, page, widget } from "@/db/schema";
+import { withDbLock } from "@/lib/db-lock";
 import { imageRepoDigests, inspectContainer } from "@/lib/docker-api";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
 import { notifyUser } from "@/lib/notify";
 import { checkUpdate, type UpdateCheck } from "@/lib/registry";
-import { safeJson } from "@/lib/tenant";
+import { ownedContainerWidgets, safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
@@ -32,68 +33,71 @@ export async function checkContainerUpdate(
 
   let repoDigests: string[] = [];
   try {
-    repoDigests = await imageRepoDigests(conn, image);
+    repoDigests = await imageRepoDigests(conn, inspect.Image ?? image);
   } catch {
     repoDigests = [];
   }
   const result = await checkUpdate(image, repoDigests);
 
-  const now = new Date();
-  const [existing] = await db
-    .select({ id: imageUpdate.id, updateAvailable: imageUpdate.updateAvailable })
-    .from(imageUpdate)
-    .where(and(eq(imageUpdate.connectionId, conn.id), eq(imageUpdate.containerId, containerId)))
-    .limit(1);
-  const values = {
-    connectionId: conn.id,
-    containerId,
-    image,
-    updateAvailable: result.updateAvailable,
-    localDigest: result.current,
-    remoteDigest: result.latest,
-    checkedAt: now,
-  };
-  if (existing) {
-    await db.update(imageUpdate).set(values).where(eq(imageUpdate.id, existing.id));
-  } else {
-    await db.insert(imageUpdate).values({ id: randomUUID(), ...values });
-  }
-
-  // Becoming available is the moment to ring (as in FinApp): once per transition, not per check.
-  if (result.updateAvailable && existing?.updateAvailable !== true) {
-    const widgetRows = await db
-      .select({ widget, slug: page.slug })
-      .from(widget)
-      .innerJoin(page, eq(widget.pageId, page.id))
-      .where(and(eq(page.userId, conn.userId), eq(widget.type, "container")));
-    let href = "/";
-    for (const row of widgetRows) {
-      const items = safeJson(row.widget.configJson).items;
-      const listed =
-        Array.isArray(items) &&
-        items.some(
-          (item) =>
-            item !== null &&
-            typeof item === "object" &&
-            (item as { id?: unknown }).id === containerId,
-        );
-      if (listed) {
-        href = `/p/${row.slug}#w_${row.widget.id}`;
-        break;
-      }
+  return withDbLock(`image-update:${conn.id}:${containerId}`, async () => {
+    const now = new Date();
+    const [existing] = await db
+      .select({ id: imageUpdate.id, updateAvailable: imageUpdate.updateAvailable })
+      .from(imageUpdate)
+      .where(and(eq(imageUpdate.connectionId, conn.id), eq(imageUpdate.containerId, containerId)))
+      .limit(1);
+    const values = {
+      connectionId: conn.id,
+      containerId,
+      image,
+      updateAvailable: result.updateAvailable,
+      localDigest: result.current,
+      remoteDigest: result.latest,
+      checkedAt: now,
+    };
+    if (existing) {
+      await db.update(imageUpdate).set(values).where(eq(imageUpdate.id, existing.id));
+    } else {
+      await db.insert(imageUpdate).values({ id: randomUUID(), ...values });
     }
-    await notifyUser(conn.userId, {
-      type: "image_update",
-      titleKey: "notifications.items.imageUpdate",
-      bodyKey: "notifications.items.imageUpdateBody",
-      params: { image },
-      href,
-      dedupeKey: `image:${conn.id}:${containerId}`,
-      channels: ["bell", "push", "shoutrrr"],
-    });
-  }
 
-  return result;
+    // Becoming available is the moment to ring (as in FinApp): once per transition, not per check.
+    if (result.updateAvailable && existing?.updateAvailable !== true) {
+      const widgetRows = await db
+        .select({ widget, slug: page.slug })
+        .from(widget)
+        .innerJoin(page, eq(widget.pageId, page.id))
+        .where(and(eq(page.userId, conn.userId), eq(widget.type, "container")));
+      let href = "/";
+      for (const row of widgetRows) {
+        if (safeJson(row.widget.configJson).connectionId !== conn.id) continue;
+        const items = safeJson(row.widget.configJson).items;
+        const listed =
+          Array.isArray(items) &&
+          items.some(
+            (item) =>
+              item !== null &&
+              typeof item === "object" &&
+              (item as { id?: unknown }).id === containerId,
+          );
+        if (listed) {
+          href = `/p/${row.slug}#w_${row.widget.id}`;
+          break;
+        }
+      }
+      await notifyUser(conn.userId, {
+        type: "image_update",
+        titleKey: "notifications.items.imageUpdate",
+        bodyKey: "notifications.items.imageUpdateBody",
+        params: { image },
+        href,
+        dedupeKey: `image:${conn.id}:${containerId}`,
+        channels: ["bell", "push", "shoutrrr"],
+      });
+    }
+
+    return result;
+  });
 }
 
 export interface StoredUpdate {
@@ -147,7 +151,7 @@ export async function runImageChecks(): Promise<void> {
     );
   if (connections.length === 0) return;
 
-  const widgets = await db.select().from(widget).where(eq(widget.type, "container"));
+  const widgets = await ownedContainerWidgets();
 
   for (const conn of connections) {
     const interval = updateIntervalMin(conn);
@@ -155,6 +159,7 @@ export async function runImageChecks(): Promise<void> {
 
     const targets = new Set<string>();
     for (const w of widgets) {
+      if (w.ownerId !== conn.userId) continue;
       const config = safeJson(w.configJson);
       if (config.connectionId !== conn.id) continue;
       for (const id of itemIds(config)) targets.add(id);

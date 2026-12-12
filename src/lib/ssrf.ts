@@ -212,6 +212,18 @@ export async function assertUrlAllowed(urlStr: string): Promise<void> {
   }
 }
 
+/** Resolve once, validate every answer, then return an IP that a socket can pin. */
+export async function resolveAllowedAddress(hostname: string): Promise<string> {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const addresses = net.isIP(host)
+    ? [host]
+    : (await dns.lookup(host, { all: true })).map((entry) => entry.address);
+  if (!addresses.length)
+    throw new SsrfError("Host has no addresses", "hostNoAddress", { hostname: host });
+  for (const address of addresses) assertAddressAllowed(address, host);
+  return addresses[0];
+}
+
 /**
  * Check of an already resolved address — without DNS.
  *

@@ -24,13 +24,24 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (!specifier.startsWith("@/")) return nextResolve(specifier, context);
-
-    const base = path.join(root, "src", specifier.slice(2));
+    let base;
+    if (specifier.startsWith("@/")) {
+      base = path.join(root, "src", specifier.slice(2));
+    } else if (specifier.startsWith(".") && context.parentURL?.startsWith("file:")) {
+      base = fileURLToPath(new URL(specifier, context.parentURL));
+    } else {
+      return nextResolve(specifier, context);
+    }
     for (const candidate of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) {
       // A directory candidate (`@/db` itself) must not win over `index.ts` inside it.
       if (existsSync(candidate) && statSync(candidate).isFile()) {
-        return { url: pathToFileURL(candidate).href, shortCircuit: true };
+        return {
+          url: pathToFileURL(candidate).href,
+          importAttributes: candidate.endsWith(".json")
+            ? { type: "json" }
+            : context.importAttributes,
+          shortCircuit: true,
+        };
       }
     }
     return nextResolve(specifier, context);

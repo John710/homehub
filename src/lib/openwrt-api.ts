@@ -47,7 +47,7 @@ async function ubusLogin(conn: ConnectionRow): Promise<string> {
     }),
   );
   const session = login?.result?.[1]?.ubus_rpc_session;
-  if (!session) throw new Error("OpenWrt login refused");
+  if (login?.result?.[0] !== 0 || !session) throw new Error("OpenWrt login refused");
   return session;
 }
 
@@ -71,7 +71,8 @@ async function ubusCall(
       params: [session, object, method, params],
     }),
   );
-  return answer?.result?.[1];
+  if (answer?.result?.[0] !== 0 || answer.result.length < 2) throw new Error("OpenWrt RPC refused");
+  return answer.result[1];
 }
 
 /** DHCP leases of the router (what the new-device watcher tracks). */

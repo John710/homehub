@@ -12,6 +12,7 @@ import {
   normalizeContainer,
   type RawContainer,
 } from "@/lib/docker";
+import { dockerIdSegment } from "@/lib/docker-id";
 import { HttpError } from "@/lib/http";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -35,21 +36,25 @@ export async function listContainers(conn: ConnectionRow) {
 
 export interface ContainerInspect {
   Config?: { Image?: string };
+  Image?: string;
 }
 
 export function inspectContainer(conn: ConnectionRow, id: string) {
-  return dockerRequest<ContainerInspect>(conn, `/containers/${id}/json`);
+  return dockerRequest<ContainerInspect>(conn, `/containers/${dockerIdSegment(id)}/json`);
 }
 
 export async function imageRepoDigests(conn: ConnectionRow, image: string) {
-  const info = await dockerRequest<{ RepoDigests?: string[] }>(conn, `/images/${image}/json`);
+  const info = await dockerRequest<{ RepoDigests?: string[] }>(
+    conn,
+    `/images/${encodeURIComponent(image)}/json`,
+  );
   return info?.RepoDigests ?? [];
 }
 
 export async function containerStats(conn: ConnectionRow, id: string): Promise<DockerStats> {
   const raw = await dockerRequest<Parameters<typeof computeStats>[0]>(
     conn,
-    `/containers/${id}/stats?stream=false`,
+    `/containers/${dockerIdSegment(id)}/stats?stream=false`,
   );
   return computeStats(raw);
 }
@@ -59,7 +64,7 @@ export function containerAction(
   id: string,
   action: "start" | "stop" | "restart",
 ) {
-  return dockerRequest(conn, `/containers/${id}/${action}`, "POST");
+  return dockerRequest(conn, `/containers/${dockerIdSegment(id)}/${action}`, "POST");
 }
 
 export function dockerVersion(conn: ConnectionRow) {
@@ -70,7 +75,7 @@ export function dockerVersion(conn: ConnectionRow) {
 export async function containerLogs(conn: ConnectionRow, id: string, tail = 100): Promise<string> {
   const res = await connectionRaw(
     conn,
-    `/containers/${id}/logs?stdout=1&stderr=1&tail=${tail}`,
+    `/containers/${dockerIdSegment(id)}/logs?stdout=1&stderr=1&tail=${tail}`,
     "GET",
     DEFAULT_MAX_BYTES,
   );

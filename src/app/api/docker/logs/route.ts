@@ -8,8 +8,9 @@ import { auth } from "@/lib/auth";
 import { type AuthType, buildAuth } from "@/lib/connections";
 import { decryptSecret } from "@/lib/crypto";
 import { DockerLogDemuxer } from "@/lib/docker";
+import { DOCKER_ID_RE } from "@/lib/docker-id";
+import { httpStream } from "@/lib/http";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
-import { assertUrlAllowed } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
 
 /**
@@ -22,7 +23,7 @@ import { safeJson } from "@/lib/tenant";
  */
 
 /** Docker identifiers: a hex id or a name (letters, digits, `_.:-`). */
-const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/;
+const ID_RE = DOCKER_ID_RE;
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -56,21 +57,23 @@ export async function GET(request: Request) {
     conn.baseUrl,
   ).toString();
 
-  let upstream: Response;
+  let upstream: Awaited<ReturnType<typeof httpStream>>["response"];
+  let closeUpstream: () => void;
   try {
-    await assertUrlAllowed(target);
     const built = buildAuth(conn.authType as AuthType, secret, extra, target, conn.baseUrl);
-    upstream = await fetch(built.url, {
+    const stream = await httpStream(built.url, {
       headers: built.headers,
       signal: request.signal,
-      // Docker answers 101 for hijacked attach-style endpoints; logs is a plain 200 stream.
-      redirect: "manual",
+      insecureTls: extra.allowInsecureTls === true,
     });
+    upstream = stream.response;
+    closeUpstream = stream.close;
   } catch {
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 
-  if (upstream.status >= 400 || !upstream.body) {
+  if (upstream.status !== 200 || !upstream.body) {
+    closeUpstream();
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 
@@ -85,15 +88,18 @@ export async function GET(request: Request) {
           const tail = demuxer.flush();
           if (tail) controller.enqueue(encoder.encode(tail));
           controller.close();
+          closeUpstream();
           return;
         }
         const text = demuxer.push(value);
         if (text) controller.enqueue(encoder.encode(text));
       } catch {
+        closeUpstream();
         controller.error(new Error("logs stream failed"));
       }
     },
     cancel() {
+      closeUpstream();
       void reader.cancel().catch(() => {});
     },
   });

@@ -49,7 +49,7 @@ export function IconsManager({ initialFiles }: { initialFiles: IconFile[] }) {
     url: file.url,
     meta: formatBytes(file.size, locale),
     inUse: file.usedBy.length > 0,
-    usedBy: file.usedBy,
+    usedBy: file.usedBy.map((value) => (value === "shared" ? t("gallery.inUse") : value)),
   }));
 
   return (

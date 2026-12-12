@@ -8,6 +8,7 @@ import { invite } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { getSession, isAdmin } from "@/lib/guard";
 import { toInviteSummary } from "@/lib/invites";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 const createSchema = z.object({
   role: z.enum(["user", "admin"]).default("user"),
@@ -26,6 +27,8 @@ export async function GET() {
 
 /** POST /api/invites — create an invite (admin). */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await getSession();
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   if (!isAdmin(session)) return NextResponse.json(await apiErrorBody("FORBIDDEN"), { status: 403 });
@@ -58,6 +61,8 @@ export async function POST(request: Request) {
 
 /** DELETE /api/invites?id=... — delete an invite (admin). */
 export async function DELETE(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await getSession();
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
   if (!isAdmin(session)) return NextResponse.json(await apiErrorBody("FORBIDDEN"), { status: 403 });

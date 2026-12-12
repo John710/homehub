@@ -11,10 +11,13 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { isUniqueViolation } from "@/db/helpers";
 import { notificationState } from "@/db/schema";
+import { stateKey } from "@/lib/state-key";
 
 /** The stored value under `key`, or null when the watcher has never run for it. */
 export async function getNotifyState<T = Record<string, unknown>>(key: string): Promise<T | null> {
+  key = stateKey(key);
   const [row] = await db
     .select({ valueJson: notificationState.valueJson })
     .from(notificationState)
@@ -30,24 +33,22 @@ export async function getNotifyState<T = Record<string, unknown>>(key: string): 
 
 /** Stores (or replaces) the watcher snapshot under `key`. */
 export async function setNotifyState(key: string, value: unknown): Promise<void> {
+  key = stateKey(key);
   const values = {
     stateKey: key,
     valueJson: JSON.stringify(value ?? {}),
     updatedAt: new Date(),
   };
-  const [existing] = await db
-    .select({ id: notificationState.id })
-    .from(notificationState)
-    .where(eq(notificationState.stateKey, key))
-    .limit(1);
-  if (existing) {
-    await db.update(notificationState).set(values).where(eq(notificationState.id, existing.id));
-  } else {
+  try {
     await db.insert(notificationState).values({ id: randomUUID(), ...values });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    await db.update(notificationState).set(values).where(eq(notificationState.stateKey, key));
   }
 }
 
 /** Forgets a key (a widget or entity the watcher no longer tracks). */
 export async function deleteNotifyState(key: string): Promise<void> {
+  key = stateKey(key);
   await db.delete(notificationState).where(eq(notificationState.stateKey, key));
 }

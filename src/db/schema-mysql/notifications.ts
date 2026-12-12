@@ -18,11 +18,13 @@ export const notification = mysqlTable(
     paramsJson: text("params_json").notNull().default("{}"),
     bodyKey: text("body_key"),
     href: text("href"),
+    activeDedupeKey: varchar("active_dedupe_key", { length: 191 }),
     dedupeKey: varchar("dedupe_key", { length: 191 }),
     readAt: datetime("read_at", { mode: "date" }),
     createdAt: datetime("created_at", { mode: "date" }).notNull(),
   },
   (t) => [
+    uniqueIndex("notification_active_dedupe_unique").on(t.userId, t.activeDedupeKey),
     index("notification_user_id_idx").on(t.userId),
     index("notification_user_dedupe_idx").on(t.userId, t.dedupeKey),
   ],
@@ -44,7 +46,6 @@ export const pushSubscription = mysqlTable(
   (t) => [
     uniqueIndex("push_subscription_endpoint_unique").on(t.endpoint),
     index("push_subscription_user_id_idx").on(t.userId),
-    uniqueIndex("push_subscription_user_endpoint_unique").on(t.userId, t.endpoint),
   ],
 );
 

@@ -13,7 +13,7 @@
  * (service down, shape changed) is skipped silently — the next tick retries.
  */
 
-import { and, eq, gt, inArray, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import { account, integrationConnection, page, session, user, widget } from "@/db/schema";
 import { APP_VERSION, isNewer } from "@/lib/app-version";
@@ -46,7 +46,7 @@ import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
 import { fetchHa, fetchProxmoxResources, fetchReplication, fetchTasks } from "@/lib/proxmox-api";
 import { fetchLatestReleaseVersion } from "@/lib/release-check";
 import type { DiskUsage } from "@/lib/system-metrics";
-import { safeJson } from "@/lib/tenant";
+import { ownedContainerWidgets, safeJson } from "@/lib/tenant";
 import { fetchXuiStatus } from "@/lib/three-x-ui";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -244,11 +244,12 @@ export async function checkStatusCert(input: {
   userId: string;
   widgetId: string;
   index: number;
+  url: string;
   label: string;
   href: string;
   days: number | null;
 }): Promise<void> {
-  const key = `cert:${input.widgetId}:${input.index}`;
+  const key = `cert:${input.widgetId}:${input.url}`;
   const prev = await getNotifyState<{ stage?: CertStage }>(key);
   const stage = certStage(input.days);
   if (certStageWorsened(prev?.stage ?? "ok", stage) && input.days !== null) {
@@ -285,11 +286,12 @@ async function watchContainers(): Promise<void> {
     );
   if (connections.length === 0) return;
 
-  const widgets = await db.select().from(widget).where(eq(widget.type, "container"));
+  const widgets = await ownedContainerWidgets();
 
   for (const conn of connections) {
     const targets = new Set<string>();
     for (const row of widgets) {
+      if (row.ownerId !== conn.userId) continue;
       const config = safeJson(row.configJson);
       if (config.connectionId !== conn.id) continue;
       const items = Array.isArray(config.items) ? config.items : [];
@@ -386,7 +388,7 @@ const HA_WIDGET_TYPES = [
 ];
 
 /** Entity ids the user actually put on pages as Home Assistant widgets. */
-async function addedHaEntities(userId: string): Promise<Set<string>> {
+async function addedHaEntities(userId: string, connectionId: string): Promise<Set<string>> {
   const rows = await db
     .select({ configJson: widget.configJson })
     .from(widget)
@@ -395,6 +397,7 @@ async function addedHaEntities(userId: string): Promise<Set<string>> {
   const out = new Set<string>();
   for (const row of rows) {
     const config = safeJson(row.configJson);
+    if (config.connectionId !== connectionId) continue;
     if (typeof config.entity === "string" && config.entity) out.add(config.entity);
     if (Array.isArray(config.entities)) {
       for (const entity of config.entities) {
@@ -429,7 +432,7 @@ async function watchHomeAssistant(): Promise<void> {
       .limit(1);
     const unavailableFromAll =
       parseNotificationPrefs(prefsRow?.prefs)[HA_UNAVAILABLE_ALL_KEY] === true;
-    const addedEntities = unavailableFromAll ? null : await addedHaEntities(conn.userId);
+    const addedEntities = unavailableFromAll ? null : await addedHaEntities(conn.userId, conn.id);
     const entities = (Array.isArray(raw) ? raw : [])
       .map(toWatchEntity)
       .filter((entity): entity is HaWatchEntity => entity !== null);
@@ -663,7 +666,7 @@ async function watchFinapp(): Promise<void> {
 
 // ── Familee birthdays ─────────────────────────────────────────────────────────────────────────
 
-async function watchFamilee(): Promise<void> {
+export async function watchFamilee(): Promise<void> {
   const connections = await db
     .select()
     .from(integrationConnection)
@@ -677,11 +680,11 @@ async function watchFamilee(): Promise<void> {
       const href = await widgetHref(conn.userId, ["familee"]);
       for (const item of answer?.items ?? []) {
         if (item.inDays > 1) continue;
-        const key = `familee-bday:${conn.id}:${item.id}:${item.date}`;
+        const variant = item.inDays <= 0 ? "Today" : "Tomorrow";
+        const key = `familee-bday:${conn.id}:${item.id}:${item.date}:${variant}`;
         const prev = await getNotifyState<{ alerted?: boolean }>(key);
         const step = latchStep(prev?.alerted ?? false, true);
         if (step.fire) {
-          const variant = item.inDays <= 0 ? "Today" : "Tomorrow";
           await notifyUser(conn.userId, {
             type: "familee_birthday",
             titleKey: `notifications.items.famileeBirthday${variant}`,
@@ -801,7 +804,7 @@ async function watchProxmoxConnection(conn: ConnectionRow): Promise<void> {
       ) {
         continue;
       }
-      const bkey = `proxmox-backup:${task.upid}`;
+      const bkey = `proxmox-backup:${conn.id}:${task.upid}`;
       const prevBackup = await getNotifyState<{ alerted?: boolean }>(bkey);
       if (prevBackup?.alerted) continue;
       await setNotifyState(bkey, { alerted: true });
@@ -928,18 +931,23 @@ async function watchOpenwrt(): Promise<void> {
 /** New accounts since the watermark ring the administrators; the first tick only seeds it. */
 async function watchNewUsers(): Promise<void> {
   const key = "security:users";
-  const prev = await getNotifyState<{ at?: number }>(key);
-  const now = Date.now();
+  const prev = await getNotifyState<{ at?: number; idsAt?: string[] }>(key);
+  const now = Math.floor(Date.now() / 1000) * 1000;
   if (!prev?.at) {
-    await setNotifyState(key, { at: now });
+    const current = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(gte(user.createdAt, new Date(now)));
+    await setNotifyState(key, { at: now, idsAt: current.map((row) => row.id) });
     return;
   }
   const fresh = await db
     .select({ id: user.id, name: user.name, email: user.email, createdAt: user.createdAt })
     .from(user)
-    .where(gt(user.createdAt, new Date(prev.at)))
-    .limit(20);
+    .where(gte(user.createdAt, new Date(Math.floor(prev.at / 1000) * 1000)))
+    .orderBy(asc(user.createdAt), asc(user.id));
   for (const created of fresh) {
+    if (created.createdAt.getTime() === prev.at && prev.idsAt?.includes(created.id)) continue;
     await notifyAdmins({
       type: "security_new_user",
       titleKey: "notifications.items.securityNewUser",
@@ -950,7 +958,11 @@ async function watchNewUsers(): Promise<void> {
     });
   }
   if (fresh.length > 0) {
-    await setNotifyState(key, { at: Math.max(...fresh.map((row) => row.createdAt.getTime())) });
+    const at = fresh[fresh.length - 1].createdAt.getTime();
+    await setNotifyState(key, {
+      at,
+      idsAt: fresh.filter((row) => row.createdAt.getTime() === at).map((row) => row.id),
+    });
   }
 }
 
@@ -961,7 +973,7 @@ async function watchNewLogins(): Promise<void> {
     at?: number;
     seen?: Record<string, string[]>;
   }>(key);
-  const now = Date.now();
+  const now = Math.floor(Date.now() / 1000) * 1000;
   if (!prev?.at) {
     // Seed with every fingerprint the existing sessions carry: they are history, not news.
     const existing = await db
@@ -970,8 +982,7 @@ async function watchNewLogins(): Promise<void> {
         ipAddress: session.ipAddress,
         userAgent: session.userAgent,
       })
-      .from(session)
-      .limit(500);
+      .from(session);
     const seen: Record<string, string[]> = {};
     for (const row of existing) {
       let list = seen[row.userId];
@@ -994,8 +1005,8 @@ async function watchNewLogins(): Promise<void> {
       createdAt: session.createdAt,
     })
     .from(session)
-    .where(gt(session.createdAt, new Date(prev.at)))
-    .limit(50);
+    .where(gte(session.createdAt, new Date(Math.floor(prev.at / 1000) * 1000)))
+    .orderBy(asc(session.createdAt), asc(session.id));
   const seen: Record<string, string[]> = prev.seen ?? {};
   let changed = false;
   for (const login of fresh) {

@@ -13,6 +13,7 @@ export const user = sqliteTable(
     image: text("image"),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+    bootstrapKey: text("bootstrap_key"),
     role: text("role").default("user"),
     banned: integer("banned", { mode: "boolean" }),
     banReason: text("ban_reason"),
@@ -26,7 +27,10 @@ export const user = sqliteTable(
     /** Per-source notification switches (JSON type→bool; absent means on — lib/notify-types). */
     notificationPrefsJson: text("notification_prefs_json"),
   },
-  (t) => [uniqueIndex("user_email_unique").on(t.email)],
+  (t) => [
+    uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
+  ],
 );
 
 export const session = sqliteTable(

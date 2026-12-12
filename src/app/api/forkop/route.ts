@@ -7,6 +7,7 @@ import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { fetchForkopState, switchForkopProxy } from "@/lib/forkop-api";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 /**
  * /api/forkop — the Forkop selector state and switching, through sing-box's Clash API.
@@ -67,6 +68,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

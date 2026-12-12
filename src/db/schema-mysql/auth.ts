@@ -26,6 +26,7 @@ export const user = mysqlTable(
     image: text("image"),
     createdAt: datetime("created_at", { mode: "date" }).notNull(),
     updatedAt: datetime("updated_at", { mode: "date" }).notNull(),
+    bootstrapKey: varchar("bootstrap_key", { length: 64 }),
     role: text("role").default("user"),
     banned: boolean("banned"),
     banReason: text("ban_reason"),
@@ -39,7 +40,10 @@ export const user = mysqlTable(
     /** Per-source notification switches (JSON type→bool; absent means on — lib/notify-types). */
     notificationPrefsJson: text("notification_prefs_json"),
   },
-  (t) => [uniqueIndex("user_email_unique").on(t.email)],
+  (t) => [
+    uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
+  ],
 );
 
 export const session = mysqlTable(

@@ -37,15 +37,23 @@ export async function fetchImmichAssetIds(
     ? { albumIds: [source.albumId] }
     : { personIds: [source.personId], type: "IMAGE" };
   try {
-    const raw = await connectionJson<unknown>(
-      conn,
-      "/api/search/metadata",
-      "POST",
-      2 * 1024 * 1024,
-      JSON.stringify(body),
-    );
-    const ids = normalizeImmichAssetIds(raw);
-    if (ids.length > 0) return ids;
+    const ids = new Set<string>();
+    let page = 1;
+    // Bound a refresh to 10,000 photos and 40 pages; never silently stop at page one.
+    for (let count = 0; count < 40; count++) {
+      const raw = await connectionJson<{ assets?: { nextPage?: string | number | null } }>(
+        conn,
+        "/api/search/metadata",
+        "POST",
+        2 * 1024 * 1024,
+        JSON.stringify({ ...body, type: "IMAGE", page, size: 250 }),
+      );
+      for (const id of normalizeImmichAssetIds(raw)) ids.add(id);
+      const next = Number(raw?.assets?.nextPage);
+      if (!Number.isInteger(next) || next <= page) break;
+      page = next;
+    }
+    if (ids.size > 0) return [...ids];
   } catch {
     // Fall through to the plainer endpoints below.
   }

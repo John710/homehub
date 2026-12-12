@@ -15,6 +15,8 @@ export const invite = sqliteTable(
     expiresAt: integer("expires_at", { mode: "timestamp" }),
     usedBy: text("used_by").references(() => user.id),
     usedAt: integer("used_at", { mode: "timestamp" }),
+    reservationToken: text("reservation_token"),
+    reservedUntil: integer("reserved_until", { mode: "timestamp" }),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [uniqueIndex("invite_code_unique").on(t.code)],

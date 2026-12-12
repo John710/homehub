@@ -3,12 +3,12 @@ import { asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { insertReturning } from "@/db/helpers";
 import { page, widget } from "@/db/schema";
 import { apiErrorBody, translateServerMessage } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
+import { createNamedPage } from "@/lib/page-service";
 import { pageCreateSchema } from "@/lib/pages";
-import { slugify, uniqueSlug } from "@/lib/slug";
 import { findTemplate } from "@/lib/templates";
 import { validateWidgetConfig } from "@/lib/widgets";
 
@@ -30,6 +30,8 @@ export async function GET() {
 
 /** POST /api/pages — create a page. */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
@@ -43,27 +45,12 @@ export async function POST(request: Request) {
     });
   }
 
-  const existing = await db
-    .select({ slug: page.slug })
-    .from(page)
-    .where(eq(page.userId, session.user.id));
-  const slug = uniqueSlug(slugify(parsed.data.title), new Set(existing.map((r) => r.slug)));
-
-  const now = new Date();
-  const created = await insertReturning(
-    page,
-    {
-      id: randomUUID(),
-      userId: session.user.id,
-      title: parsed.data.title,
-      slug,
-      icon: parsed.data.icon ?? null,
-      position: existing.length,
-      createdAt: now,
-      updatedAt: now,
-    },
-    page.id,
+  const created = await createNamedPage(
+    session.user.id,
+    parsed.data.title,
+    parsed.data.icon ?? null,
   );
+  const now = new Date();
 
   const template = parsed.data.template ? findTemplate(parsed.data.template) : undefined;
   if (template && template.widgets.length > 0) {

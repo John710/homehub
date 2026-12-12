@@ -15,6 +15,8 @@ export const invite = mysqlTable(
     expiresAt: datetime("expires_at", { mode: "date" }),
     usedBy: varchar("used_by", { length: 64 }).references(() => user.id),
     usedAt: datetime("used_at", { mode: "date" }),
+    reservationToken: varchar("reservation_token", { length: 64 }),
+    reservedUntil: datetime("reserved_until", { mode: "date" }),
     createdAt: datetime("created_at", { mode: "date" }).notNull(),
   },
   (t) => [uniqueIndex("invite_code_unique").on(t.code)],

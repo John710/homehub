@@ -21,6 +21,7 @@ export const user = pgTable(
     image: text("image"),
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").notNull(),
+    bootstrapKey: text("bootstrap_key"),
     role: text("role").default("user"),
     banned: boolean("banned"),
     banReason: text("ban_reason"),
@@ -34,7 +35,10 @@ export const user = pgTable(
     /** Per-source notification switches (JSON type→bool; absent means on — lib/notify-types). */
     notificationPrefsJson: text("notification_prefs_json"),
   },
-  (t) => [uniqueIndex("user_email_unique").on(t.email)],
+  (t) => [
+    uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
+  ],
 );
 
 export const session = pgTable(

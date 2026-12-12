@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { cardsHeight, findFreeSlot, linkListHeight } from "@/lib/layout";
+import { saveLayoutBatches } from "@/lib/layout-save";
 import {
   WIDGET_GROUPS,
   WIDGET_TYPES,
@@ -82,6 +83,10 @@ export function GridBoard({
   const grid = useRef<GridStack | null>(null);
   const widgetsRef = useRef<WidgetData[]>(initialWidgets);
   const saveTimer = useRef<number | null>(null);
+  type LayoutItem = { id: string; x: number; y: number; w: number; h: number };
+  const pendingLayout = useRef<LayoutItem[] | null>(null);
+  const savingLayout = useRef<Promise<boolean> | null>(null);
+  const [saveError, setSaveError] = useState(false);
   const editingRef = useRef(false);
   // ids already turned into gridstack widgets (so we do not call makeWidget again).
   const madeIds = useRef<Set<string>>(new Set());
@@ -93,6 +98,11 @@ export function GridBoard({
   // biome-ignore lint/correctness/useExhaustiveDependencies: the grid is initialized once
   useEffect(() => {
     let disposed = false;
+    const flushLayout = () => {
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+      void saveLayout();
+    };
+    window.addEventListener("pagehide", flushLayout);
     void (async () => {
       const { GridStack } = await import("gridstack");
       if (disposed || !gridEl.current) return;
@@ -132,6 +142,9 @@ export function GridBoard({
     })();
     return () => {
       disposed = true;
+      window.removeEventListener("pagehide", flushLayout);
+      // scheduleSave already captured the layout; flushing does not need the grid to remain mounted.
+      flushLayout();
       grid.current?.destroy(false);
       grid.current = null;
     };
@@ -303,28 +316,41 @@ export function GridBoard({
 
   function scheduleSave() {
     if (editingRef.current) setDirty(true);
+    const saved = grid.current?.save(false) as Array<Partial<LayoutItem>> | undefined;
+    if (saved)
+      pendingLayout.current = saved
+        .filter((item) => item.id)
+        .map((item) => ({
+          id: item.id as string,
+          x: item.x ?? 0,
+          y: item.y ?? 0,
+          w: item.w ?? 1,
+          h: item.h ?? 1,
+        }));
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => void saveLayout(), 600);
   }
 
-  async function saveLayout() {
-    const instance = grid.current;
-    if (!instance) return;
-    const saved = instance.save(false) as Array<{
-      id?: string;
-      x?: number;
-      y?: number;
-      w?: number;
-      h?: number;
-    }>;
-    const items = saved
-      .filter((n) => n.id)
-      .map((n) => ({ id: n.id as string, x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 }));
-    await fetch(`/api/pages/${pageId}/layout`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ items }),
-    });
+  function saveLayout(): Promise<boolean> {
+    if (savingLayout.current) return savingLayout.current;
+    if (!pendingLayout.current) return Promise.resolve(true);
+    savingLayout.current = (async () => {
+      try {
+        while (pendingLayout.current) {
+          const items = pendingLayout.current;
+          await saveLayoutBatches(pageId, items);
+          if (pendingLayout.current === items) pendingLayout.current = null;
+        }
+        setSaveError(false);
+        return true;
+      } catch {
+        setSaveError(true);
+        return false;
+      } finally {
+        savingLayout.current = null;
+      }
+    })();
+    return savingLayout.current;
   }
 
   /** Opens the new-widget form; the position is the first free cell. */
@@ -418,6 +444,7 @@ export function GridBoard({
       return;
     }
     if (dirty && !(await confirm({ description: t("builder.confirmDone") }))) return;
+    if (!(await saveLayout())) return;
     setEditing(false);
   }
 
@@ -504,6 +531,11 @@ export function GridBoard({
 
   return (
     <div className="flex flex-col gap-4">
+      {saveError && (
+        <p role="alert" className="text-error text-sm">
+          {t("common.genericError")}
+        </p>
+      )}
       {(() => {
         const rowsHeight = widgets.reduce(
           (max, item) => Math.max(max, (item.layout.y + item.layout.h) * CELL_HEIGHT),

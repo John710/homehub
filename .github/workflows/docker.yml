@@ -67,8 +67,20 @@ jobs:
   # One build per architecture, each on a runner of that architecture. The digest of a build is
   # handed to the merge job through an artifact: a manifest list cannot be made from a tag that
   # does not exist yet.
+  notification-test:
+    runs-on: ubuntu-latest
+    container: golang:1.27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Notification sender tests
+        working-directory: tools/shoutrrr
+        run: go test ./...
+
   image:
-    needs: test
+    needs: [test, notification-test]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read
@@ -125,6 +137,17 @@ jobs:
             type=semver,pattern={{major}}.{{minor}},enable=${{ !contains(github.ref, '-') }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
 
+      # The tag number this image carries into the footer (beta suffix included);
+      # a branch build carries the empty string and package.json speaks instead.
+      - name: The version this build carries
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
+
       # A layer cache of its own per architecture, so the two builds do not chase each other
       # out of the same cache scope.
       - name: Build by digest
@@ -136,6 +159,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          build-args: |
+            APP_VERSION=${{ steps.ver.outputs.version }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Keep the digest

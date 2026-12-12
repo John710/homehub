@@ -52,12 +52,14 @@ export function WidgetView({
   config,
   id,
   connections = [],
+  onConfigChange,
 }: {
   type: WidgetType;
   config: Record<string, unknown>;
   /** The user's connections; a widget that points at one (for example the host of "System"). */
   connections?: ConnectionOption[];
   id?: string;
+  onConfigChange?: (config: Record<string, unknown>) => void;
 }) {
   switch (type) {
     case "link":
@@ -65,7 +67,7 @@ export function WidgetView({
     case "note":
       return <NoteWidget config={config} />;
     case "checklist":
-      return <ChecklistWidget config={config} id={id} />;
+      return <ChecklistWidget config={config} id={id} onConfigChange={onConfigChange} />;
     case "clock":
       return <ClockWidget config={config} />;
     case "status":

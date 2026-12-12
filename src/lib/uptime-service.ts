@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { lookup } from "node:dns/promises";
-import { connect as tlsConnect } from "node:tls";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { page, statusSample, widget } from "@/db/schema";
@@ -8,8 +6,8 @@ import { httpRequest } from "@/lib/http";
 import { notifyUser } from "@/lib/notify";
 import { SLOW_LATENCY_MS } from "@/lib/notify-rules";
 import { checkStatusCert, notifyStatusSlow, notifyStatusUp } from "@/lib/notify-sources";
-import { assertAddressAllowed } from "@/lib/ssrf";
 import { safeJson } from "@/lib/tenant";
+import { certDaysLeft } from "@/lib/tls-certificate";
 import {
   classifyStatus,
   isUptimeMethod,
@@ -29,57 +27,10 @@ function expectOf(config: Record<string, unknown>): number | undefined {
   return typeof config.expectStatus === "number" ? config.expectStatus : undefined;
 }
 
-/** Certificate lifetimes change daily, not per poll: one lookup per host per hour is plenty. */
-const CERT_CACHE_MS = 3_600_000;
-const certCache = new Map<string, { days: number | null; at: number }>();
-
-/**
- * Days left on the TLS certificate of an https address, or null. The host is resolved and every
- * address checked against the SSRF rules first, exactly as the HTTP check itself is guarded;
- * the certificate is only read (expiry), never trusted for a request.
- */
-async function certDaysLeft(rawUrl: string): Promise<number | null> {
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:") return null;
-  const host = url.hostname;
-  const cached = certCache.get(host);
-  if (cached && Date.now() - cached.at < CERT_CACHE_MS) return cached.days;
-
-  let days: number | null = null;
-  try {
-    const records = await lookup(host, { all: true });
-    for (const record of records) assertAddressAllowed(record.address, host);
-    const port = url.port ? Number(url.port) : 443;
-    days = await new Promise<number | null>((resolve) => {
-      const socket = tlsConnect(
-        { host, port, servername: host, rejectUnauthorized: false, timeout: 5000 },
-        () => {
-          const expiry = Date.parse(socket.getPeerCertificate().valid_to ?? "");
-          socket.end();
-          resolve(Number.isFinite(expiry) ? Math.ceil((expiry - Date.now()) / 86_400_000) : null);
-        },
-      );
-      socket.on("error", () => resolve(null));
-      socket.on("timeout", () => {
-        socket.destroy();
-        resolve(null);
-      });
-    });
-  } catch {
-    days = null;
-  }
-  certCache.set(host, { days, at: Date.now() });
-  return days;
-}
-
 /** Checks the widget's addresses and stores the results in the DB. */
 export async function checkWidget(row: WidgetRow): Promise<void> {
   const config = safeJson(row.configJson);
+  if (config.mode && config.mode !== "checks") return;
   const items = parseUptimeItems(config);
   if (items.length === 0) return;
   const method = isUptimeMethod(config.method) ? config.method : "GET";
@@ -181,6 +132,7 @@ export async function checkWidget(row: WidgetRow): Promise<void> {
             userId: pageRow.userId,
             widgetId: row.id,
             index,
+            url: item.url,
             label,
             href,
             days: certDays,

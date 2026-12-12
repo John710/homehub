@@ -9,6 +9,7 @@
  * nested status sections), so normalization reads what is there and ignores the rest.
  */
 
+import { createHash } from "node:crypto";
 import type { integrationConnection } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
@@ -202,7 +203,9 @@ async function login(conn: ConnectionRow, username: string, password: string): P
 }
 
 function cacheKey(conn: ConnectionRow): string {
-  return `${conn.id}|${conn.baseUrl}`;
+  return `${conn.id}|${conn.baseUrl}|${createHash("sha256")
+    .update(conn.secretBlob ?? "")
+    .digest("hex")}`;
 }
 
 async function sessionCookie(
@@ -245,8 +248,10 @@ async function panelGet(conn: ConnectionRow, path: string): Promise<PanelAnswer>
     try {
       parsed = JSON.parse(res.text || "{}") as Record<string, unknown>;
     } catch {
-      parsed = {};
+      return { status: 401, parsed: { success: false } };
     }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return { status: 401, parsed: { success: false } };
     return { status: res.status, parsed };
   };
 
@@ -268,11 +273,15 @@ async function panelGet(conn: ConnectionRow, path: string): Promise<PanelAnswer>
 /** The panel's machine snapshot. */
 export async function fetchXuiStatus(conn: ConnectionRow): Promise<XuiServerStatus> {
   const { obj } = await panelGet(conn, "/panel/api/server/status");
-  return normalizeXuiStatus(obj);
+  const status = normalizeXuiStatus(obj);
+  if (!Object.values(status).some((value) => value !== null))
+    throw new Error("Invalid 3x-ui status response");
+  return status;
 }
 
 /** The panel's inbounds (enabled first is the widget's call, not the client's). */
 export async function fetchXuiInbounds(conn: ConnectionRow): Promise<XuiInbound[]> {
   const { obj } = await panelGet(conn, "/panel/api/inbounds/list");
+  if (!Array.isArray(obj)) throw new Error("Invalid 3x-ui inbounds response");
   return normalizeXuiInbounds(obj);
 }

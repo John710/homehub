@@ -2,8 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { env } from "@/lib/env";
 
-/** Data directory (next to SQLite), as in src/db/index.ts. */
+/** Persistent files use the same directory as the container entrypoint. */
 export function dataDir(): string {
+  if (env.DATA_DIR) return path.resolve(process.cwd(), env.DATA_DIR);
+  if (/^(postgres|postgresql|mysql):\/\//.test(env.DATABASE_URL)) {
+    return path.resolve(process.cwd(), "data");
+  }
   const file = env.DATABASE_URL.replace(/^file:/, "");
   const abs = path.isAbsolute(file) ? file : path.resolve(process.cwd(), file);
   return path.dirname(abs);

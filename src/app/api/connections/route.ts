@@ -3,12 +3,13 @@ import { and, asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { insertReturning } from "@/db/helpers";
+import { insertReturning, isUniqueViolation } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionCreateSchema } from "@/lib/connections";
 import { encryptSecret } from "@/lib/crypto";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -41,6 +42,8 @@ export async function GET() {
 
 /** POST /api/connections — create a connection (the secret is encrypted). */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
@@ -59,6 +62,7 @@ export async function POST(request: Request) {
         eq(integrationConnection.userId, session.user.id),
         eq(integrationConnection.providerKind, parsed.data.providerKind),
         eq(integrationConnection.providerId, parsed.data.providerId),
+        eq(integrationConnection.baseUrl, parsed.data.baseUrl),
       ),
     )
     .limit(1);
@@ -67,22 +71,28 @@ export async function POST(request: Request) {
   }
 
   const now = new Date();
-  const created = await insertReturning(
-    integrationConnection,
-    {
-      id: randomUUID(),
-      userId: session.user.id,
-      providerKind: parsed.data.providerKind,
-      providerId: parsed.data.providerId,
-      baseUrl: parsed.data.baseUrl,
-      authType: parsed.data.authType,
-      secretBlob: parsed.data.secret ? encryptSecret(parsed.data.secret) : null,
-      extraJson: JSON.stringify(parsed.data.extra ?? {}),
-      createdAt: now,
-      updatedAt: now,
-    },
-    integrationConnection.id,
-  );
+  let created: typeof integrationConnection.$inferSelect;
+  try {
+    created = await insertReturning(
+      integrationConnection,
+      {
+        id: randomUUID(),
+        userId: session.user.id,
+        providerKind: parsed.data.providerKind,
+        providerId: parsed.data.providerId,
+        baseUrl: parsed.data.baseUrl,
+        authType: parsed.data.authType,
+        secretBlob: parsed.data.secret ? encryptSecret(parsed.data.secret) : null,
+        extraJson: JSON.stringify(parsed.data.extra ?? {}),
+        createdAt: now,
+        updatedAt: now,
+      },
+      integrationConnection.id,
+    );
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return NextResponse.json(await apiErrorBody("ALREADY_EXISTS"), { status: 409 });
+  }
 
   return NextResponse.json({ connection: toSummary(created) }, { status: 201 });
 }

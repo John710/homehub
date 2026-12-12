@@ -22,6 +22,7 @@ import {
 import { HttpError } from "@/lib/http";
 import { checkContainerUpdate, loadUpdates } from "@/lib/image-updates";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { SsrfError } from "@/lib/ssrf";
 
 const bodySchema = z.object({
@@ -40,6 +41,8 @@ const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/;
  * Only fixed operations are allowed; arbitrary paths are unavailable.
  */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

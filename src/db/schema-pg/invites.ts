@@ -15,6 +15,8 @@ export const invite = pgTable(
     expiresAt: timestamp("expires_at"),
     usedBy: text("used_by").references(() => user.id),
     usedAt: timestamp("used_at"),
+    reservationToken: text("reservation_token"),
+    reservedUntil: timestamp("reserved_until"),
     createdAt: timestamp("created_at").notNull(),
   },
   (t) => [uniqueIndex("invite_code_unique").on(t.code)],

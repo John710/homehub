@@ -922,14 +922,18 @@ function useHaSeries(connectionId: string, entities: HaEntity[], enabled: boolea
     let active = true;
     const loadSeries = async () => {
       try {
-        const res = await fetch(
-          `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(sensorIds)}`,
-        );
-        const data = (await res.json()) as { series?: Record<string, Array<{ value: number }>> };
-        if (!active) return;
         const next: Record<string, number[]> = {};
-        for (const [id, points] of Object.entries(res.ok ? (data.series ?? {}) : {})) {
-          next[id] = points.map((point) => point.value);
+        const ids = sensorIds.split(",");
+        for (let offset = 0; offset < ids.length; offset += 16) {
+          const res = await fetch(
+            `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids.slice(offset, offset + 16).join(","))}`,
+          );
+          if (!res.ok) throw new Error("History request failed");
+          const data = (await res.json()) as { series?: Record<string, Array<{ value: number }>> };
+          if (!active) return;
+          for (const [id, points] of Object.entries(data.series ?? {})) {
+            next[id] = points.map((point) => point.value);
+          }
         }
         setSeries(next);
       } catch {

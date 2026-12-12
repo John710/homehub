@@ -51,6 +51,7 @@ export function WidgetCard({
             config={widget.config}
             id={widget.id}
             connections={connections}
+            onConfigChange={(config) => onUpdate({ ...widget, config })}
           />
         </div>
       </div>

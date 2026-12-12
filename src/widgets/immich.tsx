@@ -41,6 +41,7 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
   assetIdsRef.current = assetIds ?? [];
 
   const loadIds = useCallback(async () => {
+    setImgError(false);
     if (!connectionId || !sourceId) return;
     try {
       const res = await fetch(
@@ -64,6 +65,7 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
   }, [loadIds]);
 
   const rotate = useCallback(() => {
+    setImgError(false);
     setCurrent((prev) => {
       const length = assetIdsRef.current.length;
       return length === 0 ? 0 : randomIndex(prev, length);
@@ -139,9 +141,13 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
       {imgError ? (
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-error text-sm">
+        <button
+          type="button"
+          onClick={() => setImgError(false)}
+          className="flex flex-1 items-center justify-center px-2 text-center text-error text-sm"
+        >
           {t("immich.imageError")}
-        </p>
+        </button>
       ) : (
         <button
           type="button"

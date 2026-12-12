@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { getOwnedWidget } from "@/lib/tenant";
 import { checkWidget, widgetHistory } from "@/lib/uptime-service";
 
@@ -13,6 +14,8 @@ const bodySchema = z.object({ widgetId: z.string().min(1) });
  * then return the history. GET — history only (no new check).
  */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

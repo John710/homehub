@@ -165,7 +165,44 @@ the token, pick the machine type (and, if you like, upload your own icon), then
 choose that host in the “System” widget. The “Containers” widget accepts the same
 connection.
 
+Uploaded images and avatars use the persistent data directory: next to the SQLite file,
+or `./data` for PostgreSQL/MySQL. `DATA_DIR` overrides it for every dialect.
+Outbound redirects to another origin discard caller headers; redirects that retain a request
+body across origins are refused. Certificate probes connect to a validated IP and cache each host and port separately.
+
+Session authentication checks the database on every request, so revoked sessions stop working
+immediately. The profile lists only unexpired sessions. Familee birthday reminders are delivered
+once for tomorrow and once on the birthday; repeated polls do not repeat either reminder.
+
 ## Development
+
+API mutations check browser origins against `BASE_URL` and `TRUSTED_ORIGINS`; non-browser clients
+without Origin/Fetch Metadata remain supported. Connection base URLs are limited to 191 characters
+on all database dialects. Widgets may reference only their owner's connections, and background
+Docker jobs repeat that ownership check. Camera and Immich previews accept verified raster images.
+
+Initial setup uses a database lease and a unique bootstrap-account marker. Unread notification
+deduplication is enforced by a unique database key; reading a notification releases its key.
+Short metric/image writes use database leases across processes, and concurrent page creation retries
+slug conflicts. Large boards save their layout in batches of 200 widgets; the start slug `home`
+is reserved even before the first dashboard visit.
+
+Notification delivery uses the same destination policy as widget requests, including saved push
+endpoints. The bundled Shoutrrr sender uses a local authenticated gateway that resolves and pins
+allowed destination IPs for HTTP and SMTP connections. Notification targets can be separated by
+newlines; commas inside Telegram chat lists are preserved. Changing accounts or VAPID keys reconciles
+this browser's push subscription. Signing out unsubscribes this browser.
+
+MySQL startup repairs incompatible historical bootstrap statements without rewriting published
+migrations. New migrations add real cascading foreign keys (removing orphaned dependent rows) and
+64-bit memory counters. Back up the database before upgrading. An optional integration check is
+available as `TEST_MYSQL_URL=mysql://... node scripts/test-mysql-migrations.mjs`; it requires an empty,
+disposable database and refuses to run against existing tables.
+
+The Docker build caches dependency downloads and stages the runtime drivers before compiling the
+application. Its pinned Go sender is compiled in a separate stage; build tools stay outside the
+runtime image. Compose forwards shutdown signals through an init process and allows 30 seconds to
+stop. The server deployment continues to use the common server Compose.
 
 Code is written locally; install and checks run **on the server** (`docker`).
 

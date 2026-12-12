@@ -128,6 +128,21 @@ async function homeAssistant(conn: ConnectionRow, entityId: string): Promise<Wea
     256 * 1024,
   );
   const attributes = state.attributes ?? {};
+  const temperature = (value: unknown) => {
+    const n = num(value);
+    if (n === null) return null;
+    const unit = String(attributes.temperature_unit ?? "°C");
+    return unit === "°F" ? ((n - 32) * 5) / 9 : unit === "K" ? n - 273.15 : n;
+  };
+  const wind = num(attributes.wind_speed);
+  const windUnit = String(attributes.wind_speed_unit ?? "km/h");
+  const windFactors: Record<string, number> = {
+    "m/s": 3.6,
+    mph: 1.609344,
+    kn: 1.852,
+    knots: 1.852,
+    "ft/s": 1.09728,
+  };
   const entityState = typeof state.state === "string" ? state.state : "unknown";
 
   // The forecast is a service call; an older Home Assistant does not have it, and the current
@@ -145,9 +160,9 @@ async function homeAssistant(conn: ConnectionRow, entityId: string): Promise<Wea
     );
     const days = answer?.service_response?.[entityId]?.forecast ?? [];
     forecast = days.slice(0, FORECAST_DAYS).map((day) => ({
-      date: String(day.datetime ?? ""),
-      min: num(day.templow),
-      max: num(day.temperature),
+      date: String(day.datetime ?? "").slice(0, 10),
+      min: temperature(day.templow),
+      max: temperature(day.temperature),
       condition: conditionFromHa(String(day.condition ?? "")),
     }));
   } catch {
@@ -169,7 +184,7 @@ async function homeAssistant(conn: ConnectionRow, entityId: string): Promise<Wea
     const hours = answer?.service_response?.[entityId]?.forecast ?? [];
     hourly = hours.slice(0, FORECAST_HOURS).map((hour) => ({
       time: String(hour.datetime ?? ""),
-      temperature: num(hour.temperature),
+      temperature: temperature(hour.temperature),
       condition: conditionFromHa(String(hour.condition ?? "")),
       precipProbability: num(hour.precipitation_probability),
     }));
@@ -180,12 +195,12 @@ async function homeAssistant(conn: ConnectionRow, entityId: string): Promise<Wea
   return {
     source: "homeassistant",
     place: typeof attributes.friendly_name === "string" ? attributes.friendly_name : null,
-    temperature: num(attributes.temperature),
-    apparent: num(attributes.apparent_temperature),
+    temperature: temperature(attributes.temperature),
+    apparent: temperature(attributes.apparent_temperature),
     condition: conditionFromHa(entityState),
     text: entityState,
     humidity: num(attributes.humidity),
-    wind: num(attributes.wind_speed),
+    wind: wind === null ? null : wind * (windFactors[windUnit] ?? 1),
     precipitation: num(attributes.precipitation),
     updatedAt: typeof state.last_updated === "string" ? state.last_updated : null,
     forecast,

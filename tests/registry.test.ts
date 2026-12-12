@@ -35,11 +35,12 @@ describe("parseImageRef", () => {
     });
   });
 
-  it("drops the digest", () => {
+  it("preserves an immutable digest instead of treating it as latest", () => {
     assert.deepEqual(parseImageRef("nginx@sha256:abc"), {
       registry: "registry-1.docker.io",
       repository: "library/nginx",
       tag: "latest",
+      digest: "sha256:abc",
     });
   });
 });

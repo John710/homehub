@@ -62,14 +62,10 @@ if (dialect === "pg") {
   console.log(`[migrate] applied. dialect=pg database=${databaseName(url)}`);
 } else if (dialect === "mysql") {
   const { createPool } = await import("mysql2/promise");
-  const { drizzle } = await import("drizzle-orm/mysql2");
-  const { migrate } = await import("drizzle-orm/mysql2/migrator");
+  const { migrateMysql } = await import("./mysql-migrate.mjs");
   const pool = createPool(url);
   await migrateWithRetry(
-    () =>
-      migrate(drizzle(pool), {
-        migrationsFolder: path.join(import.meta.dirname, "..", "drizzle-mysql"),
-      }),
+    () => migrateMysql(pool, path.join(import.meta.dirname, "..", "drizzle-mysql")),
     "mysql",
   );
   await pool.end();

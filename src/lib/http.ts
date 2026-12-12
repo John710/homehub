@@ -104,6 +104,38 @@ export class HttpError extends Error {
   }
 }
 
+/** Protected streaming fetch: bound header wait, checked connect-time DNS, cancellation and TLS opt-in. */
+export async function httpStream(
+  url: string,
+  options: {
+    headers?: Record<string, string>;
+    insecureTls?: boolean;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  } = {},
+) {
+  await assertUrlAllowed(url);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 12_000);
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, controller.signal])
+    : controller.signal;
+  try {
+    const response = await fetch(url, {
+      headers: options.headers,
+      dispatcher: getDispatcher(options.insecureTls),
+      signal,
+      redirect: "manual",
+    });
+    return { response, close: () => controller.abort() };
+  } catch (error) {
+    controller.abort();
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_BYTES = 512 * 1024;
 const DEFAULT_MAX_REDIRECTS = 5;
@@ -126,7 +158,7 @@ function isRedirect(status: number): boolean {
 export interface HttpRequestOptions {
   method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array;
   timeoutMs?: number;
   maxBytes?: number;
   /** How many redirects are allowed (0 — do not follow). Default is 5. */
@@ -218,6 +250,7 @@ export async function httpRequest(
   let currentMethod = method;
   let currentBody = body;
   let currentHeaders = headers;
+  let currentInsecureTls = insecureTls;
 
   for (let hop = 0; ; hop++) {
     // Check before every request: both on the first address and on every redirect.
@@ -230,7 +263,7 @@ export async function httpRequest(
         headers: currentHeaders,
         body: currentBody,
         signal,
-        dispatcher: getDispatcher(insecureTls),
+        dispatcher: getDispatcher(currentInsecureTls),
         redirect: "manual",
       });
     } catch (err) {
@@ -261,7 +294,17 @@ export async function httpRequest(
           url: currentUrl,
         };
       }
-      return await readBody(response, maxBytes, currentUrl);
+      try {
+        return await readBody(response, maxBytes, currentUrl);
+      } catch (err) {
+        if (err instanceof HttpError) throw err;
+        if (signal.aborted) {
+          throw new HttpError(504, "Response body timed out", "requestTimeout", { timeoutMs });
+        }
+        throw new HttpError(502, "Response body could not be read", "requestFailed", {
+          message: "Response body could not be read",
+        });
+      }
     }
 
     await response.body?.cancel();
@@ -287,7 +330,24 @@ export async function httpRequest(
     ) {
       currentMethod = "GET";
       currentBody = undefined;
-      currentHeaders = stripBodyHeaders(headers);
+      currentHeaders = stripBodyHeaders(currentHeaders);
+    }
+
+    // Header names are user-configurable (API keys need not use Authorization).
+    // Never carry any caller headers to another origin, even on a later hop.
+    if (next.origin !== new URL(currentUrl).origin) {
+      currentInsecureTls = false;
+      if (currentBody !== undefined) {
+        throw new HttpError(
+          502,
+          "Cannot redirect a request body to another origin",
+          "invalidRedirect",
+          {
+            location: next.origin,
+          },
+        );
+      }
+      currentHeaders = undefined;
     }
 
     currentUrl = next.toString();

@@ -19,6 +19,22 @@ export function SignOutButton() {
 
   function onClick() {
     startTransition(async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          const registration = await navigator.serviceWorker.getRegistration("/sw.js");
+          const subscription = await registration?.pushManager.getSubscription();
+          if (subscription) {
+            await fetch("/api/push/unsubscribe", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ endpoint: subscription.endpoint }),
+            });
+            await subscription.unsubscribe();
+          }
+        }
+      } catch {
+        /* Signing out must remain possible when push is unavailable. */
+      }
       await authClient.signOut();
       router.replace("/sign-in");
       router.refresh();

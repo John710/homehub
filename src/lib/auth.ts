@@ -3,63 +3,20 @@ import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth, twoFactor } from "better-auth/plugins";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db, dialect } from "@/db";
-import { invite, user as userTable, verification } from "@/db/schema";
+import { invite, user as userTable } from "@/db/schema";
+import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
 import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
 
-/**
- * The first registered user becomes an administrator
- * (databaseHooks user.create.before).
- *
- * Accounts are created only by the first-run setup or from an invite: there is no public
- * sign-up. This mirrors familee.
- *
- * The invite role is passed from the registration before-hook (where the code is known)
- * into databaseHooks through the `verification` table
- * (identifier = `homehub:invite:<email>`). This used to be a process-local Map:
- * it was lost on process restart and accumulated expired entries.
- * The "used" mark is made in the plugin's after-hook on /sign-up/email —
- * databaseHooks user.create.after in better-auth 1.7.30, in a Next.js production build,
- * is not called (the after-commit hook queue is not flushed).
- */
-const PENDING_PREFIX = "homehub:invite:";
-const PENDING_TTL_MS = 10 * 60 * 1000;
-
-function pendingKey(email: string): string {
-  return `${PENDING_PREFIX}${email.toLowerCase()}`;
-}
-
-/** Remembers the confirmed invite until the user is created. */
-async function putPendingInvite(email: string, code: string): Promise<void> {
-  const key = pendingKey(email);
-  const now = new Date();
-  await db.delete(verification).where(eq(verification.identifier, key));
-  await db.insert(verification).values({
-    id: randomUUID(),
-    identifier: key,
-    value: code,
-    expiresAt: new Date(now.getTime() + PENDING_TTL_MS),
-    createdAt: now,
-    updatedAt: now,
-  });
-}
-
-async function getPendingInvite(email: string): Promise<string | undefined> {
-  const [row] = await db
-    .select({ value: verification.value })
-    .from(verification)
-    .where(
-      and(eq(verification.identifier, pendingKey(email)), gt(verification.expiresAt, new Date())),
-    )
-    .limit(1);
-  return row?.value;
-}
-
-async function clearPendingInvite(email: string): Promise<void> {
-  await db.delete(verification).where(eq(verification.identifier, pendingKey(email)));
-}
+/** Invite leases reserve a code atomically across concurrent requests and database dialects. */
+type InviteClaim = { id: string; token: string };
+type InviteContext = {
+  homehubInviteCode?: string;
+  homehubInviteClaim?: InviteClaim;
+  homehubSetupRelease?: () => Promise<void>;
+};
 
 /** An invite that can still be used. */
 async function findUsableInvite(code: string) {
@@ -97,7 +54,7 @@ const registrationGate: BetterAuthPlugin = {
               message: "Email is required",
             });
           }
-          await putPendingInvite(body.email, inv.code);
+          (ctx.context as InviteContext).homehubInviteCode = inv.code;
         }),
       },
     ],
@@ -105,17 +62,23 @@ const registrationGate: BetterAuthPlugin = {
       {
         matcher: (ctx) => ctx.path === "/sign-up/email",
         handler: createAuthMiddleware(async (ctx) => {
+          const release = (ctx.context as InviteContext).homehubSetupRelease;
+          if (release) {
+            await release();
+            delete (ctx.context as InviteContext).homehubSetupRelease;
+          }
+          const claim = (ctx.context as InviteContext).homehubInviteClaim;
+          if (!claim) return;
           const newUser = ctx.context.newSession?.user;
-          const email = newUser?.email;
-          if (!newUser || !email) return;
-          const code = await getPendingInvite(email);
-          if (!code) return;
-          // Atomically: the code is marked used only if it is still free.
           await db
             .update(invite)
-            .set({ usedBy: newUser.id, usedAt: new Date() })
-            .where(and(eq(invite.code, code), isNull(invite.usedAt)));
-          await clearPendingInvite(email);
+            .set({
+              ...(newUser ? { usedBy: newUser.id, usedAt: new Date() } : {}),
+              reservationToken: null,
+              reservedUntil: null,
+            })
+            .where(and(eq(invite.id, claim.id), eq(invite.reservationToken, claim.token)));
+          delete (ctx.context as InviteContext).homehubInviteClaim;
         }),
       },
     ],
@@ -162,7 +125,8 @@ export const auth = betterAuth({
     enabled: true,
   },
   session: {
-    cookieCache: { enabled: true, maxAge: 5 * 60 },
+    // Session revocation must apply on the next request, including cached cookies.
+    cookieCache: { enabled: false },
   },
   account: {
     accountLinking: {
@@ -179,6 +143,7 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
+      bootstrapKey: { type: "string", required: false, input: false, returned: false },
       role: {
         type: "string",
         required: false,
@@ -190,11 +155,25 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (userRecord) => {
-          const email = "email" in userRecord ? String(userRecord.email) : "";
-          const pendingCode = await getPendingInvite(email);
-          const inv = pendingCode ? await findUsableInvite(pendingCode) : null;
-          const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+        before: async (userRecord, context) => {
+          const code = (context?.context as InviteContext | undefined)?.homehubInviteCode ?? "";
+          const inv = code ? await findUsableInvite(code) : null;
+          let [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+          if (userCount === 0) {
+            const release = await acquireDbLock("initial-setup");
+            [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
+            if (userCount > 0) {
+              await release();
+            } else if (context) {
+              (context.context as InviteContext).homehubSetupRelease = release;
+            } else {
+              await release();
+              throw APIError.from("FORBIDDEN", {
+                code: "REGISTRATION_CLOSED",
+                message: "Setup requires a request context",
+              });
+            }
+          }
           // The single choke point for account creation. The registration
           // gate above only sees /sign-up/email; an OIDC callback creates the
           // user without passing that endpoint, so without this check anyone
@@ -209,9 +188,61 @@ export const auth = betterAuth({
               message: "Registration is closed: an invitation is required",
             });
           }
+          if (inv && context) {
+            const token = randomUUID();
+            const now = new Date();
+            await db
+              .update(invite)
+              .set({ reservationToken: token, reservedUntil: new Date(now.getTime() + 120_000) })
+              .where(
+                and(
+                  eq(invite.id, inv.id),
+                  isNull(invite.usedAt),
+                  or(isNull(invite.expiresAt), gt(invite.expiresAt, now)),
+                  or(isNull(invite.reservationToken), lt(invite.reservedUntil, now)),
+                ),
+              );
+            const [reserved] = await db
+              .select({ token: invite.reservationToken })
+              .from(invite)
+              .where(eq(invite.id, inv.id))
+              .limit(1);
+            if (reserved?.token !== token)
+              throw APIError.from("FORBIDDEN", {
+                code: "INVALID_INVITE_CODE",
+                message: "Invitation is already being used",
+              });
+            (context.context as InviteContext).homehubInviteClaim = { id: inv.id, token };
+          }
           let role = inv?.role ?? "user";
           if (userCount === 0) role = "admin";
-          return { data: { ...userRecord, role } };
+          return {
+            data: {
+              ...userRecord,
+              role,
+              ...(userCount === 0 ? { bootstrapKey: "initial-admin" } : {}),
+            },
+          };
+        },
+        after: async (createdUser, context) => {
+          const inviteContext = context?.context as InviteContext | undefined;
+          if (inviteContext?.homehubSetupRelease) {
+            await inviteContext.homehubSetupRelease();
+            delete inviteContext.homehubSetupRelease;
+          }
+          const claim = inviteContext?.homehubInviteClaim;
+          if (!claim) return;
+          // Consume when the account exists, even if a later session/cookie step fails.
+          await db
+            .update(invite)
+            .set({
+              usedBy: createdUser.id,
+              usedAt: new Date(),
+              reservationToken: null,
+              reservedUntil: null,
+            })
+            .where(and(eq(invite.id, claim.id), eq(invite.reservationToken, claim.token)));
+          delete inviteContext.homehubInviteClaim;
         },
       },
     },

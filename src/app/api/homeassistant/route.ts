@@ -13,6 +13,7 @@ import {
   isHaSwitchDomain,
   sanitizeHaServiceData,
 } from "@/lib/homeassistant";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 /**
  * /api/homeassistant — Home Assistant through a connection.
@@ -178,6 +179,8 @@ const serviceSchema = z.object({
 
 /** POST /api/homeassistant — calls an allowlisted service on one control entity. */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

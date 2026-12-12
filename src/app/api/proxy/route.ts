@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import { type AuthType, buildAuth } from "@/lib/connections";
 import { decryptSecret } from "@/lib/crypto";
 import { HttpError, httpRequest } from "@/lib/http";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { SsrfError } from "@/lib/ssrf";
 
 const proxyBodySchema = z
@@ -35,6 +36,8 @@ const proxyBodySchema = z
  * The connection secret is applied only to its own origin (lib/connections).
  */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
@@ -49,6 +52,7 @@ export async function POST(request: Request) {
 
   let targetUrl = parsed.data.url ?? null;
   let authHeaders: Record<string, string> = {};
+  let insecureTls = false;
 
   if (parsed.data.connectionId) {
     const [conn] = await db
@@ -73,6 +77,9 @@ export async function POST(request: Request) {
     }
     const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : null;
     const extra = safeJson(conn.extraJson);
+    // The opt-in belongs to this connection's origin, never an arbitrary URL.
+    insecureTls =
+      extra.allowInsecureTls === true && new URL(targetUrl).origin === new URL(conn.baseUrl).origin;
     const built = buildAuth(conn.authType as AuthType, secret, extra, targetUrl, conn.baseUrl);
     authHeaders = built.headers;
     targetUrl = built.url;
@@ -89,6 +96,7 @@ export async function POST(request: Request) {
       body: parsed.data.body,
       timeoutMs: 8000,
       maxBytes: 256 * 1024,
+      insecureTls,
     });
     return NextResponse.json({
       status: res.status,

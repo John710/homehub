@@ -18,11 +18,13 @@ export const notification = sqliteTable(
     paramsJson: text("params_json").notNull().default("{}"),
     bodyKey: text("body_key"),
     href: text("href"),
+    activeDedupeKey: text("active_dedupe_key"),
     dedupeKey: text("dedupe_key"),
     readAt: integer("read_at", { mode: "timestamp" }),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [
+    uniqueIndex("notification_active_dedupe_unique").on(t.userId, t.activeDedupeKey),
     index("notification_user_id_idx").on(t.userId),
     index("notification_user_dedupe_idx").on(t.userId, t.dedupeKey),
   ],

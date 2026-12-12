@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { notification } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
 
 /**
@@ -33,7 +34,9 @@ export async function GET(request: Request) {
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const requested = Number(new URL(request.url).searchParams.get("limit") ?? LIMIT);
-  const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 100) : LIMIT;
+  const limit = Number.isFinite(requested)
+    ? Math.min(Math.max(Math.trunc(requested), 1), 100)
+    : LIMIT;
 
   const rows = await db
     .select()
@@ -63,6 +66,8 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
@@ -75,12 +80,12 @@ export async function PATCH(request: Request) {
   if (parsed.data.all) {
     await db
       .update(notification)
-      .set({ readAt: now })
+      .set({ readAt: now, activeDedupeKey: null })
       .where(and(eq(notification.userId, session.user.id), isNull(notification.readAt)));
   } else {
     await db
       .update(notification)
-      .set({ readAt: now })
+      .set({ readAt: now, activeDedupeKey: null })
       .where(
         and(
           eq(notification.id, parsed.data.id as string),

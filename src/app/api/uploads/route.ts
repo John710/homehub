@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { listUploads, uploadsDir } from "@/lib/uploads";
 import { uploadUsage } from "@/lib/uploads-usage";
 
@@ -24,7 +25,7 @@ export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
-  const usage = await uploadUsage();
+  const usage = await uploadUsage(session.user.id);
   const files = listUploads().map((file) => ({
     ...file,
     usedBy: usage.get(file.name) ?? [],
@@ -34,6 +35,8 @@ export async function GET() {
 
 /** POST /api/uploads — image upload (multipart, field file). */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

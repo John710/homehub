@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
@@ -22,7 +22,7 @@ export async function GET() {
       expiresAt: sessionTable.expiresAt,
     })
     .from(sessionTable)
-    .where(eq(sessionTable.userId, session.user.id))
+    .where(and(eq(sessionTable.userId, session.user.id), gt(sessionTable.expiresAt, new Date())))
     .orderBy(desc(sessionTable.createdAt));
 
   return NextResponse.json({

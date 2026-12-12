@@ -7,6 +7,7 @@ import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionRaw } from "@/lib/connection-http";
 import { entityDomain, isHaCameraDomain } from "@/lib/homeassistant";
+import { rasterContentType } from "@/lib/image-content";
 
 /**
  * GET /api/homeassistant/camera?connectionId=<id>&entityId=<camera.x>
@@ -54,12 +55,14 @@ export async function GET(request: Request) {
       "GET",
       MAX_BYTES,
     );
-    if (res.status >= 400 || res.body.length === 0) {
+    const contentType = rasterContentType(res.body);
+    if (res.status >= 400 || !contentType) {
       return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
     }
     return new NextResponse(new Uint8Array(res.body), {
       headers: {
-        "content-type": res.headers.get("content-type") ?? "image/jpeg",
+        "content-type": contentType,
+        "x-content-type-options": "nosniff",
         "cache-control": "no-store",
       },
     });

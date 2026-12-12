@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { page } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { getSession } from "@/lib/guard";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 const reorderSchema = z.object({
   ids: z.array(z.string().min(1)).max(500),
@@ -12,6 +13,8 @@ const reorderSchema = z.object({
 
 /** PUT /api/pages/reorder — save page order (position = index). */
 export async function PUT(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await getSession();
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

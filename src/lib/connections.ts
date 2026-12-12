@@ -8,6 +8,7 @@ export type AuthType = (typeof AUTH_TYPES)[number];
 // issues, it shows its own translated error, so they need no message keys.
 const httpUrl = z
   .string()
+  .max(191)
   .url("Invalid URL")
   .refine((u) => /^https?:\/\//i.test(u), "Only http/https URLs are allowed");
 

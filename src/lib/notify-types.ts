@@ -116,12 +116,17 @@ export function isValidShoutrrrTarget(target: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(target.trim());
 }
 
-/** Whether every comma-separated target of a shoutrrr field value is usable. */
-export function shoutrrrTargetsValid(value: string): boolean {
-  const targets = value
-    .split(",")
+/** Newlines separate targets; legacy commas split only before another URL scheme. */
+export function splitShoutrrrTargets(value: string): string[] {
+  return value
+    .split(/\r?\n|,\s*(?=[a-zA-Z][a-zA-Z0-9+.-]*:\/\/)/)
     .map((target) => target.trim())
     .filter(Boolean);
+}
+
+/** Whether every comma-separated target of a shoutrrr field value is usable. */
+export function shoutrrrTargetsValid(value: string): boolean {
+  const targets = splitShoutrrrTargets(value);
   return targets.length > 0 && targets.every(isValidShoutrrrTarget);
 }
 
@@ -290,10 +295,9 @@ export type ShoutrrrUrlProblem = "required" | "invalid" | "invalidProvider" | nu
  * webhook. With no provider picked there is nothing to check the shape against.
  */
 export function shoutrrrUrlProblem(providerKey: string, value: string): ShoutrrrUrlProblem {
-  const targets = value
-    .split(",")
-    .map((target) => normalizeShoutrrrUrl(target.trim()).toLowerCase())
-    .filter(Boolean);
+  const targets = splitShoutrrrTargets(value).map((target) =>
+    normalizeShoutrrrUrl(target).toLowerCase(),
+  );
   if (targets.length === 0) return null;
   if (!providerKey) return "required";
   const isHttp = (target: string) => target.startsWith("http://") || target.startsWith("https://");

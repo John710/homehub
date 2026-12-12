@@ -8,11 +8,14 @@ import { pushSubscription, user } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
+import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 const bodySchema = z.object({ subject: z.string().trim().max(255) });
 
 /** POST /api/push/generate {subject} — fresh VAPID keys; old subscriptions go (as in FinApp). */
 export async function POST(request: Request) {
+  const originError = await rejectUntrustedMutation(request);
+  if (originError) return originError;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 

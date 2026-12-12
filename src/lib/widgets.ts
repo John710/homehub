@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DOCKER_ID_RE } from "@/lib/docker-id";
 
 /** Supported MVP widget types. */
 export const WIDGET_TYPES = [
@@ -249,7 +250,7 @@ export const configSchemas = {
     items: z
       .array(
         z.object({
-          id: z.string().trim().min(1).max(200),
+          id: z.string().trim().regex(DOCKER_ID_RE),
           name: z.string().trim().max(120).optional(),
           description: z.string().trim().max(300).optional(),
           icon: z.string().trim().max(400).optional(),
