@@ -640,7 +640,7 @@
         "secretHelp": "Bouncer key: cscli bouncers add homehub on the server (shown once).",
         "machineIdLabel": "Machine login (for unban)",
         "machinePasswordLabel": "Machine password",
-        "machineHelp": "Create the machine with cscli machines add homehub on the CrowdSec server — the password is shown once at creation. Without this pair the widget is read-only."
+        "machineHelp": "Create the machine on the CrowdSec server: docker exec crowdsec cscli machines add homehub --auto -f - — the password is shown once at creation. Without this pair the widget is read-only."
       },
       "databasus": {
         "description": "Database backups",

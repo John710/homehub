@@ -186,7 +186,9 @@ async function machineToken(conn: ConnectionRow, creds: CrowdsecSecret): Promise
   const extra = extraOf(conn);
   const res = await httpRequest(new URL("/v1/watchers/login", conn.baseUrl).toString(), {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    // LAPI's authenticator rejects a User-Agent without a "/" (Node's default is just
+    // "node") with the same "incorrect Username or Password" as a bad password.
+    headers: { "content-type": "application/json", "user-agent": "crowdsec-homehub/1.0" },
     body: JSON.stringify({ machine_id: creds.machineId, password: creds.machinePassword }),
     timeoutMs: 10000,
     maxBytes: 1024 * 1024,
@@ -213,7 +215,7 @@ export async function deleteCrowdsecDecision(
   const attempt = async (token: string) =>
     httpRequest(new URL(`/v1/decisions/${decisionId}`, conn.baseUrl).toString(), {
       method: "DELETE",
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, "user-agent": "crowdsec-homehub/1.0" },
       timeoutMs: 10000,
       maxBytes: 1024 * 1024,
       insecureTls: extra.allowInsecureTls === true,

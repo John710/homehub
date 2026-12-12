@@ -640,7 +640,7 @@
         "secretHelp": "Ключ bouncer: на сервере cscli bouncers add homehub (показывается один раз).",
         "machineIdLabel": "Логин машины (для разбана)",
         "machinePasswordLabel": "Пароль машины",
-        "machineHelp": "Машина создаётся командой cscli machines add homehub на сервере CrowdSec — пароль показывается один раз при создании. Без этой пары виджет работает только на чтение."
+        "machineHelp": "Машина создаётся на сервере CrowdSec: docker exec crowdsec cscli machines add homehub --auto -f - — пароль показывается один раз при создании. Без этой пары виджет работает только на чтение."
       },
       "databasus": {
         "description": "Бэкапы баз данных",

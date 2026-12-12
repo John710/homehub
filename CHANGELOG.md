@@ -42,6 +42,11 @@ versions — [Semantic Versioning](https://semver.org/).
   on hovering the status pill instead of a truncated line; the Speedtest widget keeps
   its three value cards and adds one taller shared history chart (green download, blue
   upload, yellow ping).
+- **CrowdSec machine login User-Agent**: the LAPI authenticator rejects logins whose
+  User-Agent has no `/` (Node's default) with the same "incorrect Username or Password"
+  as a bad password, so valid machine credentials were turned away; the client now
+  sends a `crowdsec-homehub/1.0` User-Agent on the login and delete calls. The
+  connection hint carries the exact `cscli machines add … --auto -f -` command.
 
 ## [0.6.15] — 2026-12-12
 
