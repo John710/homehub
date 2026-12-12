@@ -55,6 +55,12 @@ interface FormState {
   extraRaw: string;
   /** Proxmox API token owner as one field: "root@pam!homehub" (the bare id alone also works). */
   tokenId: string;
+  /**
+   * CrowdSec machine login/password for the unban action. The login also rides in the
+   * extras (not a secret); the password is merged into the encrypted secret server-side.
+   */
+  machineId: string;
+  machinePassword: string;
   updateInterval: string;
   /** Agent connections: the machine type and an optional custom icon (a data URL). */
   hostType: HostType;
@@ -75,6 +81,8 @@ const EMPTY_FORM: FormState = {
   allowInsecureTls: false,
   extraRaw: "{}",
   tokenId: "",
+  machineId: "",
+  machinePassword: "",
   updateInterval: "360",
   hostType: "server",
   icon: "",
@@ -106,6 +114,8 @@ function formFromConnection(c: ConnectionSummary): FormState {
       const user = typeof extra.tokenUser === "string" ? extra.tokenUser : "";
       return id.includes("!") || !user || !id ? id : `${user}!${id}`;
     })(),
+    machineId: typeof extra.machineId === "string" ? extra.machineId : "",
+    machinePassword: "",
     updateInterval: typeof extra.updateInterval === "number" ? String(extra.updateInterval) : "360",
     hostType: isHostType(extra.hostType) ? extra.hostType : "server",
     icon: typeof extra.icon === "string" ? extra.icon : "",
@@ -151,6 +161,8 @@ export function ConnectionsManager({
       icon: "",
       extraRaw: "{}",
       tokenId: "",
+      machineId: "",
+      machinePassword: "",
     }));
   }
 
@@ -167,6 +179,8 @@ export function ConnectionsManager({
       hostType: "server",
       icon: "",
       tokenId: prev.tokenId,
+      machineId: providerId === "crowdsec" ? prev.machineId : "",
+      machinePassword: "",
     }));
   }
 
@@ -219,6 +233,12 @@ export function ConnectionsManager({
       if (form.tokenId.trim()) extra.tokenId = form.tokenId.trim();
       else delete extra.tokenId;
     }
+    if (form.providerId === "crowdsec") {
+      // The login is not a secret and rides in the extras; the password goes into the
+      // encrypted secret server-side (see machinePassword in the submit payload).
+      if (form.machineId.trim()) extra.machineId = form.machineId.trim();
+      else delete extra.machineId;
+    }
     switch (form.authType) {
       case "apikey_header":
         if (form.headerName) extra.headerName = form.headerName;
@@ -250,6 +270,12 @@ export function ConnectionsManager({
             authType: form.authType,
             extra: buildExtra(),
             ...(form.secret ? { secret: form.secret } : {}),
+            ...(form.providerId === "crowdsec" && form.machinePassword
+              ? {
+                  machineId: form.machineId.trim(),
+                  machinePassword: form.machinePassword,
+                }
+              : {}),
           }),
         });
         if (!res.ok) throw new Error("request failed");
@@ -266,6 +292,12 @@ export function ConnectionsManager({
             baseUrl: form.baseUrl,
             authType: form.authType,
             secret: form.secret || undefined,
+            ...(form.providerId === "crowdsec" && form.machinePassword
+              ? {
+                  machineId: form.machineId.trim(),
+                  machinePassword: form.machinePassword,
+                }
+              : {}),
             extra: buildExtra(),
           }),
         });
@@ -559,6 +591,39 @@ export function ConnectionsManager({
               </span>
             )}
           </label>
+        )}
+
+        {/* CrowdSec machine credentials power the widget's unban button (a separate
+            login, unlike the read-only bouncer key above). */}
+        {form.providerId === "crowdsec" && (
+          <>
+            <label className={labelClass}>
+              <span className={labelTextClass}>
+                {t("connections.providers.crowdsec.machineIdLabel")}
+              </span>
+              <input
+                className={inputClass}
+                value={form.machineId}
+                onChange={(e) => set("machineId", e.target.value)}
+                placeholder="homehub"
+              />
+            </label>
+            <label className={labelClass}>
+              <span className={labelTextClass}>
+                {t("connections.providers.crowdsec.machinePasswordLabel")}
+                {editingId ? ` (${t("connections.secretKeep")})` : ""}
+              </span>
+              <input
+                className={inputClass}
+                type="password"
+                value={form.machinePassword}
+                onChange={(e) => set("machinePassword", e.target.value)}
+              />
+              <span className="text-base-content/60 text-xs">
+                {t("connections.providers.crowdsec.machineHelp")}
+              </span>
+            </label>
+          </>
         )}
 
         {error && <p className="text-error text-sm">{error}</p>}

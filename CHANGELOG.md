@@ -34,6 +34,14 @@ versions — [Semantic Versioning](https://semver.org/).
   like the System widget's chart cards; widget resize handles are larger, visible in
   edit mode and include the right/bottom edges; the note editor is wider, its toolbar
   breaks into two structured rows and the preview hugs its content.
+- **CrowdSec machine fields, one backup card per database, speedtest chart**: the
+  CrowdSec connection form gains separate machine login/password fields for the unban
+  action (merged into the encrypted secret on save; a rejected machine login now says
+  so instead of a generic "unavailable"); the Databasus widget shows only the latest
+  backup per database, and the full error text of Databasus/Zerobyte failures appears
+  on hovering the status pill instead of a truncated line; the Speedtest widget keeps
+  its three value cards and adds one taller shared history chart (green download, blue
+  upload, yellow ping).
 
 ## [0.6.15] — 2026-12-12
 

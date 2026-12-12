@@ -79,10 +79,10 @@ export async function POST(request: Request) {
     await deleteCrowdsecDecision(conn, parsed.data.decisionId);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.warn(
-      { err: err instanceof Error ? err.message : String(err) },
-      "crowdsec unban failed",
-    );
-    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn({ err: message }, "crowdsec unban failed");
+    // A rejected machine login deserves its own words, not a generic "unavailable".
+    const code = message.includes("machine") ? "CROWDSEC_LOGIN_FAILED" : "UNAVAILABLE";
+    return NextResponse.json(await apiErrorBody(code), { status: 502 });
   }
 }

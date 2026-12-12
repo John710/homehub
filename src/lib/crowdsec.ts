@@ -126,6 +126,20 @@ export function parseCrowdsecSecret(secret: string): CrowdsecSecret {
   };
 }
 
+/**
+ * Pure: assembles the stored secret from the bouncer key plus the optional machine
+ * credentials (the connection form's separate login/password fields).
+ */
+export function buildCrowdsecSecret(
+  apiKey: string,
+  machineId: string,
+  machinePassword: string,
+): string {
+  const key = parseCrowdsecSecret(apiKey).apiKey;
+  const login = machineId.trim();
+  return login && machinePassword ? `${key}|${login}:${machinePassword}` : key;
+}
+
 function secretOf(conn: ConnectionRow): CrowdsecSecret {
   return parseCrowdsecSecret(conn.secretBlob ? decryptSecret(conn.secretBlob) : "");
 }

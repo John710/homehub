@@ -24,6 +24,9 @@ export const connectionCreateSchema = z.object({
   baseUrl: httpUrl,
   authType: z.enum(AUTH_TYPES),
   secret: z.string().max(4096).optional(),
+  // CrowdSec machine credentials for the unban action (merged into the secret server-side).
+  machineId: z.string().trim().max(128).optional(),
+  machinePassword: z.string().max(512).optional(),
   extra: extraSchema.default({}),
 });
 
@@ -31,6 +34,8 @@ export const connectionUpdateSchema = z.object({
   baseUrl: httpUrl.optional(),
   authType: z.enum(AUTH_TYPES).optional(),
   secret: z.string().max(4096).optional(),
+  machineId: z.string().trim().max(128).optional(),
+  machinePassword: z.string().max(512).optional(),
   extra: extraSchema.optional(),
 });
 

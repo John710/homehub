@@ -637,7 +637,10 @@
       "crowdsec": {
         "description": "Безопасность (решения LAPI)",
         "secretLabel": "API-ключ bouncer",
-        "secretHelp": "Ключ bouncer: на сервере cscli bouncers add homehub (показывается один раз). Для кнопки разбана добавьте креды машины — секрет целиком: ключ|машина:пароль (машину создать: cscli machines add homehub)."
+        "secretHelp": "Ключ bouncer: на сервере cscli bouncers add homehub (показывается один раз).",
+        "machineIdLabel": "Логин машины (для разбана)",
+        "machinePasswordLabel": "Пароль машины",
+        "machineHelp": "Машина создаётся командой cscli machines add homehub на сервере CrowdSec — пароль показывается один раз при создании. Без этой пары виджет работает только на чтение."
       },
       "databasus": {
         "description": "Бэкапы баз данных",
@@ -1080,6 +1083,7 @@
     "run": "Запустить замер",
     "running": "Замеряется…",
     "lastMeasured": "Последний замер",
+    "history": "История",
     "interval": "Периодичность замера",
     "intManual": "Только вручную",
     "int15": "Каждые 15 минут",
@@ -1205,7 +1209,8 @@
     "alreadyExists": "Уже существует",
     "startPage": "Стартовую страницу нельзя изменить",
     "notDocker": "Подключение не является Docker-подключением",
-    "indexUnavailable": "Индекс иконок недоступен"
+    "indexUnavailable": "Индекс иконок недоступен",
+    "crowdsecLoginFailed": "Логин машины CrowdSec отклонён — проверьте логин и пароль машины в подключении"
   },
   "notFound": {
     "message": "Страница не найдена.",

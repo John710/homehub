@@ -637,7 +637,10 @@
       "crowdsec": {
         "description": "Security (LAPI decisions)",
         "secretLabel": "Bouncer API key",
-        "secretHelp": "Bouncer key: cscli bouncers add homehub on the server (shown once). For the unban button add machine credentials — the whole secret: key|machine:password (create the machine with cscli machines add homehub)."
+        "secretHelp": "Bouncer key: cscli bouncers add homehub on the server (shown once).",
+        "machineIdLabel": "Machine login (for unban)",
+        "machinePasswordLabel": "Machine password",
+        "machineHelp": "Create the machine with cscli machines add homehub on the CrowdSec server — the password is shown once at creation. Without this pair the widget is read-only."
       },
       "databasus": {
         "description": "Database backups",
@@ -1080,6 +1083,7 @@
     "run": "Run measurement",
     "running": "Measuring…",
     "lastMeasured": "Last measured",
+    "history": "History",
     "interval": "Measurement interval",
     "intManual": "Manual only",
     "int15": "Every 15 minutes",
@@ -1205,7 +1209,8 @@
     "alreadyExists": "Already exists",
     "startPage": "The start page cannot be changed",
     "notDocker": "Connection is not a Docker connection",
-    "indexUnavailable": "Icon index is unavailable"
+    "indexUnavailable": "Icon index is unavailable",
+    "crowdsecLoginFailed": "The CrowdSec machine login was rejected — check the machine login and password in the connection"
   },
   "notFound": {
     "message": "Page not found.",

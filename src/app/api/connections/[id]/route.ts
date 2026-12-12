@@ -1,12 +1,14 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { db } from "@/db";
 import { deleteReturning, isUniqueViolation, updateReturning } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionUpdateSchema } from "@/lib/connections";
-import { encryptSecret } from "@/lib/crypto";
+import { buildCrowdsecSecret, parseCrowdsecSecret } from "@/lib/crowdsec";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
 
@@ -33,6 +35,27 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if (parsed.data.extra !== undefined) patch.extraJson = JSON.stringify(parsed.data.extra);
   if (parsed.data.secret !== undefined) {
     patch.secretBlob = parsed.data.secret ? encryptSecret(parsed.data.secret) : null;
+  }
+  // CrowdSec: a filled machine password re-assembles the stored secret (the typed secret's
+  // key wins, else the stored key) — the password itself never travels in extras.
+  if (parsed.data.machinePassword) {
+    const [existing] = await db
+      .select({ secretBlob: integrationConnection.secretBlob })
+      .from(integrationConnection)
+      .where(
+        and(eq(integrationConnection.id, id), eq(integrationConnection.userId, session.user.id)),
+      )
+      .limit(1);
+    const storedKey = existing?.secretBlob
+      ? parseCrowdsecSecret(decryptSecret(existing.secretBlob)).apiKey
+      : "";
+    const typedKey = parsed.data.secret ? parseCrowdsecSecret(parsed.data.secret).apiKey : "";
+    const combined = buildCrowdsecSecret(
+      typedKey || storedKey,
+      parsed.data.machineId ?? "",
+      parsed.data.machinePassword,
+    );
+    patch.secretBlob = combined ? encryptSecret(combined) : null;
   }
 
   let updated: typeof integrationConnection.$inferSelect | undefined;

@@ -440,10 +440,16 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
     : null;
   const { data, error, load } = useServiceData<DatabasusData>(url, 60_000);
   const databases = data?.databases ?? [];
-  // One card per backup: dedupe by id (the same backup must never render twice), newest first.
-  const backups = [...new Map((data?.backups ?? []).map((b) => [b.id, b])).values()].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
+  // One card per database — its latest backup only. The full daily history made the
+  // same database repeat down the list, which reads as duplicates.
+  const allBackups = [...new Map((data?.backups ?? []).map((b) => [b.id, b])).values()].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt),
   );
+  const latestByDb = new Map<string, DatabasusData["backups"][number]>();
+  for (const b of allBackups) {
+    if (!latestByDb.has(b.databaseId)) latestByDb.set(b.databaseId, b);
+  }
+  const backups = [...latestByDb.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const completed = backups.filter((b) => b.status === "COMPLETED").length;
   const failed = backups.filter((b) => b.status === "FAILED").length;
   const dbNameOf = (databaseId: string) =>
@@ -514,15 +520,22 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
                   {dbNameOf(b.databaseId)}
                 </span>
-                <StatusPill text={meta.label} tone={meta.tone} />
+                {b.failMessage ? (
+                  <Tooltip
+                    label={
+                      <span className="block max-w-sm whitespace-normal">{b.failMessage}</span>
+                    }
+                  >
+                    <StatusPill text={meta.label} tone={meta.tone} />
+                  </Tooltip>
+                ) : (
+                  <StatusPill text={meta.label} tone={meta.tone} />
+                )}
               </div>
               {sub && (
                 <p className="truncate pt-0.5 text-[10px] text-base-content/60 tabular-nums">
                   {sub}
                 </p>
-              )}
-              {b.failMessage && (
-                <p className="truncate pt-0.5 text-[10px] text-error/80">{b.failMessage}</p>
               )}
             </li>
           );
@@ -633,7 +646,16 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                 />
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">{label}</span>
                 {b.enabled === false && <StatusPill text={t("zerobyte.disabled")} tone="neutral" />}
-                <StatusPill text={meta.label} tone={meta.tone} />
+                {/* The full error text lives on the pill's hover — inline it only ever truncated. */}
+                {b.error ? (
+                  <Tooltip
+                    label={<span className="block max-w-sm whitespace-normal">{b.error}</span>}
+                  >
+                    <StatusPill text={meta.label} tone={meta.tone} />
+                  </Tooltip>
+                ) : (
+                  <StatusPill text={meta.label} tone={meta.tone} />
+                )}
               </div>
               <p className="truncate pt-0.5 text-[10px] text-base-content/60 tabular-nums">
                 {[
@@ -644,7 +666,6 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              {b.error && <p className="truncate pt-0.5 text-[10px] text-error/80">{b.error}</p>}
             </li>
           );
         })}

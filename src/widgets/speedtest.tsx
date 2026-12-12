@@ -12,7 +12,6 @@
 import { Gauge } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 interface SpeedResult {
@@ -20,6 +19,93 @@ interface SpeedResult {
   downMbps: number | null;
   upMbps: number | null;
   at: number;
+}
+
+/**
+ * One shared history chart (download/upload/ping together), drawn a bit taller than the
+ * System widget's per-metric sparklines. Each series is scaled to its own min/max,
+ * so the ping line stays readable next to the throughput lines.
+ */
+function HistoryChart({
+  results,
+  labels,
+}: {
+  results: SpeedResult[];
+  labels: { title: string; download: string; upload: string; ping: string };
+}) {
+  const width = 100;
+  const height = 30;
+  const series = [
+    {
+      key: "down",
+      dotClass: "bg-success",
+      strokeClass: "stroke-success",
+      label: labels.download,
+      values: results.map((r) => r.downMbps ?? 0),
+    },
+    {
+      key: "up",
+      dotClass: "bg-info",
+      strokeClass: "stroke-info",
+      label: labels.upload,
+      values: results.map((r) => r.upMbps ?? 0),
+    },
+    {
+      key: "ping",
+      dotClass: "bg-warning",
+      strokeClass: "stroke-warning",
+      label: labels.ping,
+      values: results.map((r) => r.pingMs ?? 0),
+    },
+  ];
+  const pathOf = (values: number[]) => {
+    if (values.length < 2) return "";
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const lo = max === min ? min - (Math.abs(min) || 1) : min;
+    const hi = max === min ? max + (Math.abs(max) || 1) : max;
+    return values
+      .map((value, index) => {
+        const x = (index / (values.length - 1)) * width;
+        const y = height - ((value - lo) / (hi - lo)) * height;
+        return `${index === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+  };
+  return (
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
+      <div className="flex items-center gap-2 px-2 pt-1 pb-0.5">
+        <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
+          {labels.title}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
+          {series.map((s) => (
+            <span key={s.key} className="flex items-center gap-1">
+              <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
+              {s.label}
+            </span>
+          ))}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="block h-10 w-full"
+      >
+        {series.map((s) => (
+          <path
+            key={s.key}
+            d={pathOf(s.values)}
+            fill="none"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+            className={s.strokeClass}
+          />
+        ))}
+      </svg>
+    </div>
+  );
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -135,50 +221,34 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         showTitle={showTitle}
         onRefresh={loadHistory}
       />
-      {/* Like the System widget's charts mode: one chart card per metric, its current
-          value in the card head. With under two measurements there is nothing to draw,
-          so the plain number cards stay. */}
-      {results.length > 1 ? (
-        <div className="flex flex-col gap-1">
-          <Sparkline
-            label={t("speedtest.download")}
-            value={latest?.downMbps != null ? `${fmtMbps(latest.downMbps)} Mbps` : "—"}
-            sub="↓"
-            points={results.map((r) => r.downMbps ?? 0)}
-            svgClassName="block h-3 w-full"
-          />
-          <Sparkline
-            label={t("speedtest.upload")}
-            value={latest?.upMbps != null ? `${fmtMbps(latest.upMbps)} Mbps` : "—"}
-            sub="↑"
-            points={results.map((r) => r.upMbps ?? 0)}
-            svgClassName="block h-3 w-full"
-          />
-          <Sparkline
-            label={t("speedtest.ping")}
-            value={latest?.pingMs != null ? `${Math.round(latest.pingMs)} ms` : "—"}
-            points={results.map((r) => r.pingMs ?? 0)}
-            svgClassName="block h-3 w-full"
-          />
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 gap-1.5">
-          <StatCard
-            label={t("speedtest.ping")}
-            value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
-            sub={latest?.pingMs != null ? "ms" : undefined}
-          />
-          <StatCard
-            label={t("speedtest.download")}
-            value={latest ? fmtMbps(latest.downMbps) : "—"}
-            sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
-          />
-          <StatCard
-            label={t("speedtest.upload")}
-            value={latest ? fmtMbps(latest.upMbps) : "—"}
-            sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
-          />
-        </div>
+      {/* The value cards always stay on top; the shared history chart sits below them. */}
+      <div className="grid grid-cols-3 gap-1.5">
+        <StatCard
+          label={t("speedtest.ping")}
+          value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
+          sub={latest?.pingMs != null ? "ms" : undefined}
+        />
+        <StatCard
+          label={t("speedtest.download")}
+          value={latest ? fmtMbps(latest.downMbps) : "—"}
+          sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
+        />
+        <StatCard
+          label={t("speedtest.upload")}
+          value={latest ? fmtMbps(latest.upMbps) : "—"}
+          sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
+        />
+      </div>
+      {results.length > 1 && (
+        <HistoryChart
+          results={results}
+          labels={{
+            title: t("speedtest.history"),
+            download: t("speedtest.download"),
+            upload: t("speedtest.upload"),
+            ping: t("speedtest.ping"),
+          }}
+        />
       )}
       {latest && (
         <p className="px-1 text-[11px] text-base-content/50">

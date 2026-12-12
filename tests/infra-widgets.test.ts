@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { normalizeCrowdsecDecisions, parseCrowdsecSecret, parseGoDurationMs } from "@/lib/crowdsec";
+import {
+  buildCrowdsecSecret,
+  normalizeCrowdsecDecisions,
+  parseCrowdsecSecret,
+  parseGoDurationMs,
+} from "@/lib/crowdsec";
 import { normalizeDatabases, normalizeLogicalBackups, normalizeWorkspaces } from "@/lib/databasus";
 import {
   normalizeImmichAlbums,
@@ -209,6 +214,9 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       machineId: "homehub",
       machinePassword: "s3cret:with:colons",
     });
+    assert.equal(buildCrowdsecSecret("bkey", "homehub", "pw"), "bkey|homehub:pw");
+    assert.equal(buildCrowdsecSecret("bkey|old:oldpw", "homehub", "pw"), "bkey|homehub:pw");
+    assert.equal(buildCrowdsecSecret("bkey", "", ""), "bkey");
   });
 
   it("reads databasus workspaces, databases and backups newest first", () => {

@@ -8,6 +8,7 @@ import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { connectionCreateSchema } from "@/lib/connections";
+import { buildCrowdsecSecret } from "@/lib/crowdsec";
 import { encryptSecret } from "@/lib/crypto";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
@@ -70,6 +71,16 @@ export async function POST(request: Request) {
     return NextResponse.json(await apiErrorBody("ALREADY_EXISTS"), { status: 409 });
   }
 
+  // CrowdSec: the form's machine login/password ride inside the encrypted secret.
+  const effectiveSecret =
+    parsed.data.providerId === "crowdsec" && parsed.data.machinePassword
+      ? buildCrowdsecSecret(
+          parsed.data.secret ?? "",
+          parsed.data.machineId ?? "",
+          parsed.data.machinePassword,
+        )
+      : parsed.data.secret;
+
   const now = new Date();
   let created: typeof integrationConnection.$inferSelect;
   try {
@@ -82,7 +93,7 @@ export async function POST(request: Request) {
         providerId: parsed.data.providerId,
         baseUrl: parsed.data.baseUrl,
         authType: parsed.data.authType,
-        secretBlob: parsed.data.secret ? encryptSecret(parsed.data.secret) : null,
+        secretBlob: effectiveSecret ? encryptSecret(effectiveSecret) : null,
         extraJson: JSON.stringify(parsed.data.extra ?? {}),
         createdAt: now,
         updatedAt: now,
