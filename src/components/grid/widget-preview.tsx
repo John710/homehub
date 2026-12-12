@@ -351,5 +351,29 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <span className="h-4 rounded bg-base-content/20" />
         </div>
       );
+    case "speedtest":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Bars />
+          <span className="h-3.5 w-16 self-end rounded bg-base-content/25" />
+        </div>
+      );
+    case "traefik":
+    case "crowdsec":
+    case "databasus":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <Row />
+          <Row />
+          <Row />
+        </div>
+      );
+    case "zerobyte":
+      return (
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="h-4 rounded bg-base-content/20" />
+          <Row />
+        </div>
+      );
   }
 }

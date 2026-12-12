@@ -630,6 +630,26 @@
         "description": "Photos",
         "secretLabel": "API key",
         "secretHelp": "Immich → Settings → API Keys → create a key (album.read, person.read, asset.read and asset.view permissions)."
+      },
+      "traefik": {
+        "description": "Reverse proxy"
+      },
+      "crowdsec": {
+        "description": "Security (LAPI decisions)",
+        "secretLabel": "Bouncer API key",
+        "secretHelp": "On the server: cscli bouncers add homehub — the key is shown once; paste it here."
+      },
+      "databasus": {
+        "description": "Database backups",
+        "secretLabel": "Email:password or session cookie",
+        "secretPlaceholder": "user@example.com:password",
+        "secretHelp": "Databasus login and password joined with a colon — or the databasus_session cookie value from the browser (DevTools → Cookies)."
+      },
+      "zerobyte": {
+        "description": "Backups (Restic)",
+        "secretLabel": "Session cookie",
+        "secretPlaceholder": "better-auth.session_token=…",
+        "secretHelp": "Password login may be disabled on the instance: copy the session cookie from the browser (DevTools → Cookies, preferably the whole name=value pair)."
       }
     },
     "packs": {
@@ -747,6 +767,7 @@
     "underline": "Underline",
     "strike": "Strikethrough",
     "highlight": "Highlight",
+    "textColor": "Text color",
     "hlYellow": "Yellow",
     "hlGreen": "Green",
     "hlPink": "Pink",
@@ -766,7 +787,15 @@
     "linkText": "text",
     "imageAlt": "image",
     "textPlaceholder": "text",
-    "codePlaceholder": "code"
+    "codePlaceholder": "code",
+    "hlViolet": "Violet",
+    "hlMint": "Mint",
+    "hlGray": "Gray",
+    "imageFromLink": "From URL",
+    "imageUpload": "Upload from computer",
+    "imageUploadFailed": "Failed to upload the image",
+    "viewCode": "Code",
+    "viewPreview": "Preview"
   },
   "checklist": {
     "add": "Add item",
@@ -928,6 +957,11 @@
     "proxmox-replication": "Proxmox · Replication",
     "proxmox-ha": "Proxmox · High availability",
     "proxmox-network": "Proxmox · Node network",
+    "speedtest": "Internet speed",
+    "traefik": "Traefik",
+    "crowdsec": "CrowdSec",
+    "databasus": "Databasus",
+    "zerobyte": "Zerobyte",
     "openwrt": "OpenWrt · Router",
     "openwrt-devices": "OpenWrt",
     "3x-ui": "3x-ui · Panel",
@@ -1038,6 +1072,45 @@
     "switchFailed": "Failed to switch the connection",
     "group": "Selector group (Clash API)",
     "clashPort": "Clash API port"
+  },
+  "speedtest": {
+    "ping": "Ping",
+    "download": "Download",
+    "upload": "Upload",
+    "run": "Run measurement",
+    "running": "Measuring…",
+    "lastMeasured": "Last measured",
+    "hint": "The measurement runs from this server to the nearest Cloudflare edge — no connection needed."
+  },
+  "traefik": {
+    "noConnection": "Add a Traefik connection under Settings → Connections.",
+    "addConnectionHint": "No Traefik connection yet — add one in the connection settings (the API/dashboard address, e.g. http://traefik:8080).",
+    "empty": "No routers found — the API may be disabled.",
+    "routers": "Routers",
+    "services": "Services",
+    "serversUp": "servers up",
+    "routersError": "With errors"
+  },
+  "crowdsec": {
+    "noConnection": "Add a CrowdSec connection under Settings → Connections.",
+    "addConnectionHint": "No CrowdSec connection yet — add one in the connection settings (a bouncer API key is needed).",
+    "empty": "No active decisions.",
+    "decisions": "Decisions",
+    "bans": "Bans",
+    "other": "Other"
+  },
+  "databasus": {
+    "noConnection": "Add a Databasus connection under Settings → Connections.",
+    "addConnectionHint": "No Databasus connection yet — add one in the connection settings.",
+    "empty": "No databases found.",
+    "noBackups": "no backups yet",
+    "recent": "Recent backups"
+  },
+  "zerobyte": {
+    "noConnection": "Add a Zerobyte connection under Settings → Connections.",
+    "addConnectionHint": "No Zerobyte connection yet — add one in the connection settings (a session cookie is needed).",
+    "empty": "No repositories found.",
+    "recent": "Recent backups"
   },
   "link": {
     "empty": "No links",

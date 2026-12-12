@@ -901,7 +901,13 @@ export function ProxmoxRrdWidget({ config }: { config: Record<string, unknown> }
         />
         <Sparkline
           label={t("proxmox.rrdDisk")}
-          value={last?.diskTotal != null ? `${formatBytes(last.diskTotal, locale)}/s` : "—"}
+          value={
+            last?.diskTotal != null
+              ? cfg.targetKind === "node"
+                ? formatBytes(last.diskTotal, locale)
+                : `${formatBytes(last.diskTotal, locale)}/s`
+              : "—"
+          }
           points={series("diskTotal")}
           svgClassName="block h-3 w-full"
         />

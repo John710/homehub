@@ -185,6 +185,14 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(rrd.targetKind, "node");
     assert.equal(rrd.timeframe, "day");
     assert.equal(validateWidgetConfig("proxmox-rrd", { timeframe: "year" }).ok, false);
+    for (const type of ["traefik", "crowdsec", "databasus", "zerobyte"] as const) {
+      assert.equal(validateWidgetConfig(type, { connectionId: "conn-1" }).ok, true, type);
+    }
+    const speed = validateWidgetConfig("speedtest", {
+      lastResult: { pingMs: 12, downMbps: 300.5, upMbps: 120.25, provider: "cloudflare", at: 1 },
+    });
+    assert.equal(speed.ok, true);
+    assert.equal(validateWidgetConfig("speedtest", { lastResult: { at: "soon" } }).ok, false);
   });
 
   it("immich rotates through an album or a person every few minutes by default", () => {

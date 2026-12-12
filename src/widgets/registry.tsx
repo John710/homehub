@@ -41,6 +41,13 @@ import {
   ProxmoxStorageWidget,
   ProxmoxTasksWidget,
 } from "@/widgets/proxmox-widgets";
+import {
+  CrowdsecWidget,
+  DatabasusWidget,
+  TraefikWidget,
+  ZerobyteWidget,
+} from "@/widgets/services-widgets";
+import { SpeedtestWidget } from "@/widgets/speedtest";
 import { StatusWidget } from "@/widgets/status";
 import { SystemWidget } from "@/widgets/system";
 import { ThreeXuiWidget } from "@/widgets/three-x-ui";
@@ -128,6 +135,16 @@ export function WidgetView({
       return <ProxmoxHaWidget config={config} />;
     case "proxmox-network":
       return <ProxmoxNetworkWidget config={config} />;
+    case "speedtest":
+      return <SpeedtestWidget config={config} id={id} />;
+    case "traefik":
+      return <TraefikWidget config={config} />;
+    case "crowdsec":
+      return <CrowdsecWidget config={config} />;
+    case "databasus":
+      return <DatabasusWidget config={config} />;
+    case "zerobyte":
+      return <ZerobyteWidget config={config} />;
     case "openwrt":
       return <OpenwrtWidget config={config} />;
     case "3x-ui":

@@ -1,11 +1,12 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Code, Eye, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { Tooltip } from "@/components/tooltip";
 import {
   isHaCameraDomain,
   isHaControlDomain,
@@ -22,6 +23,7 @@ import {
   type WidgetData,
   type WidgetType,
 } from "@/lib/widgets";
+import { NoteWidget } from "@/widgets/note";
 import type { ConnectionOption } from "./grid-board";
 import { MarkdownToolbar } from "./note-toolbar";
 
@@ -367,6 +369,21 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         title: get("title"),
         showTitle: config.showTitle === false ? "false" : "true",
       };
+    case "speedtest":
+      return {
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+        lastResult: config.lastResult ? JSON.stringify(config.lastResult) : "",
+      };
+    case "traefik":
+    case "crowdsec":
+    case "databasus":
+    case "zerobyte":
+      return {
+        connectionId: get("connectionId"),
+        title: get("title"),
+        showTitle: config.showTitle === false ? "false" : "true",
+      };
     case "proxmox-guest":
       return {
         connectionId: get("connectionId"),
@@ -697,6 +714,29 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
+    case "speedtest": {
+      // The last measurement rides along untouched (the widget persists it itself).
+      let lastResult: unknown;
+      try {
+        lastResult = form.lastResult ? JSON.parse(form.lastResult) : undefined;
+      } catch {
+        lastResult = undefined;
+      }
+      return {
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+        lastResult,
+      };
+    }
+    case "traefik":
+    case "crowdsec":
+    case "databasus":
+    case "zerobyte":
+      return {
+        connectionId: optional(form.connectionId),
+        title: optional(form.title),
+        showTitle: form.showTitle !== "false",
+      };
     case "proxmox-guest":
       return {
         connectionId: optional(form.connectionId),
@@ -992,6 +1032,7 @@ function Fields({
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
   const [zones, setZones] = useState<string[]>([]);
   const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [notePreview, setNotePreview] = useState(true);
   useEffect(() => {
     const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
     if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
@@ -1084,8 +1125,44 @@ function Fields({
     case "note":
       return (
         <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.text")}</span>
+          <div className="flex items-start gap-1.5">
+            <div className="min-w-0 flex-1">
+              <MarkdownToolbar
+                getTextarea={() => noteTextareaRef.current}
+                value={form.text ?? ""}
+                onChange={(next) => set("text", next)}
+              />
+            </div>
+            <div className="flex shrink-0 overflow-hidden rounded-field border border-base-300">
+              <Tooltip label={t("noteToolbar.viewCode")}>
+                <button
+                  type="button"
+                  className={`btn btn-sm btn-square border-0 ${notePreview ? "btn-ghost" : "btn-primary"}`}
+                  aria-pressed={!notePreview}
+                  aria-label={t("noteToolbar.viewCode")}
+                  onClick={() => setNotePreview(false)}
+                >
+                  <Code className="size-4" />
+                </button>
+              </Tooltip>
+              <Tooltip label={t("noteToolbar.viewPreview")}>
+                <button
+                  type="button"
+                  className={`btn btn-sm btn-square border-0 ${notePreview ? "btn-primary" : "btn-ghost"}`}
+                  aria-pressed={notePreview}
+                  aria-label={t("noteToolbar.viewPreview")}
+                  onClick={() => setNotePreview(true)}
+                >
+                  <Eye className="size-4" />
+                </button>
+              </Tooltip>
+            </div>
+          </div>
+          {notePreview ? (
+            <div className="h-44 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
+              <NoteWidget config={{ text: form.text ?? "", showTitle: false }} />
+            </div>
+          ) : (
             <textarea
               ref={noteTextareaRef}
               className={textareaClass}
@@ -1093,12 +1170,7 @@ function Fields({
               value={form.text}
               onChange={(e) => set("text", e.target.value)}
             />
-          </label>
-          <MarkdownToolbar
-            getTextarea={() => noteTextareaRef.current}
-            value={form.text ?? ""}
-            onChange={(next) => set("text", next)}
-          />
+          )}
           <p className="text-base-content/50 text-xs">{t("note.markdownHint")}</p>
           <label className={labelClass}>
             <span className="text-base-content/60">{t("field.label")}</span>
@@ -1651,6 +1723,65 @@ function Fields({
           <ProxmoxTitleFields form={form} set={set} />
         </>
       );
+    case "speedtest":
+      return (
+        <>
+          <p className="text-base-content/60 text-xs">{t("speedtest.hint")}</p>
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "traefik":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="traefik"
+            hintKey="traefik.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "crowdsec":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="crowdsec"
+            hintKey="crowdsec.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "databasus":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="databasus"
+            hintKey="databasus.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
+    case "zerobyte":
+      return (
+        <>
+          <ProviderConnectionSelect
+            providerId="zerobyte"
+            hintKey="zerobyte.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
+          <ProxmoxTitleFields form={form} set={set} />
+        </>
+      );
     case "proxmox-guest":
       return (
         <>
@@ -1921,6 +2052,44 @@ function Fields({
     default:
       return null;
   }
+}
+
+/** A connection picker filtered to one provider (the traefik/crowdsec/databasus/zerobyte editors). */
+function ProviderConnectionSelect({
+  providerId,
+  hintKey,
+  form,
+  set,
+  connections,
+}: {
+  providerId: string;
+  hintKey: string;
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const filtered = connections.filter((c) => c.providerId === providerId);
+  return (
+    <>
+      <label className={labelClass}>
+        <span className="text-base-content/60">{t("field.connection")}</span>
+        <select
+          className={inputClass}
+          value={form.connectionId}
+          onChange={(e) => set("connectionId", e.target.value)}
+        >
+          <option value="">{t("field.connectionNone")}</option>
+          {filtered.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
+            </option>
+          ))}
+        </select>
+      </label>
+      {filtered.length === 0 && <p className="text-base-content/60 text-xs">{t(hintKey)}</p>}
+    </>
+  );
 }
 
 /** The Proxmox connection picker shared by the proxmox-family editors. */

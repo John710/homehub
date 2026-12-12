@@ -5,6 +5,15 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- **Note editor, speedtest and service widgets**: the note editor starts in rendered
+  preview with a code/visual toggle, its toolbar sits above the field (the "Текст"
+  label is gone) with solid highlight colours (three more added) and image insertion
+  by URL or upload; a Speedtest widget measures this server's uplink against
+  Cloudflare's edge on demand and keeps the last result; Traefik (routers/services),
+  CrowdSec (current decisions), Databasus (databases and logical backups) and
+  Zerobyte (repositories and recent backups) join the infra providers with widgets.
+  The Proxmox RRD charts also read node memory/disk again (memused/rootused fields).
+
 ## [0.6.15] — 2026-12-12
 
 ### Fixed

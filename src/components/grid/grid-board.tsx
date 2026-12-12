@@ -395,6 +395,11 @@ export function GridBoard({
       "proxmox-replication": [4, 3],
       "proxmox-ha": [4, 3],
       "proxmox-network": [4, 4],
+      speedtest: [3, 2],
+      traefik: [4, 4],
+      crowdsec: [4, 3],
+      databasus: [4, 4],
+      zerobyte: [3, 3],
     };
     const [w, h] = sizes[type] ?? [3, 2];
     setCreate({ type, layout: findFreeSlot(existing, w, h) });

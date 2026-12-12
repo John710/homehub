@@ -17,10 +17,13 @@ import type { ReactNode } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 const HIGHLIGHT_CLASSES: Record<string, string> = {
-  yellow: "bg-warning/30",
-  green: "bg-success/25",
-  pink: "bg-error/20",
-  blue: "bg-info/25",
+  yellow: "bg-warning text-warning-content",
+  green: "bg-success text-success-content",
+  pink: "bg-error text-error-content",
+  blue: "bg-info text-info-content",
+  violet: "bg-secondary text-secondary-content",
+  mint: "bg-accent text-accent-content",
+  gray: "bg-neutral text-neutral-content",
 };
 
 function isAllowedUrl(href: string): boolean {
@@ -31,7 +34,7 @@ function isAllowedUrl(href: string): boolean {
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   const pattern =
-    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue)")?>[^<]+<\/mark>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
+    /(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*|~~[^~]+~~|<mark(?:\s+class="hl-(yellow|green|pink|blue|violet|mint|gray)")?>[^<]+<\/mark>|<u>[^<]+<\/u>|==[^=]+==|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g;
   let last = 0;
   let count = 0;
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {

@@ -25,11 +25,13 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  Palette,
   Quote,
   Redo2,
   Strikethrough,
   Underline,
   Undo2,
+  Upload,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -47,6 +49,9 @@ const HIGHLIGHT_COLORS = [
   { id: "green", swatch: "bg-success" },
   { id: "pink", swatch: "bg-error" },
   { id: "blue", swatch: "bg-info" },
+  { id: "violet", swatch: "bg-secondary" },
+  { id: "mint", swatch: "bg-accent" },
+  { id: "gray", swatch: "bg-neutral" },
 ] as const;
 
 function ToolButton({
@@ -86,6 +91,11 @@ export function MarkdownToolbar({
 }) {
   const t = useTranslations();
   const highlightMenu = useDismissable<HTMLDivElement>();
+  const textColorMenu = useDismissable<HTMLDivElement>();
+  const imageMenu = useDismissable<HTMLDivElement>();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(false);
   const pastRef = useRef<HistoryEntry[]>([]);
   const futureRef = useRef<HistoryEntry[]>([]);
   const applyingRef = useRef(false);
@@ -243,6 +253,27 @@ export function MarkdownToolbar({
     }
   }
 
+  async function uploadImage(file: File) {
+    setUploading(true);
+    setUploadError(false);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/uploads", { method: "POST", body: form });
+      const data = (await res.json()) as { url?: string };
+      if (!res.ok || !data.url) throw new Error("upload failed");
+      const { start, end } = selection();
+      const alt = value.slice(start, end) || t("noteToolbar.imageAlt");
+      const inserted = `![${alt}](${data.url})`;
+      const next = value.slice(0, start) + inserted + value.slice(end);
+      commit(next, start + inserted.length, start + inserted.length);
+    } catch {
+      setUploadError(true);
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function linkLike(kind: "link" | "image") {
     const { start, end } = selection();
     const selected = value.slice(start, end);
@@ -259,109 +290,205 @@ export function MarkdownToolbar({
   const divider = <span className="mx-1 h-4 w-px shrink-0 bg-base-300" aria-hidden />;
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 rounded-box border border-base-300 bg-base-100 p-1">
-      <ToolButton
-        label={t("noteToolbar.undo")}
-        onClick={undo}
-        disabled={pastRef.current.length === 0}
-      >
-        <Undo2 className="size-4" />
-      </ToolButton>
-      <ToolButton
-        label={t("noteToolbar.redo")}
-        onClick={redo}
-        disabled={futureRef.current.length === 0}
-      >
-        <Redo2 className="size-4" />
-      </ToolButton>
-      {divider}
-      <ToolButton label={t("noteToolbar.bold")} onClick={() => wrap("**", "**", textPlaceholder)}>
-        <Bold className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.italic")} onClick={() => wrap("*", "*", textPlaceholder)}>
-        <Italic className="size-4" />
-      </ToolButton>
-      <ToolButton
-        label={t("noteToolbar.underline")}
-        onClick={() => wrap("<u>", "</u>", textPlaceholder)}
-      >
-        <Underline className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.strike")} onClick={() => wrap("~~", "~~", textPlaceholder)}>
-        <Strikethrough className="size-4" />
-      </ToolButton>
-      <div ref={highlightMenu.ref} className="relative">
-        <Tooltip label={t("noteToolbar.highlight")}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-expanded={highlightMenu.open}
-            aria-label={t("noteToolbar.highlight")}
-            onClick={highlightMenu.toggle}
-          >
-            <Highlighter className="size-4 text-warning" />
-            <ChevronDown className="size-3 opacity-60" />
-          </button>
-        </Tooltip>
-        {highlightMenu.open && (
-          <ul className="menu absolute left-0 z-30 mt-1 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
-            {HIGHLIGHT_COLORS.map((color) => (
-              <li key={color.id}>
+    <>
+      <div className="flex flex-wrap items-center gap-0.5 rounded-box border border-base-300 bg-base-100 p-1">
+        <ToolButton
+          label={t("noteToolbar.undo")}
+          onClick={undo}
+          disabled={pastRef.current.length === 0}
+        >
+          <Undo2 className="size-4" />
+        </ToolButton>
+        <ToolButton
+          label={t("noteToolbar.redo")}
+          onClick={redo}
+          disabled={futureRef.current.length === 0}
+        >
+          <Redo2 className="size-4" />
+        </ToolButton>
+        {divider}
+        <ToolButton label={t("noteToolbar.bold")} onClick={() => wrap("**", "**", textPlaceholder)}>
+          <Bold className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.italic")} onClick={() => wrap("*", "*", textPlaceholder)}>
+          <Italic className="size-4" />
+        </ToolButton>
+        <ToolButton
+          label={t("noteToolbar.underline")}
+          onClick={() => wrap("<u>", "</u>", textPlaceholder)}
+        >
+          <Underline className="size-4" />
+        </ToolButton>
+        <ToolButton
+          label={t("noteToolbar.strike")}
+          onClick={() => wrap("~~", "~~", textPlaceholder)}
+        >
+          <Strikethrough className="size-4" />
+        </ToolButton>
+        <div ref={highlightMenu.ref} className="relative">
+          <Tooltip label={t("noteToolbar.highlight")}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-expanded={highlightMenu.open}
+              aria-label={t("noteToolbar.highlight")}
+              onClick={highlightMenu.toggle}
+            >
+              <Highlighter className="size-4 text-warning" />
+              <ChevronDown className="size-3 opacity-60" />
+            </button>
+          </Tooltip>
+          {highlightMenu.open && (
+            <ul className="menu absolute left-0 z-30 mt-1 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+              {HIGHLIGHT_COLORS.map((color) => (
+                <li key={color.id}>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2"
+                    onClick={() => {
+                      highlightMenu.close();
+                      wrap(`<mark class="hl-${color.id}">`, "</mark>", textPlaceholder);
+                    }}
+                  >
+                    <span className={`size-3.5 rounded-sm ${color.swatch}`} aria-hidden />
+                    {t(`noteToolbar.hl${color.id[0].toUpperCase()}${color.id.slice(1)}`)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div ref={textColorMenu.ref} className="relative">
+          <Tooltip label={t("noteToolbar.textColor")}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-expanded={textColorMenu.open}
+              aria-label={t("noteToolbar.textColor")}
+              onClick={textColorMenu.toggle}
+            >
+              <Palette className="size-4 text-error" />
+              <ChevronDown className="size-3 opacity-60" />
+            </button>
+          </Tooltip>
+          {textColorMenu.open && (
+            <ul className="menu absolute left-0 z-30 mt-1 w-40 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+              {HIGHLIGHT_COLORS.map((color) => (
+                <li key={color.id}>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2"
+                    onClick={() => {
+                      textColorMenu.close();
+                      wrap(`<span class="tc-${color.id}">`, "</span>", textPlaceholder);
+                    }}
+                  >
+                    <span className={`size-3.5 rounded-sm ${color.swatch}`} aria-hidden />
+                    {t(`noteToolbar.hl${color.id[0].toUpperCase()}${color.id.slice(1)}`)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {divider}
+        <ToolButton label={t("noteToolbar.h1")} onClick={() => heading(1)}>
+          <Heading1 className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.h2")} onClick={() => heading(2)}>
+          <Heading2 className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.h3")} onClick={() => heading(3)}>
+          <Heading3 className="size-4" />
+        </ToolButton>
+        {divider}
+        <ToolButton label={t("noteToolbar.ul")} onClick={() => list("bullet")}>
+          <List className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.ol")} onClick={() => list("ordered")}>
+          <ListOrdered className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.checklist")} onClick={() => list("task")}>
+          <ListTodo className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.indent")} onClick={indentLines}>
+          <IndentIncrease className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.outdent")} onClick={outdentLines}>
+          <IndentDecrease className="size-4" />
+        </ToolButton>
+        {divider}
+        <ToolButton label={t("noteToolbar.quote")} onClick={quoteLines}>
+          <Quote className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.code")} onClick={code}>
+          <Code className="size-4" />
+        </ToolButton>
+        <ToolButton label={t("noteToolbar.link")} onClick={() => linkLike("link")}>
+          <Link2 className="size-4" />
+        </ToolButton>
+        <div ref={imageMenu.ref} className="relative">
+          <Tooltip label={t("noteToolbar.image")}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-expanded={imageMenu.open}
+              aria-label={t("noteToolbar.image")}
+              onClick={imageMenu.toggle}
+            >
+              <ImageIcon className="size-4" />
+              <ChevronDown className="size-3 opacity-60" />
+            </button>
+          </Tooltip>
+          {imageMenu.open && (
+            <ul className="menu absolute right-0 z-30 mt-1 w-52 rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+              <li>
                 <button
                   type="button"
                   className="flex items-center gap-2"
                   onClick={() => {
-                    highlightMenu.close();
-                    wrap(`<mark class="hl-${color.id}">`, "</mark>", textPlaceholder);
+                    imageMenu.close();
+                    linkLike("image");
                   }}
                 >
-                  <span className={`size-3.5 rounded-sm ${color.swatch}`} aria-hidden />
-                  {t(`noteToolbar.hl${color.id[0].toUpperCase()}${color.id.slice(1)}`)}
+                  <Link2 className="size-4 shrink-0" />
+                  {t("noteToolbar.imageFromLink")}
                 </button>
               </li>
-            ))}
-          </ul>
-        )}
+              <li>
+                <button
+                  type="button"
+                  className="flex items-center gap-2"
+                  disabled={uploading}
+                  onClick={() => {
+                    imageMenu.close();
+                    fileRef.current?.click();
+                  }}
+                >
+                  <Upload className="size-4 shrink-0" />
+                  {t("noteToolbar.imageUpload")}
+                </button>
+              </li>
+            </ul>
+          )}
+        </div>
       </div>
-      {divider}
-      <ToolButton label={t("noteToolbar.h1")} onClick={() => heading(1)}>
-        <Heading1 className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.h2")} onClick={() => heading(2)}>
-        <Heading2 className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.h3")} onClick={() => heading(3)}>
-        <Heading3 className="size-4" />
-      </ToolButton>
-      {divider}
-      <ToolButton label={t("noteToolbar.ul")} onClick={() => list("bullet")}>
-        <List className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.ol")} onClick={() => list("ordered")}>
-        <ListOrdered className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.checklist")} onClick={() => list("task")}>
-        <ListTodo className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.indent")} onClick={indentLines}>
-        <IndentIncrease className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.outdent")} onClick={outdentLines}>
-        <IndentDecrease className="size-4" />
-      </ToolButton>
-      {divider}
-      <ToolButton label={t("noteToolbar.quote")} onClick={quoteLines}>
-        <Quote className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.code")} onClick={code}>
-        <Code className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.link")} onClick={() => linkLike("link")}>
-        <Link2 className="size-4" />
-      </ToolButton>
-      <ToolButton label={t("noteToolbar.image")} onClick={() => linkLike("image")}>
-        <ImageIcon className="size-4" />
-      </ToolButton>
-    </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void uploadImage(file);
+        }}
+      />
+      {uploadError && (
+        <p role="alert" className="text-error text-xs">
+          {t("noteToolbar.imageUploadFailed")}
+        </p>
+      )}
+    </>
   );
 }

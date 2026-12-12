@@ -41,6 +41,11 @@ export const WIDGET_TYPES = [
   "proxmox-replication",
   "proxmox-ha",
   "proxmox-network",
+  "speedtest",
+  "traefik",
+  "crowdsec",
+  "databasus",
+  "zerobyte",
 ] as const;
 export type WidgetType = (typeof WIDGET_TYPES)[number];
 
@@ -443,6 +448,45 @@ export const configSchemas = {
     showTitle: z.boolean().optional(),
     node: z.string().trim().max(80).optional(),
   }),
+  /** Traefik: routers and services health of the reverse proxy. */
+  traefik: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** CrowdSec: the current decision set (bans and friends) from the LAPI. */
+  crowdsec: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Databasus: databases with their latest logical backups. */
+  databasus: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Zerobyte: backup repositories and recent backups. */
+  zerobyte: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
+  /** Internet speed measurement on demand (Cloudflare edge, from this server). */
+  speedtest: z.object({
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+    /** The last measurement, persisted by the widget itself after a run. */
+    lastResult: z
+      .object({
+        pingMs: z.number().nullable(),
+        downMbps: z.number().nullable(),
+        upMbps: z.number().nullable(),
+        provider: z.string().max(40).optional(),
+        at: z.number(),
+      })
+      .optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -560,6 +604,13 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
         vmid: "",
         timeframe: "day",
       };
+    case "speedtest":
+      return { showTitle: true };
+    case "traefik":
+    case "crowdsec":
+    case "databasus":
+    case "zerobyte":
+      return { connectionId: "", showTitle: true };
   }
 }
 

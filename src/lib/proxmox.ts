@@ -345,24 +345,26 @@ export function normalizeRrd(raw: unknown, maxPoints = 60): ProxmoxRrdPoint[] {
   const out: ProxmoxRrdPoint[] = [];
   for (let i = 0; i < raw.length; i += stride) {
     const row = recordOf(raw[i]);
-    const mem = num(row.mem);
-    const maxmem = num(row.maxmem);
+    // Guests report mem/maxmem; nodes report memused/memtotal (and root used/total).
+    const mem = num(row.mem) ?? num(row.memused);
+    const memMax = num(row.maxmem) ?? num(row.memtotal);
     const netIn = num(row.netin);
     const netOut = num(row.netout);
     const diskRead = num(row.diskread);
     const diskWrite = num(row.diskwrite);
+    const rootUsed = num(row.rootused);
     out.push({
       t: num(row.time) ?? 0,
       cpuPercent: pctOf(row.cpu),
       memPercent:
-        mem !== null && maxmem !== null && maxmem > 0
-          ? (mem / maxmem) * 100
+        mem !== null && memMax !== null && memMax > 0
+          ? (mem / memMax) * 100
           : mem !== null && mem <= 1
             ? mem * 100
             : null,
       netTotal: netIn !== null || netOut !== null ? (netIn ?? 0) + (netOut ?? 0) : null,
       diskTotal:
-        diskRead !== null || diskWrite !== null ? (diskRead ?? 0) + (diskWrite ?? 0) : null,
+        diskRead !== null || diskWrite !== null ? (diskRead ?? 0) + (diskWrite ?? 0) : rootUsed,
     });
   }
   return out;

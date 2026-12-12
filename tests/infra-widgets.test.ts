@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { normalizeCrowdsecDecisions } from "@/lib/crowdsec";
+import { normalizeDatabases, normalizeLogicalBackups } from "@/lib/databasus";
 import {
   normalizeImmichAlbums,
   normalizeImmichAssetIds,
@@ -14,6 +16,8 @@ import {
   proxmoxAuthorization,
 } from "@/lib/proxmox";
 import { normalizeXuiInbounds, normalizeXuiStatus } from "@/lib/three-x-ui";
+import { normalizeTraefikRouters, normalizeTraefikServices } from "@/lib/traefik";
+import { normalizeBackups, normalizeRepositories } from "@/lib/zerobyte";
 
 /**
  * The normalizers behind the infra widgets: foreign panel shapes are coerced to the
@@ -133,6 +137,91 @@ describe("normalizeProxmoxResources", () => {
     assert.equal(points[0].cpuPercent, 50);
     assert.equal(points[0].memPercent, 50);
     assert.equal(points[0].netTotal, 0);
+  });
+});
+
+describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
+  it("strips providers and reads tls/health from traefik representations", () => {
+    const routers = normalizeTraefikRouters([
+      {
+        name: "api@docker",
+        status: "enabled",
+        entryPoints: ["websecure"],
+        service: "api@docker",
+        tls: { certResolver: "le" },
+      },
+      { name: "old@file", status: "disabled", entryPoints: [], service: "old@file" },
+    ]);
+    assert.equal(routers[0].name, "api");
+    assert.equal(routers[0].tls, true);
+    assert.equal(routers[1].tls, false);
+    const services = normalizeTraefikServices([
+      {
+        name: "api@docker",
+        status: "enabled",
+        serverStatus: { "10.0.0.1:8080": "up", "10.0.0.2:8080": "down" },
+      },
+    ]);
+    assert.deepEqual(services, [{ name: "api", status: "enabled", serversUp: 1, serversTotal: 2 }]);
+  });
+
+  it("reads crowdsec stream decisions", () => {
+    const out = normalizeCrowdsecDecisions({
+      new: [
+        { value: "1.2.3.4", scope: "Ip", type: "ban", origin: "CAPI", duration: "22h" },
+        {
+          value: "example.com",
+          scope: "Country",
+          type: "captcha",
+          origin: "crowdsec",
+          duration: "1h",
+        },
+      ],
+      deleted: [],
+    });
+    assert.equal(out.length, 2);
+    assert.equal(out[0].value, "1.2.3.4");
+    assert.equal(out[1].type, "captcha");
+  });
+
+  it("reads databasus databases and backups newest first", () => {
+    assert.deepEqual(normalizeDatabases([{ id: "d1", name: "prod" }]), [
+      { id: "d1", name: "prod" },
+    ]);
+    const backups = normalizeLogicalBackups([
+      {
+        id: "b1",
+        databaseId: "d1",
+        status: "COMPLETED",
+        sizeMb: 12.5,
+        durationMs: 100,
+        verificationStatus: "VERIFIED_SUCCESSFUL",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "b2",
+        databaseId: "d1",
+        status: "FAILED",
+        sizeMb: 0,
+        durationMs: 5,
+        verificationStatus: "NOT_VERIFIED",
+        createdAt: "2026-12-02T00:00:00Z",
+        failMessage: "boom",
+      },
+    ]);
+    assert.equal(backups[0].id, "b2");
+    assert.equal(backups[1].status, "COMPLETED");
+  });
+
+  it("reads zerobyte repositories and backups defensively", () => {
+    assert.deepEqual(
+      normalizeRepositories({ repositories: [{ id: "r1", name: "main", backend: "s3" }] }),
+      [{ id: "r1", name: "main", backend: "s3" }],
+    );
+    const backups = normalizeBackups([
+      { id: "s1", repositoryId: "r1", status: "completed", createdAt: "2026-12-01T00:00:00Z" },
+    ]);
+    assert.equal(backups[0].repositoryId, "r1");
   });
 });
 

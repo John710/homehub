@@ -630,6 +630,26 @@
         "description": "Фото",
         "secretLabel": "API-ключ",
         "secretHelp": "Immich → Настройки → Ключи API → создать ключ (нужны права album.read, person.read, asset.read, asset.view)."
+      },
+      "traefik": {
+        "description": "Обратный прокси"
+      },
+      "crowdsec": {
+        "description": "Безопасность (решения LAPI)",
+        "secretLabel": "API-ключ bouncer",
+        "secretHelp": "На сервере: cscli bouncers add homehub — ключ показывается один раз, вставьте его сюда."
+      },
+      "databasus": {
+        "description": "Бэкапы баз данных",
+        "secretLabel": "Email:пароль или cookie сессии",
+        "secretPlaceholder": "user@example.com:password",
+        "secretHelp": "Логин и пароль Databasus через двоеточие — или значение cookie databasus_session из браузера (DevTools → Cookies)."
+      },
+      "zerobyte": {
+        "description": "Бэкапы (Restic)",
+        "secretLabel": "Cookie сессии",
+        "secretPlaceholder": "better-auth.session_token=…",
+        "secretHelp": "Вход по паролю на инстансе может быть выключен: скопируйте cookie сессии из браузера (DevTools → Cookies, лучше всю пару имя=значение)."
       }
     },
     "packs": {
@@ -747,6 +767,7 @@
     "underline": "Подчёркнутый",
     "strike": "Зачёркнутый",
     "highlight": "Подсветка",
+    "textColor": "Цвет текста",
     "hlYellow": "Жёлтая",
     "hlGreen": "Зелёная",
     "hlPink": "Розовая",
@@ -766,7 +787,15 @@
     "linkText": "текст",
     "imageAlt": "изображение",
     "textPlaceholder": "текст",
-    "codePlaceholder": "код"
+    "codePlaceholder": "код",
+    "hlViolet": "Фиолетовая",
+    "hlMint": "Мятная",
+    "hlGray": "Серая",
+    "imageFromLink": "По ссылке",
+    "imageUpload": "Загрузить с компьютера",
+    "imageUploadFailed": "Не удалось загрузить изображение",
+    "viewCode": "Код",
+    "viewPreview": "Предпросмотр"
   },
   "checklist": {
     "add": "Добавить пункт",
@@ -928,6 +957,11 @@
     "proxmox-replication": "Proxmox · Репликация",
     "proxmox-ha": "Proxmox · Высокая доступность",
     "proxmox-network": "Proxmox · Сеть узла",
+    "speedtest": "Скорость интернета",
+    "traefik": "Traefik",
+    "crowdsec": "CrowdSec",
+    "databasus": "Databasus",
+    "zerobyte": "Zerobyte",
     "openwrt": "OpenWrt · Роутер",
     "openwrt-devices": "OpenWrt",
     "3x-ui": "3x-ui · Панель",
@@ -1038,6 +1072,45 @@
     "switchFailed": "Не удалось переключить подключение",
     "group": "Группа селектора (Clash API)",
     "clashPort": "Порт Clash API"
+  },
+  "speedtest": {
+    "ping": "Пинг",
+    "download": "Скачивание",
+    "upload": "Отправка",
+    "run": "Запустить замер",
+    "running": "Замеряется…",
+    "lastMeasured": "Последний замер",
+    "hint": "Замер выполняется с этого сервера до ближайшего края Cloudflare — подключение не нужно."
+  },
+  "traefik": {
+    "noConnection": "Добавьте подключение Traefik в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Traefik пока нет — добавьте его в настройках подключений (адрес API/дашборда, например http://traefik:8080).",
+    "empty": "Маршрутизаторов не нашлось — API может быть выключен.",
+    "routers": "Роутеры",
+    "services": "Сервисы",
+    "serversUp": "серверы up",
+    "routersError": "С ошибками"
+  },
+  "crowdsec": {
+    "noConnection": "Добавьте подключение CrowdSec в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения CrowdSec пока нет — добавьте его в настройках подключений (нужен API-ключ bouncer).",
+    "empty": "Активных решений нет.",
+    "decisions": "Решения",
+    "bans": "Баны",
+    "other": "Прочие"
+  },
+  "databasus": {
+    "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Databasus пока нет — добавьте его в настройках подключений.",
+    "empty": "Баз данных не нашлось.",
+    "noBackups": "бэкапов ещё не было",
+    "recent": "Последние бэкапы"
+  },
+  "zerobyte": {
+    "noConnection": "Добавьте подключение Zerobyte в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Zerobyte пока нет — добавьте его в настройках подключений (нужна cookie сессии).",
+    "empty": "Репозиториев не нашлось.",
+    "recent": "Последние бэкапы"
   },
   "link": {
     "empty": "Нет ссылок",
