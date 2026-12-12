@@ -5,7 +5,13 @@ import { z } from "zod";
 import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
-import { createAnchorNote, fetchAnchorNote, fetchAnchorNotes } from "@/lib/anchor";
+import {
+  createAnchorNote,
+  fetchAnchorNote,
+  fetchAnchorNotes,
+  textToDelta,
+  updateAnchorNoteContent,
+} from "@/lib/anchor";
 import { auth } from "@/lib/auth";
 
 /**
@@ -67,7 +73,10 @@ export async function GET(request: Request) {
 const postSchema = z.object({
   connectionId: z.string().trim().min(1).max(64),
   title: z.string().max(500).default(""),
+  /** Plain text … */
   text: z.string().max(20_000).default(""),
+  /** … or a ready Quill Delta JSON from the rich editor (wins over text). */
+  content: z.string().max(500_000).optional(),
 });
 
 export async function POST(request: Request) {
@@ -86,11 +95,40 @@ export async function POST(request: Request) {
   try {
     const note = await createAnchorNote(conn, {
       title: parsed.data.title,
-      text: parsed.data.text,
+      content: parsed.data.content?.trim() ? parsed.data.content : textToDelta(parsed.data.text),
     });
     return NextResponse.json({ note: { id: note.id, title: note.title } }, { status: 201 });
   } catch (err) {
     console.warn({ err: err instanceof Error ? err.message : String(err) }, "anchor create failed");
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
+  }
+}
+
+const patchSchema = z.object({
+  connectionId: z.string().trim().min(1).max(64),
+  noteId: z.string().trim().min(1).max(64),
+  content: z.string().max(500_000),
+});
+
+/** PATCH /api/anchor {connectionId, noteId, content} — the display widget's autosave. */
+export async function PATCH(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
+
+  const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
+  }
+  const conn = await loadConnection(parsed.data.connectionId, session.user.id);
+  if (!conn) {
+    return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
+  }
+
+  try {
+    const note = await updateAnchorNoteContent(conn, parsed.data.noteId, parsed.data.content);
+    return NextResponse.json({ note });
+  } catch (err) {
+    console.warn({ err: err instanceof Error ? err.message : String(err) }, "anchor update failed");
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });
   }
 }

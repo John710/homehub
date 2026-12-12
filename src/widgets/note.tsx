@@ -10,9 +10,9 @@
  * the old in-config text editor is gone.
  */
 
-import { PenLine, StickyNote } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { Check, PenLine, StickyNote } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -231,8 +231,44 @@ function configString(config: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
+interface QuillLike {
+  getContents: () => { ops?: unknown[] };
+  setContents: (delta: unknown, source?: string) => void;
+  on: (event: string, callback: () => void) => void;
+  root: HTMLElement;
+}
+
+/** The shared Quill snow toolbar (bold…lists, quote, code, link) for both note widgets. */
+function QuillToolbar({ toolbarRef }: { toolbarRef: React.RefObject<HTMLDivElement | null> }) {
+  return (
+    <div
+      ref={toolbarRef}
+      className="rounded-t-box border border-b-0 border-base-300 bg-base-200/60"
+    >
+      <button type="button" className="ql-bold" aria-label="Bold" />
+      <button type="button" className="ql-italic" aria-label="Italic" />
+      <button type="button" className="ql-underline" aria-label="Underline" />
+      <button type="button" className="ql-strike" aria-label="Strikethrough" />
+      <select className="ql-header" aria-label="Heading">
+        <option value="1" />
+        <option value="2" />
+        <option value="3" />
+        <option value="" />
+      </select>
+      <button type="button" className="ql-list" value="bullet" aria-label="Bullet list" />
+      <button type="button" className="ql-list" value="ordered" aria-label="Numbered list" />
+      <button type="button" className="ql-list" value="checked" aria-label="Checklist" />
+      <button type="button" className="ql-blockquote" aria-label="Quote" />
+      <button type="button" className="ql-code-block" aria-label="Code block" />
+      <button type="button" className="ql-link" aria-label="Link" />
+      <button type="button" className="ql-clean" aria-label="Clear formatting" />
+    </div>
+  );
+}
+
 export function NoteWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
+  const locale = useLocale();
   const customTitle = configString(config, "title").trim();
   const showTitle = config.showTitle !== false;
   const connectionId = configString(config, "connectionId");
@@ -240,6 +276,21 @@ export function NoteWidget({ config }: { config: Record<string, unknown> }) {
 
   const [note, setNote] = useState<AnchorNoteView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Inline editing in the normal view (no widget settings involved), autosaved.
+  const [editing, setEditing] = useState(false);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const quillRef = useRef<QuillLike | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const lastSavedRef = useRef<string>("");
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the picked note changes
+  useEffect(() => {
+    setEditing(false);
+    lastSavedRef.current = "";
+  }, [connectionId, noteId]);
 
   const load = useCallback(async () => {
     if (!connectionId || !noteId) return;
@@ -259,9 +310,82 @@ export function NoteWidget({ config }: { config: Record<string, unknown> }) {
   useEffect(() => {
     if (!connectionId || !noteId) return;
     void load();
+    if (editing) return;
     const timer = window.setInterval(() => void load(), 30_000);
     return () => window.clearInterval(timer);
-  }, [connectionId, noteId, load]);
+  }, [connectionId, noteId, load, editing]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-init only when entering edit mode for a note
+  useEffect(() => {
+    if (!editing || !note || quillRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const { default: Quill } = await import("quill");
+      await import("quill/dist/quill.snow.css");
+      if (cancelled || !editorRef.current || quillRef.current) return;
+      const quill = new Quill(editorRef.current, {
+        theme: "snow",
+        modules: { toolbar: toolbarRef.current ?? undefined },
+        placeholder: t("anchor.empty"),
+      }) as unknown as QuillLike;
+      quillRef.current = quill;
+      const initial = parseDelta(note.content);
+      quill.setContents({ ops: initial.length ? initial : [{ insert: "\n" }] }, "api");
+      lastSavedRef.current = JSON.stringify(quill.getContents());
+      quill.on("text-change", () => scheduleSave());
+    })();
+    return () => {
+      cancelled = true;
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+      quillRef.current = null;
+    };
+  }, [editing, note?.id]);
+
+  function scheduleSave() {
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    setSaveState("saving");
+    saveTimerRef.current = window.setTimeout(() => void flushSave(), 800);
+  }
+
+  async function flushSave() {
+    const quill = quillRef.current;
+    if (!quill) return;
+    const content = JSON.stringify(quill.getContents());
+    if (content === lastSavedRef.current) {
+      setSaveState("saved");
+      return;
+    }
+    try {
+      const res = await fetch("/api/anchor", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId, noteId, content }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        note?: AnchorNoteView;
+        message?: string;
+      };
+      if (!res.ok) throw new Error(data.message ?? "error");
+      lastSavedRef.current = content;
+      if (data.note) setNote(data.note);
+      setSavedAt(Date.now());
+      setSaveState("saved");
+      setError(null);
+    } catch (err) {
+      setSaveState("error");
+      setError((err as Error).message);
+    }
+  }
+
+  async function toggleEditing() {
+    if (editing) {
+      await flushSave();
+      setEditing(false);
+    } else {
+      setSaveState("saved");
+      setEditing(true);
+    }
+  }
 
   const title = customTitle || note?.title?.trim() || t("widgetType.note");
   const caption = (
@@ -313,14 +437,44 @@ export function NoteWidget({ config }: { config: Record<string, unknown> }) {
   }
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
-      {caption}
-      <div className="min-h-0 flex-1 overflow-auto pr-0.5">
-        {note.content.trim() ? (
-          <AnchorDeltaView content={note.content} />
-        ) : (
-          <p className="px-1 text-sm text-base-content/50">{t("anchor.empty")}</p>
-        )}
+      <div className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">{caption}</div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs shrink-0"
+          aria-label={editing ? t("anchor.doneEditing") : t("anchor.editNote")}
+          aria-pressed={editing}
+          onClick={() => void toggleEditing()}
+        >
+          {editing ? <Check className="size-3.5" /> : <PenLine className="size-3.5" />}
+        </button>
       </div>
+      {editing ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-1">
+          <QuillToolbar toolbarRef={toolbarRef} />
+          <div
+            ref={editorRef}
+            className="min-h-28 flex-1 rounded-b-box border border-base-300 bg-base-100 [&_.ql-container]:h-full [&_.ql-editor]:min-h-28"
+          />
+          <p className="px-1 text-[10px] text-base-content/50">
+            {saveState === "saving"
+              ? t("anchor.saving")
+              : saveState === "error"
+                ? (error ?? "")
+                : savedAt
+                  ? `${t("anchor.saved")} ${new Date(savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
+                  : ""}
+          </p>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto pr-0.5">
+          {note.content.trim() ? (
+            <AnchorDeltaView content={note.content} />
+          ) : (
+            <p className="px-1 text-sm text-base-content/50">{t("anchor.empty")}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -334,9 +488,43 @@ export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
   const connectionId = configString(config, "connectionId");
 
   const [heading, setHeading] = useState("");
-  const [body, setBody] = useState("");
+  const [hasContent, setHasContent] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+
+  // The success note fades on its own instead of hanging over the form.
+  useEffect(() => {
+    if (state !== "done") return;
+    const timer = window.setTimeout(() => setState("idle"), 4000);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const quillRef = useRef<QuillLike | null>(null);
+
+  // The rich editor (Quill snow, loaded lazily) replaces the plain textarea: the same
+  // formats Anchor itself offers, posted back as a Delta JSON content string.
+  useEffect(() => {
+    if (!connectionId || quillRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const { default: Quill } = await import("quill");
+      await import("quill/dist/quill.snow.css");
+      if (cancelled || !editorRef.current || quillRef.current) return;
+      const quill = new Quill(editorRef.current, {
+        theme: "snow",
+        modules: { toolbar: toolbarRef.current ?? undefined },
+        placeholder: t("noteAdd.bodyPlaceholder"),
+      }) as unknown as QuillLike;
+      quillRef.current = quill;
+      quill.on("text-change", () => {
+        setHasContent(Boolean(quill.root.textContent?.trim()));
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [connectionId, t]);
 
   const title = customTitle || t("widgetType.note-add");
   const caption = (
@@ -359,16 +547,20 @@ export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
     if (state === "sending") return;
     setState("sending");
     setError(null);
+    const delta = quillRef.current?.getContents();
+    const content =
+      delta && Array.isArray(delta.ops) && delta.ops.length > 0 ? JSON.stringify(delta) : "";
     try {
       const res = await fetch("/api/anchor", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId, title: heading, text: body }),
+        body: JSON.stringify({ connectionId, title: heading, content }),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string };
       if (!res.ok) throw new Error(data.message ?? "error");
       setHeading("");
-      setBody("");
+      quillRef.current?.setContents({ ops: [{ insert: "\n" }] }, "api");
+      setHasContent(false);
       setState("done");
     } catch (err) {
       setError((err as Error).message);
@@ -380,7 +572,7 @@ export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
     <form onSubmit={submit} className="flex h-full min-h-0 flex-col gap-1.5">
       {caption}
       <input
-        className="input input-sm w-full"
+        className="input input-md w-full font-medium"
         value={heading}
         onChange={(e) => {
           setHeading(e.target.value);
@@ -389,22 +581,19 @@ export function NoteAddWidget({ config }: { config: Record<string, unknown> }) {
         placeholder={t("noteAdd.titlePlaceholder")}
         aria-label={t("noteAdd.titlePlaceholder")}
       />
-      <textarea
-        className="textarea min-h-0 w-full flex-1"
-        value={body}
-        onChange={(e) => {
-          setBody(e.target.value);
-          if (state === "done") setState("idle");
-        }}
-        placeholder={t("noteAdd.bodyPlaceholder")}
-        aria-label={t("noteAdd.bodyPlaceholder")}
-      />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <QuillToolbar toolbarRef={toolbarRef} />
+        <div
+          ref={editorRef}
+          className="min-h-28 flex-1 rounded-b-box border border-base-300 bg-base-100 [&_.ql-container]:h-full [&_.ql-editor]:min-h-28"
+        />
+      </div>
       {state === "done" && <p className="px-1 text-success text-xs">{t("noteAdd.created")}</p>}
       {state === "error" && error && <p className="px-1 text-error text-xs">{error}</p>}
       <button
         type="submit"
         className="btn btn-primary btn-sm mt-auto"
-        disabled={state === "sending" || (!heading.trim() && !body.trim())}
+        disabled={state === "sending" || (!heading.trim() && !hasContent)}
       >
         <PenLine className="size-4" />
         {state === "sending" ? t("noteAdd.creating") : t("noteAdd.create")}

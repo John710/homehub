@@ -781,7 +781,11 @@
     "pickNote": "Note",
     "noNotes": "The Anchor user has no notes yet.",
     "notesUnavailable": "Could not load the note list.",
-    "empty": "This note has no text yet."
+    "empty": "This note has no text yet.",
+    "editNote": "Edit",
+    "doneEditing": "Done",
+    "saving": "Saving…",
+    "saved": "Saved"
   },
   "noteAdd": {
     "titlePlaceholder": "Title",

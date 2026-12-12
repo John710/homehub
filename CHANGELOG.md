@@ -97,6 +97,9 @@ versions — [Semantic Versioning](https://semver.org/).
   Delta content, and a create-note widget posting straight to Anchor; the old
   in-config markdown editor, its toolbar and the legacy-markup converter are deleted
   (existing note widgets need the Anchor connection and note picked in their settings).
+  The display widget also edits inline in the normal view with the same rich-text
+  toolbar and debounced autosave to Anchor, and the create widget's success note
+  dismisses itself after a few seconds.
 - **AdGuard query log**: the widget now lists the whole recent query log instead of
   only blocked queries, colouring rows by outcome (blocked red, whitelisted allowed
   green, rewritten yellow, plain pass-through uncoloured) with full details (domain,

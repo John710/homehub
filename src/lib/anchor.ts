@@ -125,7 +125,7 @@ async function bearerToken(conn: ConnectionRow): Promise<string> {
 
 async function apiRequest(
   conn: ConnectionRow,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PATCH",
   path: string,
   body?: unknown,
 ): Promise<unknown> {
@@ -164,15 +164,28 @@ export async function fetchAnchorNote(conn: ConnectionRow, id: string): Promise<
   return normalizeAnchorNote(await apiRequest(conn, "GET", `/api/notes/${encodeURIComponent(id)}`));
 }
 
-/** Creates a note from a title and plain text. */
+/** Replaces a note's content (the display widget's autosave). */
+export async function updateAnchorNoteContent(
+  conn: ConnectionRow,
+  id: string,
+  content: string,
+): Promise<AnchorNote> {
+  const updated = normalizeAnchorNote(
+    await apiRequest(conn, "PATCH", `/api/notes/${encodeURIComponent(id)}`, { content }),
+  );
+  if (!updated) throw new Error("Anchor did not return the updated note");
+  return updated;
+}
+
+/** Creates a note from a title and a Quill Delta JSON content string. */
 export async function createAnchorNote(
   conn: ConnectionRow,
-  input: { title: string; text: string },
+  input: { title: string; content: string },
 ): Promise<AnchorNote> {
   const created = normalizeAnchorNote(
     await apiRequest(conn, "POST", "/api/notes", {
       title: input.title,
-      content: textToDelta(input.text),
+      content: input.content,
     }),
   );
   if (!created) throw new Error("Anchor did not return the created note");
