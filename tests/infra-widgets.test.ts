@@ -15,6 +15,8 @@ import {
 } from "@/lib/immich";
 import { normalizeOpenwrtBoard } from "@/lib/openwrt";
 import {
+  normalizeGuestName,
+  normalizeGuestStatus,
   normalizeNodeName,
   normalizeNodeStatus,
   normalizeProxmoxResources,
@@ -358,6 +360,15 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       cookie: "zerobyte.session_token=xyz",
     });
     assert.match(zerobyteAuthHeaders("barevalue").cookie, /^zerobyte\.session_token=barevalue;/);
+  });
+});
+
+describe("normalizeGuestStatus name", () => {
+  it("reads the guest name from VM status and LXC config shapes", () => {
+    assert.equal(normalizeGuestName({ name: "Immich" }), "Immich");
+    assert.equal(normalizeGuestName({ hostname: "pihole" }), "pihole");
+    assert.equal(normalizeGuestName({}), "");
+    assert.equal(normalizeGuestStatus({ name: "Immich", status: "running" }).name, "Immich");
   });
 });
 

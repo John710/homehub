@@ -179,6 +179,8 @@ export function normalizeNodeStatus(raw: unknown): ProxmoxNodeStatus {
 // ── Guest status + snapshots ──────────────────────────────────────────────────────────────────
 
 export interface ProxmoxGuestStatus {
+  /** Guest name ("Immich") from the status/config payload, "" when unknown. */
+  name: string;
   status: string;
   cpuPercent: number | null;
   mem: number | null;
@@ -188,9 +190,16 @@ export interface ProxmoxGuestStatus {
   uptime: number | null;
 }
 
+/** Pure: a guest's display name from a status/config payload (VM `name`, LXC `hostname`). */
+export function normalizeGuestName(raw: unknown): string {
+  const row = recordOf(raw);
+  return str(row.name) || str(row.hostname);
+}
+
 export function normalizeGuestStatus(raw: unknown): ProxmoxGuestStatus {
   const row = recordOf(raw);
   return {
+    name: normalizeGuestName(raw),
     status: str(row.status),
     cpuPercent: pctOf(row.cpu),
     mem: num(row.mem),

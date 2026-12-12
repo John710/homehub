@@ -304,6 +304,7 @@ export function ProxmoxNodeWidget({ config }: { config: Record<string, unknown> 
 
 interface GuestStatusData {
   status: {
+    name?: string;
     status: string;
     cpuPercent: number | null;
     mem: number | null;
@@ -350,7 +351,10 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
   async function act(action: GuestActionName) {
     if (busy) return;
     const ok = await confirm({
-      title: t("proxmox.actTitle", { action: t(`proxmox.act_${action}`), name: cfg.vmid }),
+      title: t("proxmox.actTitle", {
+        action: t(`proxmox.act_${action}`),
+        name: status?.name || cfg.vmid,
+      }),
       description: t("proxmox.actConfirm"),
       confirmLabel: t(`proxmox.act_${action}`),
       danger: action === "stop" || action === "shutdown",
@@ -408,6 +412,7 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
             <span className="font-medium text-sm">{status.status || "—"}</span>
             <span className="text-base-content/60">
               {cfg.node} · {cfg.guestKind === "lxc" ? "CT" : "VM"} {cfg.vmid}
+              {status.name ? ` · ${status.name}` : ""}
               {status.uptime !== null && running ? ` · ${formatUptime(status.uptime, t)}` : ""}
             </span>
           </p>
@@ -436,7 +441,7 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
               <>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-sm border border-base-300 bg-base-200/70"
                   disabled={busy}
                   onClick={() => void act("reboot")}
                 >
@@ -444,7 +449,7 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-sm border border-base-300 bg-base-200/70"
                   disabled={busy}
                   onClick={() => void act("shutdown")}
                 >
@@ -452,7 +457,7 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm text-error"
+                  className="btn btn-sm border border-error/40 bg-error/10 text-error"
                   disabled={busy}
                   onClick={() => void act("stop")}
                 >

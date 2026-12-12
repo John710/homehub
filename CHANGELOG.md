@@ -67,6 +67,11 @@ versions — [Semantic Versioning](https://semver.org/).
   carries no schedule) and the backup size; Zerobyte cards gained the size of their
   repository's latest snapshot. Both widgets now put the size right in the card title
   (`Name - 2.2 GB`).
+- **Proxmox guest name and action buttons, calmer resize handles**: the guest widget
+  shows the guest's name next to its id (`CT 104 · Immich`) and its power buttons
+  (reboot/shutdown/stop) carry a visible plate instead of appearing only on hover;
+  while a widget editor window is open, the grid's resize/drag handles behind it stay
+  inert instead of grabbing the cursor through the modal.
 - **CrowdSec count badge only when meaningful**: the per-address ban-count badge now
   shows only above one ban (verified against the live stream: every address currently
   carries exactly one active decision).

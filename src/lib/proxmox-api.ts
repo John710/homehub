@@ -12,6 +12,7 @@ import { HttpError, httpRequest } from "@/lib/http";
 import {
   normalizeBackupJobs,
   normalizeClusterInfo,
+  normalizeGuestName,
   normalizeGuestStatus,
   normalizeHaGroups,
   normalizeHaResources,
@@ -192,7 +193,20 @@ export async function fetchGuestStatus(
     conn,
     `/nodes/${nodeSeg(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/status/current`,
   );
-  return normalizeGuestStatus(data);
+  const status = normalizeGuestStatus(data);
+  if (!status.name) {
+    // Older/other endpoints omit the name — the guest config always carries it.
+    try {
+      const config = await proxmoxRequest(
+        conn,
+        `/nodes/${nodeSeg(node)}/${GUEST_PATH_SEGMENT[kind]}/${enc(vmid)}/config`,
+      );
+      status.name = normalizeGuestName(config);
+    } catch {
+      // The name is decoration; the status line stands without it.
+    }
+  }
+  return status;
 }
 
 /** One guest's snapshots (the live "current" pseudo-snapshot is filtered out). */

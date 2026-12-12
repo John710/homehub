@@ -260,6 +260,16 @@ select option {
   opacity: 1;
 }
 
+/* While a widget editor is open (its backdrop lives inside the grid), the resize and
+   drag handles behind it must stay inert — otherwise they grab the cursor and can
+   start a resize/drag through the modal. */
+.grid-stack:has(.hh-editor-backdrop) .ui-resizable-se,
+.grid-stack:has(.hh-editor-backdrop) .ui-resizable-e,
+.grid-stack:has(.hh-editor-backdrop) .ui-resizable-s,
+.grid-stack:has(.hh-editor-backdrop) .widget-handle {
+  pointer-events: none;
+}
+
 /* Clock: container queries — in a small card we hide the city/date,
    and the digital time scales with the widget size. */
 .hh-clock {
