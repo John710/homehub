@@ -88,6 +88,13 @@ versions — [Semantic Versioning](https://semver.org/).
   safety to its own file), the dead `network-database-probe.mjs` is removed, the
   speedtest history test joins the other speedtest tests, widget-config families share
   grouping/connection-caption assertions, and several small suites are table-driven.
+- **Speedtest Tracker replaces the built-in measurement**: the Speedtest widget no
+  longer measures the uplink itself (the Cloudflare/LibreSpeed engines, the stored
+  history and the scheduled runner are gone); it reads results from a Speedtest
+  Tracker connection (new infra provider, Sanctum bearer token), shows the Ookla
+  server name instead of a HomeHub-server caption, and its run button queues a test
+  in the tracker. Existing speedtest widgets need the connection picked in their
+  settings.
 - **CrowdSec count badge only when meaningful**: the per-address ban-count badge now
   shows only above one ban (verified against the live stream: every address currently
   carries exactly one active decision).

@@ -227,64 +227,8 @@ f.db
     updatedAt: now,
   })
   .run();
-await check("speed-history-concurrent-write", async () => {
-  const { appendSpeedResult } = await import("@/lib/speedtest");
-  await Promise.all(
-    [1, 2].map((at) =>
-      appendSpeedResult("speed", { at, pingMs: 1, downMbps: 1, upMbps: 1, provider: "cloudflare" }),
-    ),
-  );
-  const config = JSON.parse(
-    sql.prepare("SELECT config_json FROM widget WHERE id='speed'").get().config_json,
-  );
-  return { points: config.results.length, expected: 2 };
-});
-await check("speed-invalid-body-runs-test", async () => {
-  const { POST } = await import("@/app/api/speedtest/route");
-  const before = f.speedCalls;
-  const r = await POST(
-    new Request("http://localhost:3000/api/speedtest", {
-      method: "POST",
-      body: JSON.stringify({ widgetId: 123 }),
-    }),
-  );
-  return { status: r.status, speedCalls: f.speedCalls - before };
-});
-await check("speed-parallel-measurements", async () => {
-  const { measureSpeed } = await import("@/lib/speedtest");
-  f.mode = "speed";
-  f.peak = 0;
-  const rs = await Promise.allSettled([1, 2, 3].map(() => measureSpeed()));
-  return {
-    parallel: f.peak,
-    successful: rs.filter((r) => r.status === "fulfilled").length,
-    busy: rs.filter((r) => r.status === "rejected" && r.reason.name === "DbLockBusyError").length,
-  };
-});
-await check("speed-node-selection-and-custom-backend", async () => {
-  f.mode = "speed-nodes";
-  const { resolveSpeedServer } = await import("@/lib/speedtest-providers");
-  const selected = await resolveSpeedServer({ provider: "librespeed", serverId: "auto" });
-  const { measureSpeed } = await import("@/lib/speedtest");
-  const custom = await measureSpeed({
-    provider: "librespeed",
-    serverId: "custom",
-    serverUrl: "https://working.example.com/backend/",
-  });
-  return {
-    selected: selected.id,
-    rejectedBroken: f.calls.some((c) => c.url.includes("broken.example.com/garbage.php")),
-    customId: custom.serverId,
-    customUrl: custom.serverUrl,
-    measured: custom.downMbps > 0 && custom.upMbps > 0,
-  };
-});
 await check("mutations-untrusted-origin", async () => {
   const headers = { origin: "https://untrusted.example.com", "sec-fetch-site": "same-site" };
-  const { POST: speed } = await import("@/app/api/speedtest/route");
-  const a = await speed(
-    new Request("http://localhost:3000/api/speedtest", { method: "POST", headers, body: "{}" }),
-  );
   const c = { ...conn("csrf-crowdsec", "key|machine:password"), providerId: "crowdsec" };
   f.db.insert(schema.integrationConnection).values(c).run();
   f.mode = "crowdsec";
@@ -298,7 +242,6 @@ await check("mutations-untrusted-origin", async () => {
     }),
   );
   return {
-    speedStatus: a.status,
     crowdsecStatus: b.status,
     mockedDeletes: f.calls.filter((c) => c.method === "DELETE").length,
     realDeletion: false,

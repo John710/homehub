@@ -2,7 +2,6 @@ import { runContainerStatsChecks } from "@/lib/container-stats";
 import { sampleHostStats } from "@/lib/host-metrics";
 import { runImageChecks } from "@/lib/image-updates";
 import { runNotificationWatchers } from "@/lib/notify-sources";
-import { runScheduledSpeedtests } from "@/lib/speedtest";
 import { sampleSystemStat } from "@/lib/system-stats";
 import { runAllChecks } from "@/lib/uptime-service";
 
@@ -58,7 +57,6 @@ export function startUptimeScheduler(): void {
       await sampleSystemStat();
       await sampleHostStats();
       await runNotificationWatchers();
-      await runScheduledSpeedtests();
     } catch {
       // silently: the next tick will retry
     } finally {

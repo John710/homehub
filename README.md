@@ -49,13 +49,13 @@
   info, RRD charts, replication, HA, node network), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), traefik
   (routers and services), crowdsec (current decisions), databasus and zerobyte (backups),
-  speedtest (scheduled uplink measurements with a history chart), immich
+  speedtest (a Speedtest Tracker connection: latest measurements, history chart and
+  manual runs), immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.
-- Speedtest runs from the HomeHub server. Choose Cloudflare (automatic edge routing) or
-  LibreSpeed (lowest-latency reachable node, a fixed public node, or your own PHP backend URL).
-  The selected node is stored with each result; charts and averages compare one node at a time.
-  Manual and scheduled measurements share a single uplink lock to avoid distorting each other.
+- Speed measurements come from a Speedtest Tracker connection (the tracker runs the
+  Ookla tests on its own schedule; HomeHub reads them back over its API and can queue a
+  manual run). The widget shows the latest result, a shared history chart and averages.
 - An icon library: upload an icon once and reuse it anywhere (widgets, pages,
   connections); used icons are marked and cannot be deleted.
 - Infrastructure providers (Home Assistant, Proxmox, OpenWrt) and integration packs (finapp, familee) on a single contract.

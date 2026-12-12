@@ -136,7 +136,7 @@ export function WidgetView({
     case "proxmox-network":
       return <ProxmoxNetworkWidget config={config} />;
     case "speedtest":
-      return <SpeedtestWidget config={config} id={id} />;
+      return <SpeedtestWidget config={config} />;
     case "traefik":
       return <TraefikWidget config={config} />;
     case "crowdsec":

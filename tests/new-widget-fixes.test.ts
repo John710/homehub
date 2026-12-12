@@ -37,7 +37,7 @@ it("keeps new widgets correct across account changes, failures and concurrent wo
         return [r.scenario, r];
       }),
   );
-  assert.equal(cases.size, 17);
+  assert.equal(cases.size, 13);
   assert.equal(cases.get("databasus-switch-credentials").newLogin, true);
   assert.equal(
     cases.get("databasus-switch-credentials").cookie,
@@ -52,19 +52,6 @@ it("keeps new widgets correct across account changes, failures and concurrent wo
   const requests = cases.get("crowdsec-switch-host-token").requests;
   assert.equal(requests.at(-1).authorization, "Bearer token-for-new-machine");
   assert.equal(requests[0].method, "POST");
-  assert.equal(cases.get("speed-history-concurrent-write").points, 2);
-  assert.equal(cases.get("speed-invalid-body-runs-test").status, 400);
-  assert.equal(cases.get("speed-invalid-body-runs-test").speedCalls, 0);
-  assert.equal(cases.get("speed-parallel-measurements").parallel, 1);
-  assert.equal(cases.get("speed-parallel-measurements").successful, 1);
-  assert.equal(cases.get("speed-parallel-measurements").busy, 2);
-  const nodes = cases.get("speed-node-selection-and-custom-backend");
-  assert.equal(nodes.selected, "2");
-  assert.equal(nodes.rejectedBroken, true);
-  assert.equal(nodes.customId, "custom");
-  assert.equal(nodes.customUrl, "https://working.example.com/backend/");
-  assert.equal(nodes.measured, true);
-  assert.equal(cases.get("mutations-untrusted-origin").speedStatus, 403);
   assert.equal(cases.get("mutations-untrusted-origin").crowdsecStatus, 403);
   assert.equal(cases.get("mutations-untrusted-origin").mockedDeletes, 0);
   const crowdsec = cases.get("crowdsec-bounded-render");

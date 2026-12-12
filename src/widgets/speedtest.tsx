@@ -1,25 +1,24 @@
 "use client";
 
 /**
- * HomeHub — the "Speedtest" widget: measure this server's uplink on demand (or on the
- * configured interval, by the server-side scheduler) and chart the history.
- *
- * The button POSTs /api/speedtest (the measurement runs server-side against the configured
- * provider/node); results persist in the widget config server-side, so the history
- * chart below survives reloads and keeps filling while the panel is closed.
+ * HomeHub — the "Speedtest" widget: internet measurements from a Speedtest Tracker
+ * connection (the tracker runs the Ookla tests on its own schedule; HomeHub only reads
+ * them back and can queue a manual run through the same API).
  */
 
 import { Gauge } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
-import {
-  type StoredSpeedResult,
-  speedHistoryForSelection,
-  speedResultsOf,
-} from "@/lib/speedtest-history";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
-type SpeedResult = StoredSpeedResult;
+interface SpeedResult {
+  id: number;
+  pingMs: number | null;
+  downMbps: number | null;
+  upMbps: number | null;
+  at: number;
+  serverName: string;
+}
 
 /**
  * One shared history chart (download/upload/ping together), drawn a bit taller than the
@@ -172,73 +171,80 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
   );
 }
 
-export function SpeedtestWidget({ config, id }: { config: Record<string, unknown>; id?: string }) {
+export function SpeedtestWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const title =
     typeof config.title === "string" && config.title ? config.title : t("widgetType.speedtest");
   const showTitle = config.showTitle !== false;
+  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
 
-  const [allResults, setResults] = useState<SpeedResult[]>(() => speedResultsOf(config));
-  const selection = {
-    provider: config.provider === "librespeed" ? "librespeed" : "cloudflare",
-    serverId: typeof config.serverId === "string" ? config.serverId : "auto",
-    serverUrl: typeof config.serverUrl === "string" ? config.serverUrl : undefined,
-  };
-  const results = speedHistoryForSelection(allResults, selection);
-  useEffect(() => {
-    setResults(speedResultsOf(config));
-  }, [config]);
+  // Newest first, exactly as the tracker returns them.
+  const [results, setResults] = useState<SpeedResult[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latestIdRef = useRef<number | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    if (!id) return;
+  const load = useCallback(async (): Promise<number | null> => {
+    if (!connectionId) return null;
     try {
-      const res = await fetch(`/api/speedtest?widgetId=${encodeURIComponent(id)}`);
-      if (!res.ok) return;
-      const data = (await res.json()) as { results?: SpeedResult[] };
-      if (Array.isArray(data.results)) setResults(data.results);
-    } catch {
-      // The next poll retries.
-    }
-  }, [id]);
-
-  // Scheduled measurements land in the config server-side; pull them in once a minute.
-  useEffect(() => {
-    if (!id) return;
-    void loadHistory();
-    const timer = window.setInterval(() => void loadHistory(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [id, loadHistory]);
-
-  async function run() {
-    if (running) return;
-    setRunning(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/speedtest", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(id ? { widgetId: id } : selection),
-      });
-      const data = (await res.json()) as SpeedResult & {
-        results?: SpeedResult[];
-        message?: string;
-      };
+      const res = await fetch(
+        `/api/speedtest-tracker?connectionId=${encodeURIComponent(connectionId)}`,
+      );
+      const data = (await res.json()) as { results?: SpeedResult[]; message?: string };
       if (!res.ok) throw new Error(data.message ?? "error");
-      if (Array.isArray(data.results) && data.results.length > 0) {
-        setResults(data.results);
-      } else {
-        setResults((prev) => [...prev, data].slice(-50));
-      }
+      const list = Array.isArray(data.results) ? data.results : [];
+      setResults(list);
+      setError(null);
+      const newest = list[0]?.id ?? null;
+      latestIdRef.current = newest;
+      return newest;
     } catch (err) {
       setError((err as Error).message);
-    } finally {
-      setRunning(false);
+      return null;
     }
+  }, [connectionId]);
+
+  // The tracker runs tests on its own schedule; poll it (faster while a manual run lands).
+  useEffect(() => {
+    if (!connectionId) {
+      setResults([]);
+      return;
+    }
+    void load();
+    const timer = window.setInterval(() => void load(), running ? 10_000 : 30_000);
+    return () => window.clearInterval(timer);
+  }, [connectionId, load, running]);
+
+  async function run() {
+    if (running || !connectionId) return;
+    setRunning(true);
+    setError(null);
+    const baseline = latestIdRef.current;
+    try {
+      const res = await fetch("/api/speedtest-tracker", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) throw new Error(body.message ?? "error");
+    } catch (err) {
+      setError((err as Error).message);
+      setRunning(false);
+      return;
+    }
+    // Poll until a newer result lands (or about two minutes pass).
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 10_000));
+      const newest = await load();
+      if (newest !== null && newest !== baseline) break;
+    }
+    await load();
+    setRunning(false);
   }
 
-  const latest = results[results.length - 1] ?? null;
+  const latest = results[0] ?? null;
+  const chronological = [...results].reverse();
   const fmtMbps = (v: number | null) =>
     v === null ? "—" : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
   const averageOf = (values: Array<number | null>) => {
@@ -254,18 +260,35 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         }
       : null;
 
+  if (!connectionId) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-1.5">
+        <WidgetCaption
+          icon={<Gauge className="size-4" />}
+          title={title}
+          showTitle={showTitle}
+          onRefresh={() => void load()}
+        />
+        <p className="flex flex-1 items-center justify-center px-2 text-center text-sm text-base-content/60">
+          {t("speedtest.noConnection")}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
       <WidgetCaption
         icon={<Gauge className="size-4" />}
         title={title}
         showTitle={showTitle}
-        onRefresh={loadHistory}
+        onRefresh={() => void load()}
       />
-      <p className="px-1 text-[10px] text-base-content/60">
-        {latest?.serverName ?? (selection.provider === "cloudflare" ? "Cloudflare" : "LibreSpeed")}{" "}
-        · {t("speedtest.fromServer")}
-      </p>
+      {latest && (
+        <p className="px-1 text-[10px] text-base-content/60">
+          {latest.serverName || "Speedtest Tracker"}
+        </p>
+      )}
       {/* The value cards always stay on top; the shared history chart sits below them. */}
       <div className="grid grid-cols-3 gap-1.5">
         <StatCard
@@ -286,7 +309,7 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
       </div>
       {results.length > 1 && (
         <HistoryChart
-          results={results}
+          results={chronological}
           labels={{
             download: t("speedtest.download"),
             upload: t("speedtest.upload"),

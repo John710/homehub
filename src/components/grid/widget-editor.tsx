@@ -29,8 +29,6 @@ import type { ConnectionOption } from "./grid-board";
 
 const NoteEditor = dynamic(() => import("./note-editor").then((m) => m.NoteEditor), { ssr: false });
 
-import { SpeedtestFields } from "./speedtest-fields";
-
 const inputClass = "input w-full";
 const textareaClass = "textarea w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
@@ -385,20 +383,6 @@ function initialForm(type: WidgetType, config: Record<string, unknown>): Record<
         showTitle: config.showTitle === false ? "false" : "true",
       };
     case "speedtest":
-      return {
-        provider: get("provider") || "cloudflare",
-        serverId: get("serverId") || "auto",
-        serverUrl: get("serverUrl"),
-        title: get("title"),
-        showTitle: config.showTitle === false ? "false" : "true",
-        intervalMinutes:
-          typeof config.intervalMinutes === "number" ? String(config.intervalMinutes) : "0",
-        results: Array.isArray(config.results)
-          ? JSON.stringify(config.results)
-          : config.lastResult
-            ? JSON.stringify([config.lastResult])
-            : "",
-      };
     case "traefik":
     case "crowdsec":
     case "databasus":
@@ -738,24 +722,7 @@ function buildConfig(type: WidgetType, form: Record<string, string>): Record<str
         title: optional(form.title),
         showTitle: form.showTitle !== "false",
       };
-    case "speedtest": {
-      // The measurement history rides along untouched (the server appends to it).
-      let results: unknown;
-      try {
-        results = form.results ? JSON.parse(form.results) : undefined;
-      } catch {
-        results = undefined;
-      }
-      return {
-        provider: form.provider || "cloudflare",
-        serverId: form.serverId || "auto",
-        serverUrl: optional(form.serverUrl),
-        title: optional(form.title),
-        showTitle: form.showTitle !== "false",
-        intervalMinutes: Math.min(10080, Math.max(0, Number(form.intervalMinutes) || 0)),
-        results,
-      };
-    }
+    case "speedtest":
     case "traefik":
     case "crowdsec":
     case "databasus":
@@ -1706,23 +1673,13 @@ function Fields({
     case "speedtest":
       return (
         <>
-          <p className="text-base-content/60 text-xs">{t("speedtest.hint")}</p>
-          <SpeedtestFields form={form} set={set} />
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("speedtest.interval")}</span>
-            <select
-              className={inputClass}
-              value={form.intervalMinutes ?? "0"}
-              onChange={(e) => set("intervalMinutes", e.target.value)}
-            >
-              <option value="0">{t("speedtest.intManual")}</option>
-              <option value="15">{t("speedtest.int15")}</option>
-              <option value="30">{t("speedtest.int30")}</option>
-              <option value="60">{t("speedtest.int60")}</option>
-              <option value="360">{t("speedtest.int360")}</option>
-              <option value="1440">{t("speedtest.int1440")}</option>
-            </select>
-          </label>
+          <ProviderConnectionSelect
+            providerId="speedtest-tracker"
+            hintKey="speedtest.addConnectionHint"
+            form={form}
+            set={set}
+            connections={connections}
+          />
           <ProxmoxTitleFields form={form} set={set} />
         </>
       );

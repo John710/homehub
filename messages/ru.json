@@ -654,6 +654,11 @@
         "secretLabel": "API-ключ (zb_…) или cookie сессии",
         "secretPlaceholder": "zb_…",
         "secretHelp": "Zerobyte → Settings → API keys → создать ключ (показывается один раз, нужен локальный пароль) — вставьте ключ сюда. Либо, как раньше, cookie сессии из браузера (DevTools → Cookies, лучше всю пару имя=значение)."
+      },
+      "speedtest-tracker": {
+        "description": "Скорость интернета (Ookla)",
+        "secretLabel": "API-токен",
+        "secretHelp": "Speedtest Tracker → /admin/api-tokens → создать токен с правами Read Results (и Run Speedtest, если нужна кнопка запуска из виджета) — вставьте токен сюда."
       }
     },
     "packs": {
@@ -1087,26 +1092,9 @@
     "upload": "Отправка",
     "run": "Запустить замер",
     "running": "Замеряется…",
-    "lastMeasured": "Последний замер",
     "average": "Среднее",
-    "interval": "Периодичность замера",
-    "intManual": "Только вручную",
-    "int15": "Каждые 15 минут",
-    "int30": "Каждые 30 минут",
-    "int60": "Каждый час",
-    "int360": "Каждые 6 часов",
-    "int1440": "Раз в сутки",
-    "hint": "Выберите провайдера и узел измерения. История и среднее сравнивают один фактический узел.",
-    "provider": "Провайдер измерения",
-    "server": "Сервер измерения",
-    "autoServer": "Автоматически — минимальная доступная задержка",
-    "customServer": "Свой узел LibreSpeed",
-    "serverUrl": "URL бэкенда LibreSpeed",
-    "savedServer": "Сохранённый сервер {id}",
-    "catalogueError": "Не удалось загрузить список серверов.",
-    "retry": "Повторить",
-    "cloudflareRouting": "Узел Cloudflare определяется маршрутизацией; закрепить конкретный город нельзя.",
-    "fromServer": "Измеряется сеть сервера HomeHub"
+    "noConnection": "Добавьте подключение Speedtest Tracker в «Настройки → Подключения».",
+    "addConnectionHint": "Подключения Speedtest Tracker пока нет — добавьте его в настройках подключений (внутренний адрес сервиса, например http://speedtest)."
   },
   "traefik": {
     "noConnection": "Добавьте подключение Traefik в «Настройки → Подключения».",

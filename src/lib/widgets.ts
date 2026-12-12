@@ -1,10 +1,5 @@
 import { z } from "zod";
 import { DOCKER_ID_RE } from "@/lib/docker-id";
-import {
-  speedResultSchema,
-  speedSelectionFields,
-  speedSelectionSchema,
-} from "@/lib/speedtest-config";
 
 /** Supported MVP widget types. */
 export const WIDGET_TYPES = [
@@ -477,25 +472,12 @@ export const configSchemas = {
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
   }),
-  /** Internet speed measurement on demand (Cloudflare edge, from this server). */
-  speedtest: z
-    .object({
-      title: z.string().trim().max(120).optional(),
-      showTitle: z.boolean().optional(),
-      ...speedSelectionFields,
-      intervalMinutes: z.number().int().min(0).max(10080).default(0),
-      results: z.array(speedResultSchema).max(50).optional(),
-      lastResult: speedResultSchema.optional(),
-    })
-    .superRefine((config, ctx) => {
-      const parsed = speedSelectionSchema.safeParse(config);
-      if (!parsed.success)
-        ctx.addIssue({
-          code: "custom",
-          path: ["serverUrl"],
-          message: "Invalid speed measurement settings",
-        });
-    }),
+  /** Internet speed via a Speedtest Tracker connection (the tracker runs the tests). */
+  speedtest: z.object({
+    connectionId: z.string().trim().max(64).optional(),
+    title: z.string().trim().max(120).optional(),
+    showTitle: z.boolean().optional(),
+  }),
 } satisfies Record<WidgetType, z.ZodTypeAny>;
 
 /** A widget's layout in the grid (12 columns). */
@@ -614,7 +596,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
         timeframe: "day",
       };
     case "speedtest":
-      return { showTitle: true, intervalMinutes: 0, provider: "cloudflare", serverId: "auto" };
+      return { connectionId: "", showTitle: true };
     case "traefik":
     case "crowdsec":
     case "databasus":

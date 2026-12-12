@@ -121,6 +121,18 @@ export const INFRA_PROVIDERS: InfraProvider[] = [
     secretHelpKey: "connections.providers.crowdsec.secretHelp",
   },
   {
+    id: "speedtest-tracker",
+    name: "Speedtest Tracker",
+    descriptionKey: "connections.providers.speedtest-tracker.description",
+    defaultBaseUrl: "http://speedtest.local",
+    authType: "bearer",
+    defaultExtra: {},
+    statusPath: "/api/v1/results/latest",
+    secretLabelKey: "connections.providers.speedtest-tracker.secretLabel",
+    secretHelpKey: "connections.providers.speedtest-tracker.secretHelp",
+    docsUrl: "https://docs.speedtest-tracker.dev/",
+  },
+  {
     id: "databasus",
     name: "Databasus",
     descriptionKey: "connections.providers.databasus.description",

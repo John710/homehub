@@ -654,6 +654,11 @@
         "secretLabel": "API key (zb_…) or session cookie",
         "secretPlaceholder": "zb_…",
         "secretHelp": "Zerobyte → Settings → API keys → create a key (shown once; a local password is required) and paste it here. Or, as before, the session cookie from the browser (DevTools → Cookies, preferably the whole name=value pair)."
+      },
+      "speedtest-tracker": {
+        "description": "Internet speed (Ookla)",
+        "secretLabel": "API token",
+        "secretHelp": "Speedtest Tracker → /admin/api-tokens → create a token with the Read Results ability (plus Run Speedtest if the widget's run button should work) and paste it here."
       }
     },
     "packs": {
@@ -1087,26 +1092,9 @@
     "upload": "Upload",
     "run": "Run measurement",
     "running": "Measuring…",
-    "lastMeasured": "Last measured",
     "average": "Average",
-    "interval": "Measurement interval",
-    "intManual": "Manual only",
-    "int15": "Every 15 minutes",
-    "int30": "Every 30 minutes",
-    "int60": "Every hour",
-    "int360": "Every 6 hours",
-    "int1440": "Once a day",
-    "hint": "Choose the measurement provider and node. History and averages compare the same actual node.",
-    "provider": "Measurement provider",
-    "server": "Test server",
-    "autoServer": "Automatic — lowest reachable latency",
-    "customServer": "Custom LibreSpeed node",
-    "serverUrl": "LibreSpeed backend URL",
-    "savedServer": "Saved server {id}",
-    "catalogueError": "Could not load the server list.",
-    "retry": "Retry",
-    "cloudflareRouting": "Cloudflare chooses its edge through network routing; a city cannot be pinned.",
-    "fromServer": "Measured from the HomeHub server"
+    "noConnection": "Add a Speedtest Tracker connection under Settings → Connections.",
+    "addConnectionHint": "No Speedtest Tracker connection yet — add one in the connection settings (the service's internal address, e.g. http://speedtest)."
   },
   "traefik": {
     "noConnection": "Add a Traefik connection under Settings → Connections.",
