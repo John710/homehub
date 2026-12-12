@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { normalizeCrowdsecDecisions } from "@/lib/crowdsec";
+import { normalizeCrowdsecDecisions, parseCrowdsecSecret, parseGoDurationMs } from "@/lib/crowdsec";
 import { normalizeDatabases, normalizeLogicalBackups, normalizeWorkspaces } from "@/lib/databasus";
 import {
   normalizeImmichAlbums,
@@ -160,16 +160,17 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       {
         name: "api@docker",
         status: "enabled",
-        serverStatus: { "10.0.0.1:8080": "up", "10.0.0.2:8080": "down" },
+        // Traefik spells the values upper-case ("UP"/"DOWN") — the regression that showed 0/30.
+        serverStatus: { "10.0.0.1:8080": "UP", "10.0.0.2:8080": "DOWN" },
       },
     ]);
     assert.deepEqual(services, [{ name: "api", status: "enabled", serversUp: 1, serversTotal: 2 }]);
   });
 
-  it("reads crowdsec stream decisions", () => {
+  it("reads crowdsec stream decisions with their ids", () => {
     const out = normalizeCrowdsecDecisions({
       new: [
-        { value: "1.2.3.4", scope: "Ip", type: "ban", origin: "CAPI", duration: "22h" },
+        { id: 42, value: "1.2.3.4", scope: "Ip", type: "ban", origin: "CAPI", duration: "22h" },
         {
           value: "example.com",
           scope: "Country",
@@ -181,8 +182,33 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       deleted: [],
     });
     assert.equal(out.length, 2);
+    assert.equal(out[0].id, 42);
+    assert.equal(out[1].id, 0);
     assert.equal(out[0].value, "1.2.3.4");
     assert.equal(out[1].type, "captcha");
+    assert.equal(out[0].durationMs, 22 * 3_600_000);
+    assert.equal(out[0].expiresAt, null);
+  });
+
+  it("parses Go durations into milliseconds for the live countdown", () => {
+    assert.equal(parseGoDurationMs("22h20m11.123s"), 22 * 3_600_000 + 20 * 60_000 + 11_123);
+    assert.equal(parseGoDurationMs("1m0s"), 60_000);
+    assert.equal(parseGoDurationMs("500ms"), 500);
+    assert.equal(parseGoDurationMs(""), null);
+    assert.equal(parseGoDurationMs("soon"), null);
+  });
+
+  it("parses the crowdsec secret (key, or key|machine:password for unban)", () => {
+    assert.deepEqual(parseCrowdsecSecret("bkey"), {
+      apiKey: "bkey",
+      machineId: "",
+      machinePassword: "",
+    });
+    assert.deepEqual(parseCrowdsecSecret("bkey|homehub:s3cret:with:colons"), {
+      apiKey: "bkey",
+      machineId: "homehub",
+      machinePassword: "s3cret:with:colons",
+    });
   });
 
   it("reads databasus workspaces, databases and backups newest first", () => {
@@ -218,6 +244,28 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
     ]);
     assert.equal(backups[0].id, "b2");
     assert.equal(backups[1].status, "COMPLETED");
+    // The same backup listed twice must collapse to one.
+    const deduped = normalizeLogicalBackups([
+      {
+        id: "b1",
+        databaseId: "d1",
+        status: "COMPLETED",
+        sizeMb: 1,
+        durationMs: 1,
+        verificationStatus: "OK",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "b1",
+        databaseId: "d1",
+        status: "COMPLETED",
+        sizeMb: 1,
+        durationMs: 1,
+        verificationStatus: "OK",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+    ]);
+    assert.equal(deduped.length, 1);
   });
 
   it("reads zerobyte repositories and backup schedules (the API v1 shapes)", () => {

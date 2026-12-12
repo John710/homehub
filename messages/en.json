@@ -637,7 +637,7 @@
       "crowdsec": {
         "description": "Security (LAPI decisions)",
         "secretLabel": "Bouncer API key",
-        "secretHelp": "On the server: cscli bouncers add homehub — the key is shown once; paste it here."
+        "secretHelp": "Bouncer key: cscli bouncers add homehub on the server (shown once). For the unban button add machine credentials — the whole secret: key|machine:password (create the machine with cscli machines add homehub)."
       },
       "databasus": {
         "description": "Database backups",
@@ -1104,20 +1104,49 @@
     "empty": "No active decisions.",
     "decisions": "Decisions",
     "bans": "Bans",
-    "other": "Other"
+    "other": "Other",
+    "unbanLabel": "Unban",
+    "unbanTitle": "Unban?",
+    "unbanConfirm": "The decision for {value} will be lifted (on every bouncer).",
+    "unbanHint": "The unban button appears when the connection secret carries machine credentials: key|machine:password.",
+    "expired": "Expired",
+    "fType": "Type",
+    "fScope": "Scope",
+    "fOrigin": "Origin",
+    "fScenario": "Scenario",
+    "fDuration": "Duration",
+    "fExpires": "Expires"
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",
     "addConnectionHint": "No Databasus connection yet — add one in the connection settings (the internal panel address, e.g. http://databasus:4005).",
-    "empty": "No databases found.",
+    "empty": "No backups found.",
     "noBackups": "no backups yet",
-    "recent": "Recent backups"
+    "recent": "Recent backups",
+    "total": "Backups",
+    "ok": "Successful",
+    "failed": "Failed",
+    "statusCompleted": "Success",
+    "statusFailed": "Failed",
+    "statusInProgress": "Running",
+    "statusCanceled": "Canceled"
   },
   "zerobyte": {
     "noConnection": "Add a Zerobyte connection under Settings → Connections.",
     "addConnectionHint": "No Zerobyte connection yet — add one in the connection settings (the internal panel address, e.g. http://zerobyte:4096; an API key zb_… or a session cookie is needed).",
-    "empty": "No repositories found.",
-    "recent": "Recent backups"
+    "empty": "No backup schedules found.",
+    "recent": "Recent backups",
+    "total": "Backups",
+    "ok": "Successful",
+    "failed": "Failed",
+    "statusSuccess": "Success",
+    "statusError": "Failed",
+    "statusInProgress": "Running",
+    "statusWarning": "Warning",
+    "statusNone": "Never run",
+    "disabled": "Disabled",
+    "lastRun": "Last run",
+    "nextRun": "Next"
   },
   "link": {
     "empty": "No links",

@@ -24,6 +24,16 @@ versions — [Semantic Versioning](https://semver.org/).
   (last status/time), and Traefik reads the capitalised `Version` field. The service
   widgets expect the internal service addresses (e.g. `http://traefik:8080`),
   not the external domains behind the proxy auth.
+- **Backup cards only, CrowdSec unban, resize grips and editor layout**: the Databasus
+  and Zerobyte widgets now show nothing but backup cards (one per backup/schedule,
+  deduplicated by id) with a coloured outcome pill (success/failed/running), the time
+  and the error text, plus total/successful/failed counters; the Traefik services
+  counter reads the upper-case `UP` health values; CrowdSec decisions carry their id
+  and gain an unban button (machine-JWT `DELETE /v1/decisions/:id`, enabled by adding
+  `|machine:password` to the connection secret); the Speedtest history is charted
+  like the System widget's chart cards; widget resize handles are larger, visible in
+  edit mode and include the right/bottom edges; the note editor is wider, its toolbar
+  breaks into two structured rows and the preview hugs its content.
 
 ## [0.6.15] — 2026-12-12
 

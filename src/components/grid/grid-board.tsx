@@ -113,7 +113,8 @@ export function GridBoard({
           margin: CELL_MARGIN,
           mode: "top",
           draggable: { handle: ".widget-handle", cancel: ".widget-no-drag" },
-          resizable: { handles: "se" },
+          // Corner plus both edges: a lone SE corner is too easy to miss (and to hit on touch).
+          resizable: { handles: "e,s,se" },
           columnOpts: {
             breakpointForWindow: true,
             breakpoints: [

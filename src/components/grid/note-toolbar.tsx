@@ -391,7 +391,8 @@ export function MarkdownToolbar({
             </ul>
           )}
         </div>
-        {divider}
+        {/* Structured break: inline formatting on the first row, block formatting below. */}
+        <span className="h-0 basis-full" aria-hidden />
         <ToolButton label={t("noteToolbar.h1")} onClick={() => heading(1)}>
           <Heading1 className="size-4" />
         </ToolButton>

@@ -128,7 +128,7 @@ export function WidgetEditor({
     >
       <form
         onSubmit={save}
-        className="relative flex max-h-[85vh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg"
+        className={`relative flex max-h-[85vh] w-full flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg ${effectiveType === "note" ? "max-w-xl" : "max-w-md"}`}
       >
         <button
           type="button"
@@ -1174,7 +1174,7 @@ function Fields({
                 value={form.text}
                 onChange={(e) => set("text", e.target.value)}
               />
-              <div className="h-36 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
+              <div className="max-h-44 overflow-auto rounded-field border border-base-300 bg-base-100 p-1">
                 <NoteWidget config={{ text: form.text ?? "", showTitle: false }} />
               </div>
             </>

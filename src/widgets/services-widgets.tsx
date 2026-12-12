@@ -7,9 +7,11 @@
  * same small language as the rest of the panel: metric cards on top, honest lists below.
  */
 
-import { Archive, Database, Globe, ShieldAlert } from "lucide-react";
+import { Archive, Database, Globe, ShieldAlert, ShieldOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { Tooltip } from "@/components/tooltip";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -112,6 +114,33 @@ function Frame({
   );
 }
 
+type StatusTone = "success" | "error" | "warning" | "neutral";
+
+const PILL_TONES: Record<StatusTone, string> = {
+  success: "bg-success/15 text-success",
+  error: "bg-error/15 text-error",
+  warning: "bg-warning/15 text-warning",
+  neutral: "bg-base-content/10 text-base-content/60",
+};
+
+const DOT_TONES: Record<StatusTone, string> = {
+  success: "bg-success",
+  error: "bg-error",
+  warning: "bg-warning animate-pulse",
+  neutral: "bg-base-content/30",
+};
+
+/** A small coloured status pill — the shared "did it succeed" readout of the backup widgets. */
+function StatusPill({ text, tone }: { text: string; tone: StatusTone }) {
+  return (
+    <span
+      className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${PILL_TONES[tone]}`}
+    >
+      {text}
+    </span>
+  );
+}
+
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
@@ -211,17 +240,24 @@ export function TraefikWidget({ config }: { config: Record<string, unknown> }) {
 
 interface CrowdsecData {
   decisions: Array<{
+    id: number;
     value: string;
     scope: string;
     type: string;
     origin: string;
     scenario: string;
     duration: string;
+    durationMs: number | null;
+    expiresAt: number | null;
   }>;
+  /** Whether the connection secret carries machine credentials (the unban button). */
+  canUnban?: boolean;
 }
 
 export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
+  const locale = useLocale();
+  const confirm = useConfirm();
   const cfg = configOf(config);
   const url = cfg.connectionId
     ? `/api/crowdsec?connectionId=${encodeURIComponent(cfg.connectionId)}`
@@ -229,6 +265,56 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
   const { data, error, load } = useServiceData<CrowdsecData>(url, 30_000);
   const decisions = data?.decisions ?? [];
   const bans = decisions.filter((d) => d.type === "ban").length;
+  const canUnban = data?.canUnban === true;
+  const [unbanningId, setUnbanningId] = useState<number | null>(null);
+  const [unbanError, setUnbanError] = useState<string | null>(null);
+  // The row whose type pill was clicked (reveals the unban action).
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // Ticking clock for the live remaining-ban countdown.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  function formatRemaining(ms: number): string {
+    if (ms <= 0) return t("crowdsec.expired");
+    const totalSec = Math.floor(ms / 1000);
+    const days = Math.floor(totalSec / 86_400);
+    const hours = Math.floor((totalSec % 86_400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${String(mins).padStart(2, "0")}m`;
+    if (mins > 0) return `${mins}m ${String(secs).padStart(2, "0")}s`;
+    return `${secs}s`;
+  }
+
+  async function unban(decisionId: number, value: string) {
+    if (unbanningId !== null) return;
+    const ok = await confirm({
+      title: t("crowdsec.unbanTitle"),
+      description: t("crowdsec.unbanConfirm", { value }),
+      confirmLabel: t("crowdsec.unbanLabel"),
+    });
+    if (!ok) return;
+    setUnbanningId(decisionId);
+    setUnbanError(null);
+    try {
+      const res = await fetch("/api/crowdsec", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId: cfg.connectionId, decisionId }),
+      });
+      const body = (await res.json()) as { message?: string };
+      if (!res.ok) throw new Error(body.message ?? "error");
+      await load();
+    } catch (err) {
+      setUnbanError((err as Error).message);
+    } finally {
+      setUnbanningId(null);
+    }
+  }
 
   return (
     <Frame
@@ -247,23 +333,83 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
         <StatCard label={t("crowdsec.bans")} value={String(bans)} />
         <StatCard label={t("crowdsec.other")} value={String(decisions.length - bans)} />
       </div>
+      {unbanError && <p className="px-1 text-error text-xs">{unbanError}</p>}
       <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-        {decisions.slice(0, 30).map((d) => (
-          <li
-            key={`${d.value}-${d.type}-${d.scope}-${d.origin}-${d.scenario}-${d.duration}`}
-            className="flex items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200/60"
-          >
-            <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
-            <span
-              className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}
-            >
-              {d.type || "—"}
-            </span>
-            <span className="shrink-0 text-[10px] text-base-content/45">
-              {[d.scope, d.origin, d.duration].filter(Boolean).join(" · ")}
-            </span>
-          </li>
-        ))}
+        {decisions.slice(0, 30).map((d) => {
+          const key = d.id > 0 ? String(d.id) : `${d.value}-${d.type}-${d.scope}-${d.origin}`;
+          const expanded = selectedKey === key;
+          const remaining = d.expiresAt !== null ? d.expiresAt - nowMs : null;
+          const detailRows: Array<[string, string]> = [
+            [t("crowdsec.fType"), d.type],
+            [t("crowdsec.fScope"), d.scope],
+            [t("crowdsec.fOrigin"), d.origin],
+            [t("crowdsec.fScenario"), d.scenario],
+            [t("crowdsec.fDuration"), d.duration],
+            [
+              t("crowdsec.fExpires"),
+              d.expiresAt !== null
+                ? new Date(d.expiresAt).toLocaleString(locale, {
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—",
+            ],
+          ];
+          return (
+            <li key={key} className="rounded-field px-1 py-1 hover:bg-base-200/60">
+              <Tooltip
+                className="block w-full"
+                label={
+                  <span className="flex flex-col gap-0.5 text-left">
+                    {detailRows.map(([label, value]) => (
+                      <span key={label}>
+                        <span className="text-base-content/50">{label}: </span>
+                        <span className="font-mono">{value || "—"}</span>
+                      </span>
+                    ))}
+                  </span>
+                }
+              >
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={t("crowdsec.unbanLabel")}
+                    className={`shrink-0 cursor-pointer rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"} ${expanded ? "ring-1 ring-current" : ""}`}
+                    onClick={() => setSelectedKey(expanded ? null : key)}
+                  >
+                    {d.type || "—"}
+                  </button>
+                  <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+                    {remaining !== null ? formatRemaining(remaining) : d.duration || "—"}
+                  </span>
+                </div>
+                {expanded && (
+                  <div className="flex items-center gap-2 pt-1 pl-1">
+                    {canUnban && d.id > 0 ? (
+                      <button
+                        type="button"
+                        className="btn btn-error btn-xs gap-1"
+                        disabled={unbanningId !== null}
+                        onClick={() => void unban(d.id, d.value)}
+                      >
+                        <ShieldOff className="size-3.5" />
+                        {t("crowdsec.unbanLabel")}
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-base-content/45">
+                        {t("crowdsec.unbanHint")}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Tooltip>
+            </li>
+          );
+        })}
       </ul>
     </Frame>
   );
@@ -294,19 +440,39 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
     : null;
   const { data, error, load } = useServiceData<DatabasusData>(url, 60_000);
   const databases = data?.databases ?? [];
-  const backups = data?.backups ?? [];
-  const latestByDb = new Map<string, DatabasusData["backups"][number]>();
-  for (const b of backups) {
-    if (!latestByDb.has(b.databaseId)) latestByDb.set(b.databaseId, b);
-  }
-  const statusDot = (s: string) =>
-    s === "COMPLETED"
-      ? "bg-success"
-      : s === "FAILED"
-        ? "bg-error"
-        : s === "IN_PROGRESS"
-          ? "bg-warning animate-pulse"
-          : "bg-base-content/30";
+  // One card per backup: dedupe by id (the same backup must never render twice), newest first.
+  const backups = [...new Map((data?.backups ?? []).map((b) => [b.id, b])).values()].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const completed = backups.filter((b) => b.status === "COMPLETED").length;
+  const failed = backups.filter((b) => b.status === "FAILED").length;
+  const dbNameOf = (databaseId: string) =>
+    databases.find((d) => d.id === databaseId)?.name ?? databaseId;
+  const statusMeta = (s: string): { label: string; tone: StatusTone } => {
+    switch (s) {
+      case "COMPLETED":
+        return { label: t("databasus.statusCompleted"), tone: "success" };
+      case "FAILED":
+        return { label: t("databasus.statusFailed"), tone: "error" };
+      case "IN_PROGRESS":
+        return { label: t("databasus.statusInProgress"), tone: "warning" };
+      case "CANCELED":
+        return { label: t("databasus.statusCanceled"), tone: "neutral" };
+      default:
+        return { label: s || "—", tone: "neutral" };
+    }
+  };
+  const fmtDate = (iso: string) =>
+    iso && !Number.isNaN(Date.parse(iso))
+      ? new Date(iso).toLocaleString(locale, {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+  const fmtDuration = (ms: number | null) =>
+    ms === null ? "" : ms >= 60_000 ? `${Math.round(ms / 60_000)}m` : `${Math.round(ms / 1000)}s`;
 
   return (
     <Frame
@@ -318,78 +484,50 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
       error={error}
       hasData={data !== null}
       noConnectionText={t("databasus.noConnection")}
-      emptyText={data && databases.length === 0 ? t("databasus.empty") : undefined}
+      emptyText={data && backups.length === 0 ? t("databasus.empty") : undefined}
     >
-      <div className="min-h-0 flex-1 overflow-auto pr-0.5">
-        <ul className="flex flex-col gap-1.5">
-          {databases.map((db) => {
-            const last = latestByDb.get(db.id);
-            return (
-              <li
-                key={db.id}
-                className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`size-2 shrink-0 rounded-full ${last ? statusDot(last.status) : "bg-base-content/30"}`}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 truncate font-medium text-sm">{db.name}</span>
-                  {last && (
-                    <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-                      {last.createdAt
-                        ? new Date(last.createdAt).toLocaleString(locale, {
-                            day: "2-digit",
-                            month: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : ""}
-                    </span>
-                  )}
-                </div>
-                <p className="truncate pt-0.5 text-[10px] text-base-content/45">
-                  {last
-                    ? `${last.status}${last.sizeMb !== null ? ` · ${last.sizeMb.toFixed(1)} MB` : ""}${last.failMessage ? ` · ${last.failMessage}` : ""}`
-                    : t("databasus.noBackups")}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-        {backups.length > 0 && (
-          <>
-            <p className="px-1 pt-1.5 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
-              {t("databasus.recent")}
-            </p>
-            <ul>
-              {backups.slice(0, 10).map((b) => {
-                const dbName = databases.find((d) => d.id === b.databaseId)?.name ?? b.databaseId;
-                return (
-                  <li key={b.id} className="flex items-center gap-2 px-1 py-0.5 text-xs">
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${statusDot(b.status)}`}
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 truncate">{dbName}</span>
-                    <span className="shrink-0 tabular-nums text-base-content/50">
-                      {b.createdAt
-                        ? new Date(b.createdAt).toLocaleString(locale, {
-                            day: "2-digit",
-                            month: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : ""}
-                      {b.sizeMb !== null ? ` · ${b.sizeMb.toFixed(1)} MB` : ""}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+      <div className="grid grid-cols-3 gap-1.5">
+        <StatCard label={t("databasus.total")} value={String(backups.length)} />
+        <StatCard label={t("databasus.ok")} value={String(completed)} />
+        <StatCard label={t("databasus.failed")} value={String(failed)} />
       </div>
+      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto pr-0.5">
+        {backups.map((b) => {
+          const meta = statusMeta(b.status);
+          const sub = [
+            fmtDate(b.createdAt),
+            b.sizeMb !== null ? `${b.sizeMb.toFixed(1)} MB` : "",
+            fmtDuration(b.durationMs),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <li
+              key={b.id}
+              className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={`size-2 shrink-0 rounded-full ${DOT_TONES[meta.tone]}`}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1 truncate font-medium text-sm">
+                  {dbNameOf(b.databaseId)}
+                </span>
+                <StatusPill text={meta.label} tone={meta.tone} />
+              </div>
+              {sub && (
+                <p className="truncate pt-0.5 text-[10px] text-base-content/60 tabular-nums">
+                  {sub}
+                </p>
+              )}
+              {b.failMessage && (
+                <p className="truncate pt-0.5 text-[10px] text-error/80">{b.failMessage}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </Frame>
   );
 }
@@ -410,6 +548,8 @@ interface ZerobyteData {
     status: string;
     createdAt: string;
     name?: string;
+    enabled?: boolean;
+    nextBackupAt?: string;
     error?: string;
   }>;
 }
@@ -423,13 +563,39 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
     : null;
   const { data, error, load } = useServiceData<ZerobyteData>(url, 60_000);
   const repositories = data?.repositories ?? [];
-  const backups = data?.backups ?? [];
-  const backupDot = (s: string) =>
-    /fail|error/i.test(s)
-      ? "bg-error"
-      : /complete|success|done|ok/i.test(s)
-        ? "bg-success"
-        : "bg-warning";
+  // One card per backup schedule: dedupe by id, errors and recent runs first.
+  const backups = [...new Map((data?.backups ?? []).map((b) => [b.id, b])).values()].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+  const okCount = backups.filter((b) => b.status === "success").length;
+  const failedCount = backups.filter((b) => b.status === "error").length;
+  const repoNameOf = (repositoryId: string) =>
+    repositories.find((r) => r.id === repositoryId)?.name ?? repositoryId;
+  const statusMeta = (s: string): { label: string; tone: StatusTone } => {
+    switch (s) {
+      case "success":
+        return { label: t("zerobyte.statusSuccess"), tone: "success" };
+      case "error":
+        return { label: t("zerobyte.statusError"), tone: "error" };
+      case "in_progress":
+        return { label: t("zerobyte.statusInProgress"), tone: "warning" };
+      case "warning":
+        return { label: t("zerobyte.statusWarning"), tone: "warning" };
+      case "":
+        return { label: t("zerobyte.statusNone"), tone: "neutral" };
+      default:
+        return { label: s, tone: "neutral" };
+    }
+  };
+  const fmtDate = (iso: string | undefined) =>
+    iso && !Number.isNaN(Date.parse(iso))
+      ? new Date(iso).toLocaleString(locale, {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
 
   return (
     <Frame
@@ -441,69 +607,48 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
       error={error}
       hasData={data !== null}
       noConnectionText={t("zerobyte.noConnection")}
-      emptyText={data && repositories.length === 0 ? t("zerobyte.empty") : undefined}
+      emptyText={data && backups.length === 0 ? t("zerobyte.empty") : undefined}
     >
-      <div className="min-h-0 flex-1 overflow-auto pr-0.5">
-        <ul className="flex flex-col gap-1.5">
-          {repositories.map((repo) => (
-            <li
-              key={repo.id}
-              className="flex items-center gap-2 rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium text-sm">{repo.name}</span>
-                {(repo.backend || repo.status) && (
-                  <span className="truncate text-[10px] text-base-content/45">
-                    {[repo.backend, repo.status].filter(Boolean).join(" · ")}
-                  </span>
-                )}
-                {repo.lastError && (
-                  <span className="truncate text-[10px] text-error/80">{repo.lastError}</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {backups.length > 0 && (
-          <>
-            <p className="px-1 pt-1.5 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
-              {t("zerobyte.recent")}
-            </p>
-            <ul>
-              {backups.slice(0, 10).map((b) => {
-                const repoName =
-                  repositories.find((r) => r.id === b.repositoryId)?.name ?? b.repositoryId;
-                const label = b.name || repoName;
-                return (
-                  <li key={b.id} className="flex items-center gap-2 px-1 py-0.5 text-xs">
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${backupDot(b.status)}`}
-                      aria-hidden
-                    />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">{label}</span>
-                      {b.name && repoName && repoName !== label && (
-                        <span className="truncate text-[10px] text-base-content/45">
-                          {repoName}
-                        </span>
-                      )}
-                      {b.error && (
-                        <span className="truncate text-[10px] text-error/80">{b.error}</span>
-                      )}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-base-content/50">
-                      {b.status}
-                      {b.createdAt && !Number.isNaN(Date.parse(b.createdAt))
-                        ? ` · ${new Date(b.createdAt).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
-                        : ""}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+      <div className="grid grid-cols-3 gap-1.5">
+        <StatCard label={t("zerobyte.total")} value={String(backups.length)} />
+        <StatCard label={t("zerobyte.ok")} value={String(okCount)} />
+        <StatCard label={t("zerobyte.failed")} value={String(failedCount)} />
       </div>
+      <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto pr-0.5">
+        {backups.map((b) => {
+          const meta = statusMeta(b.status);
+          const repoName = repoNameOf(b.repositoryId);
+          const label = b.name || repoName;
+          const lastAt = fmtDate(b.createdAt);
+          const nextAt = fmtDate(b.nextBackupAt);
+          return (
+            <li
+              key={b.id}
+              className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={`size-2 shrink-0 rounded-full ${DOT_TONES[meta.tone]}`}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1 truncate font-medium text-sm">{label}</span>
+                {b.enabled === false && <StatusPill text={t("zerobyte.disabled")} tone="neutral" />}
+                <StatusPill text={meta.label} tone={meta.tone} />
+              </div>
+              <p className="truncate pt-0.5 text-[10px] text-base-content/60 tabular-nums">
+                {[
+                  b.name && repoName !== label ? repoName : "",
+                  lastAt ? `${t("zerobyte.lastRun")}: ${lastAt}` : "",
+                  nextAt ? `${t("zerobyte.nextRun")}: ${nextAt}` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {b.error && <p className="truncate pt-0.5 text-[10px] text-error/80">{b.error}</p>}
+            </li>
+          );
+        })}
+      </ul>
     </Frame>
   );
 }

@@ -55,10 +55,12 @@ export function normalizeWorkspaces(raw: unknown): DatabasusDatabase[] {
       ? (recordOf(raw).items as unknown[])
       : [];
   const out: DatabasusDatabase[] = [];
+  const seen = new Set<string>();
   for (const entry of list) {
     const row = recordOf(entry);
     const id = strOf(row, "id");
-    if (!id) continue;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
     out.push({ id, name: strOf(row, "name") || id });
   }
   return out;
@@ -76,10 +78,12 @@ export function normalizeDatabases(raw: unknown): DatabasusDatabase[] {
           ? (recordOf(raw).data as unknown[])
           : [];
   const out: DatabasusDatabase[] = [];
+  const seen = new Set<string>();
   for (const entry of list) {
     const row = recordOf(entry);
     const id = strOf(row, "id");
-    if (!id) continue;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
     out.push({ id, name: strOf(row, "name", "databaseName", "title") || id });
   }
   return out;
@@ -97,10 +101,12 @@ export function normalizeLogicalBackups(raw: unknown, limit = 50): DatabasusBack
           ? (recordOf(raw).data as unknown[])
           : [];
   const out: DatabasusBackup[] = [];
+  const seen = new Set<string>();
   for (const entry of list) {
     const row = recordOf(entry);
     const id = strOf(row, "id");
-    if (!id) continue;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
     out.push({
       id,
       databaseId: strOf(row, "databaseId", "database_id"),
@@ -244,5 +250,20 @@ export async function fetchDatabasus(conn: ConnectionRow): Promise<{
     }
   }
   backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return { databases, backups: backups.slice(0, 50) };
+  // The same database/backup can surface twice (repeated across workspaces): keep the first.
+  const seenDbIds = new Set<string>();
+  const uniqueDatabases: DatabasusDatabase[] = [];
+  for (const db of databases) {
+    if (seenDbIds.has(db.id)) continue;
+    seenDbIds.add(db.id);
+    uniqueDatabases.push(db);
+  }
+  const seenBackupIds = new Set<string>();
+  const uniqueBackups: DatabasusBackup[] = [];
+  for (const b of backups) {
+    if (seenBackupIds.has(b.id)) continue;
+    seenBackupIds.add(b.id);
+    uniqueBackups.push(b);
+  }
+  return { databases: uniqueDatabases, backups: uniqueBackups.slice(0, 50) };
 }

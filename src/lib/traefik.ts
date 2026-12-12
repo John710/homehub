@@ -89,7 +89,8 @@ export function normalizeTraefikServices(raw: unknown): TraefikService[] {
     out.push({
       name,
       status: strOf(row, "status"),
-      serversUp: values.filter((v) => v === "up").length,
+      // Traefik spells the health values upper-case ("UP"/"DOWN").
+      serversUp: values.filter((v) => v.trim().toUpperCase() === "UP").length,
       serversTotal: values.length,
     });
   }

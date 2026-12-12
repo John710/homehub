@@ -88,10 +88,12 @@ function listOf(raw: unknown, ...keys: string[]): unknown[] {
 /** Pure: GET /api/v1/repositories answer (array or wrapped). */
 export function normalizeRepositories(raw: unknown): ZerobyteRepository[] {
   const out: ZerobyteRepository[] = [];
+  const seen = new Set<string>();
   for (const entry of listOf(raw, "repositories", "data", "items")) {
     const row = recordOf(entry);
     const id = strOf(row, "id", "shortId");
-    if (!id) continue;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
     out.push({
       id,
       shortId: strOf(row, "shortId"),
@@ -111,13 +113,15 @@ export function normalizeRepositories(raw: unknown): ZerobyteRepository[] {
  */
 export function normalizeBackups(raw: unknown): ZerobyteBackup[] {
   const out: ZerobyteBackup[] = [];
+  const seen = new Set<string>();
   for (const entry of listOf(raw, "backups", "data", "items")) {
     const row = recordOf(entry);
     const isSchedule =
       "lastBackupStatus" in row || "lastBackupAt" in row || "cronExpression" in row;
     if (isSchedule) {
       const id = idOf(row, "shortId", "id");
-      if (!id) continue;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
       out.push({
         id,
         repositoryId:
@@ -131,14 +135,16 @@ export function normalizeBackups(raw: unknown): ZerobyteBackup[] {
       });
     } else {
       const id = idOf(row, "id", "shortId", "snapshotId");
-      if (!id) continue;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
       out.push({
         id,
         repositoryId: strOf(row, "repositoryId", "repository_id", "repository"),
         status: strOf(row, "status", "state"),
         createdAt: isoOf(row.createdAt ?? row.created_at ?? row.startedAt ?? row.time),
         name: strOf(row, "name"),
-        enabled: false,
+        // The legacy snapshot shape has no enabled flag — don't badge it "disabled".
+        enabled: true,
         nextBackupAt: "",
         error: strOf(row, "lastBackupError", "error"),
       });

@@ -229,6 +229,37 @@ select option {
   overflow: visible;
 }
 
+/* Resize handles: big enough to grab (also on touch) and visible in edit mode.
+   GridStack's defaults are a tiny invisible SE corner — easy to lose entirely. */
+.grid-stack-item > .ui-resizable-se,
+.grid-stack-item > .ui-resizable-e,
+.grid-stack-item > .ui-resizable-s {
+  z-index: 30;
+  touch-action: none;
+}
+.grid-stack-item > .ui-resizable-se {
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+}
+.grid-stack-item > .ui-resizable-e {
+  width: 14px;
+  cursor: ew-resize;
+}
+.grid-stack-item > .ui-resizable-s {
+  height: 14px;
+  cursor: ns-resize;
+}
+.grid-stack:not(.grid-stack-static) .grid-stack-item > .ui-resizable-se {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2 L2 12'/%3E%3Cpath d='M12 7 L7 12'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: bottom right;
+  opacity: 0.55;
+}
+.grid-stack:not(.grid-stack-static) .grid-stack-item:hover > .ui-resizable-se {
+  opacity: 1;
+}
+
 /* Clock: container queries — in a small card we hide the city/date,
    and the digital time scales with the widget size. */
 .hh-clock {

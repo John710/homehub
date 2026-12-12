@@ -135,36 +135,48 @@ export function SpeedtestWidget({ config, id }: { config: Record<string, unknown
         showTitle={showTitle}
         onRefresh={loadHistory}
       />
-      <div className="grid grid-cols-3 gap-1.5">
-        <StatCard
-          label={t("speedtest.ping")}
-          value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
-          sub={latest?.pingMs != null ? "ms" : undefined}
-        />
-        <StatCard
-          label={t("speedtest.download")}
-          value={latest ? fmtMbps(latest.downMbps) : "—"}
-          sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
-        />
-        <StatCard
-          label={t("speedtest.upload")}
-          value={latest ? fmtMbps(latest.upMbps) : "—"}
-          sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
-        />
-      </div>
-      {results.length > 1 && (
-        <div className="flex min-h-0 flex-col gap-1.5 overflow-auto pr-0.5">
+      {/* Like the System widget's charts mode: one chart card per metric, its current
+          value in the card head. With under two measurements there is nothing to draw,
+          so the plain number cards stay. */}
+      {results.length > 1 ? (
+        <div className="flex flex-col gap-1">
           <Sparkline
             label={t("speedtest.download")}
             value={latest?.downMbps != null ? `${fmtMbps(latest.downMbps)} Mbps` : "—"}
+            sub="↓"
             points={results.map((r) => r.downMbps ?? 0)}
-            svgClassName="block h-6 w-full"
+            svgClassName="block h-3 w-full"
           />
           <Sparkline
             label={t("speedtest.upload")}
             value={latest?.upMbps != null ? `${fmtMbps(latest.upMbps)} Mbps` : "—"}
+            sub="↑"
             points={results.map((r) => r.upMbps ?? 0)}
-            svgClassName="block h-6 w-full"
+            svgClassName="block h-3 w-full"
+          />
+          <Sparkline
+            label={t("speedtest.ping")}
+            value={latest?.pingMs != null ? `${Math.round(latest.pingMs)} ms` : "—"}
+            points={results.map((r) => r.pingMs ?? 0)}
+            svgClassName="block h-3 w-full"
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-3 gap-1.5">
+          <StatCard
+            label={t("speedtest.ping")}
+            value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
+            sub={latest?.pingMs != null ? "ms" : undefined}
+          />
+          <StatCard
+            label={t("speedtest.download")}
+            value={latest ? fmtMbps(latest.downMbps) : "—"}
+            sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
+          />
+          <StatCard
+            label={t("speedtest.upload")}
+            value={latest ? fmtMbps(latest.upMbps) : "—"}
+            sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
           />
         </div>
       )}

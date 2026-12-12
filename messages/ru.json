@@ -637,7 +637,7 @@
       "crowdsec": {
         "description": "Безопасность (решения LAPI)",
         "secretLabel": "API-ключ bouncer",
-        "secretHelp": "На сервере: cscli bouncers add homehub — ключ показывается один раз, вставьте его сюда."
+        "secretHelp": "Ключ bouncer: на сервере cscli bouncers add homehub (показывается один раз). Для кнопки разбана добавьте креды машины — секрет целиком: ключ|машина:пароль (машину создать: cscli machines add homehub)."
       },
       "databasus": {
         "description": "Бэкапы баз данных",
@@ -1104,20 +1104,49 @@
     "empty": "Активных решений нет.",
     "decisions": "Решения",
     "bans": "Баны",
-    "other": "Прочие"
+    "other": "Прочие",
+    "unbanLabel": "Разбанить",
+    "unbanTitle": "Разбанить?",
+    "unbanConfirm": "Решение для {value} будет снято (и на всех bouncer'ах).",
+    "unbanHint": "Кнопка разбана появится, если в секрете подключения указать креды машины: ключ|машина:пароль.",
+    "expired": "Истёк",
+    "fType": "Тип",
+    "fScope": "Область",
+    "fOrigin": "Источник",
+    "fScenario": "Сценарий",
+    "fDuration": "Длительность",
+    "fExpires": "Истекает"
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",
     "addConnectionHint": "Подключения Databasus пока нет — добавьте его в настройках подключений (внутренний адрес панели, например http://databasus:4005).",
-    "empty": "Баз данных не нашлось.",
+    "empty": "Бэкапов не нашлось.",
     "noBackups": "бэкапов ещё не было",
-    "recent": "Последние бэкапы"
+    "recent": "Последние бэкапы",
+    "total": "Бэкапов",
+    "ok": "Успешных",
+    "failed": "Ошибочных",
+    "statusCompleted": "Успех",
+    "statusFailed": "Ошибка",
+    "statusInProgress": "Выполняется",
+    "statusCanceled": "Отменён"
   },
   "zerobyte": {
     "noConnection": "Добавьте подключение Zerobyte в «Настройки → Подключения».",
     "addConnectionHint": "Подключения Zerobyte пока нет — добавьте его в настройках подключений (внутренний адрес панели, например http://zerobyte:4096; нужен API-ключ zb_… или cookie сессии).",
-    "empty": "Репозиториев не нашлось.",
-    "recent": "Последние бэкапы"
+    "empty": "Расписаний бэкапов не нашлось.",
+    "recent": "Последние бэкапы",
+    "total": "Бэкапов",
+    "ok": "Успешных",
+    "failed": "Ошибочных",
+    "statusSuccess": "Успех",
+    "statusError": "Ошибка",
+    "statusInProgress": "Выполняется",
+    "statusWarning": "Предупреждение",
+    "statusNone": "Ещё не запускался",
+    "disabled": "Отключён",
+    "lastRun": "Последний запуск",
+    "nextRun": "Следующий"
   },
   "link": {
     "empty": "Нет ссылок",
