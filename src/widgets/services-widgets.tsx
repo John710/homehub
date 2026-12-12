@@ -7,9 +7,9 @@
  * same small language as the rest of the panel: metric cards on top, honest lists below.
  */
 
-import { Archive, Database, Globe, ShieldAlert, ShieldOff } from "lucide-react";
+import { Archive, Database, Globe, ShieldAlert, ShieldOff, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
 import { WidgetCaption } from "@/widgets/widget-caption";
@@ -267,7 +267,143 @@ interface CrowdsecData {
   }>;
   /** Whether the connection secret carries machine credentials (the unban button). */
   canUnban?: boolean;
+  /** Expired decisions the stream carried alongside the active ones. */
+  deletedCount?: number;
 }
+
+interface DecisionRowProps {
+  rowKey: string;
+  decision: CrowdsecData["decisions"][number];
+  /** Full country name for the locale ("" when unknown) — the hover details. */
+  countryLabel: string;
+  /** Formatted remaining time, recomputed by the parent every second. */
+  remainingLabel: string;
+  /** How many decisions share this value (the ×N badge right of the address). */
+  ipCount: number;
+  expanded: boolean;
+  canUnban: boolean;
+  busy: boolean;
+  connectionId: string;
+  locale: string;
+  onToggle: (key: string) => void;
+  onUnban: (connectionId: string, decisionId: number, value: string) => void;
+}
+
+/**
+ * One decision row. Memoized with a field comparator: the parent ticks every second
+ * and polls every 30 s with tens of thousands of rows, so a row only re-renders when
+ * something it actually shows changed (its remaining-time label included).
+ */
+const DecisionRow = memo(
+  function DecisionRow(props: DecisionRowProps) {
+    const t = useTranslations();
+    const { decision: d } = props;
+    const detailRows: Array<[string, string]> = [
+      [t("crowdsec.fType"), d.type],
+      [t("crowdsec.fScope"), d.scope],
+      [t("crowdsec.fOrigin"), d.origin],
+      [t("crowdsec.fScenario"), d.scenario],
+      ...(props.countryLabel
+        ? [[t("crowdsec.fCountry"), props.countryLabel] as [string, string]]
+        : []),
+      ...(d.asn
+        ? [
+            [t("crowdsec.fAsn"), `AS${d.asn}${d.asName ? ` · ${d.asName}` : ""}`] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+      [t("crowdsec.fDuration"), d.duration],
+      [
+        t("crowdsec.fExpires"),
+        d.expiresAt !== null
+          ? new Date(d.expiresAt).toLocaleString(props.locale, {
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "—",
+      ],
+    ];
+    return (
+      <li className="rounded-field px-1 py-1 hover:bg-base-200/60">
+        <Tooltip
+          className="block w-full"
+          label={
+            <span className="flex flex-col gap-0.5 text-left">
+              {detailRows.map(([label, value]) => (
+                <span key={label}>
+                  <span className="text-base-content/50">{label}: </span>
+                  <span className="font-mono">{value || "—"}</span>
+                </span>
+              ))}
+            </span>
+          }
+        >
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
+            {props.ipCount > 1 && (
+              <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
+                ×{props.ipCount}
+              </span>
+            )}
+            <button
+              type="button"
+              aria-expanded={props.expanded}
+              aria-label={t("crowdsec.unbanLabel")}
+              className={`shrink-0 cursor-pointer rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"} ${props.expanded ? "ring-1 ring-current" : ""}`}
+              onClick={() => props.onToggle(props.rowKey)}
+            >
+              {d.type || "—"}
+            </button>
+            <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+              {props.remainingLabel}
+            </span>
+          </div>
+          {props.expanded && (
+            <div className="flex items-center gap-2 pt-1 pl-1">
+              {props.canUnban && d.id > 0 ? (
+                <button
+                  type="button"
+                  className="btn btn-error btn-xs gap-1"
+                  disabled={props.busy}
+                  onClick={() => props.onUnban(props.connectionId, d.id, d.value)}
+                >
+                  <ShieldOff className="size-3.5" />
+                  {t("crowdsec.unbanLabel")}
+                </button>
+              ) : (
+                <span className="text-[10px] text-base-content/45">{t("crowdsec.unbanHint")}</span>
+              )}
+            </div>
+          )}
+        </Tooltip>
+      </li>
+    );
+  },
+  (prev, next) =>
+    prev.rowKey === next.rowKey &&
+    prev.decision.id === next.decision.id &&
+    prev.decision.value === next.decision.value &&
+    prev.decision.type === next.decision.type &&
+    prev.decision.scope === next.decision.scope &&
+    prev.decision.origin === next.decision.origin &&
+    prev.decision.scenario === next.decision.scenario &&
+    prev.decision.duration === next.decision.duration &&
+    prev.decision.expiresAt === next.decision.expiresAt &&
+    prev.decision.asn === next.decision.asn &&
+    prev.decision.asName === next.decision.asName &&
+    prev.countryLabel === next.countryLabel &&
+    prev.remainingLabel === next.remainingLabel &&
+    prev.ipCount === next.ipCount &&
+    prev.expanded === next.expanded &&
+    prev.canUnban === next.canUnban &&
+    prev.busy === next.busy &&
+    prev.connectionId === next.connectionId &&
+    prev.locale === next.locale,
+);
 
 export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
@@ -286,6 +422,11 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     if (d.country) countryCounts.set(d.country, (countryCounts.get(d.country) ?? 0) + 1);
   }
   const countryRows = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]);
+  // How many decisions share each value — shown as a badge right of a repeated IP.
+  const valueCounts = new Map<string, number>();
+  for (const d of decisions) {
+    valueCounts.set(d.value, (valueCounts.get(d.value) ?? 0) + 1);
+  }
   const canUnban = data?.canUnban === true;
   const [unbanningId, setUnbanningId] = useState<number | null>(null);
   const [unbanError, setUnbanError] = useState<string | null>(null);
@@ -324,6 +465,23 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     return () => window.clearInterval(id);
   }, []);
 
+  // Full country names ("US" → "США") in the viewer's locale, for the hover details.
+  const regionDisplay = (() => {
+    try {
+      return new Intl.DisplayNames([locale], { type: "region" });
+    } catch {
+      return null;
+    }
+  })();
+  const countryName = (code: string) => {
+    if (!code) return code;
+    try {
+      return regionDisplay?.of(code) ?? code;
+    } catch {
+      return code;
+    }
+  };
+
   function formatRemaining(ms: number): string {
     if (ms <= 0) return t("crowdsec.expired");
     const totalSec = Math.floor(ms / 1000);
@@ -337,7 +495,12 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     return `${secs}s`;
   }
 
-  async function unban(decisionId: number, value: string) {
+  // Still-running bans right now (the ticking clock drops them as they expire).
+  const currentBans = decisions.filter(
+    (d) => d.type === "ban" && (d.expiresAt === null || d.expiresAt > nowMs),
+  ).length;
+
+  async function unban(connectionId: string, decisionId: number, value: string) {
     if (unbanningId !== null) return;
     const ok = await confirm({
       title: t("crowdsec.unbanTitle"),
@@ -351,7 +514,7 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
       const res = await fetch("/api/crowdsec", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId: cfg.connectionId, decisionId }),
+        body: JSON.stringify({ connectionId, decisionId }),
       });
       const body = (await res.json()) as { message?: string };
       if (!res.ok) throw new Error(body.message ?? "error");
@@ -376,8 +539,11 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
       emptyText={data && decisions.length === 0 ? t("crowdsec.empty") : undefined}
     >
       <div className="grid grid-cols-3 gap-1.5">
-        <StatCard label={t("crowdsec.total")} value={String(decisions.length)} />
-        <StatCard label={t("crowdsec.current")} value={String(bans)} />
+        <StatCard
+          label={t("crowdsec.total")}
+          value={String(decisions.length + (data?.deletedCount ?? 0))}
+        />
+        <StatCard label={t("crowdsec.current")} value={String(currentBans)} />
         {countryRows.length > 0 ? (
           <Tooltip
             className="block min-w-0"
@@ -385,7 +551,7 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
               <span className="flex flex-col gap-0.5 whitespace-nowrap">
                 {countryRows.slice(0, 15).map(([country, count]) => (
                   <span key={country} className="flex items-center justify-between gap-4">
-                    <span className="font-mono">{country}</span>
+                    <span>{countryName(country)}</span>
                     <span className="tabular-nums">{count}</span>
                   </span>
                 ))}
@@ -399,13 +565,29 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
         )}
       </div>
       <form onSubmit={(e) => void runCheck(e)} className="flex gap-1.5">
-        <input
-          className="input input-sm min-w-0 flex-1"
-          value={checkValue}
-          onChange={(e) => setCheckValue(e.target.value)}
-          placeholder={t("crowdsec.checkPlaceholder")}
-          aria-label={t("crowdsec.checkPlaceholder")}
-        />
+        <div className="relative min-w-0 flex-1">
+          <input
+            className="input input-sm w-full pr-8"
+            value={checkValue}
+            onChange={(e) => setCheckValue(e.target.value)}
+            placeholder={t("crowdsec.checkPlaceholder")}
+            aria-label={t("crowdsec.checkPlaceholder")}
+          />
+          {checkValue && (
+            <button
+              type="button"
+              className="btn btn-circle btn-ghost btn-xs absolute top-1/2 right-1 -translate-y-1/2"
+              aria-label={t("crowdsec.checkClear")}
+              onClick={() => {
+                setCheckValue("");
+                setCheckResults(null);
+                setCheckError(null);
+              }}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
         <button
           type="submit"
           className="btn btn-primary btn-sm shrink-0"
@@ -440,88 +622,26 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
         ))}
       {unbanError && <p className="px-1 text-error text-xs">{unbanError}</p>}
       <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-        {decisions.slice(0, 30).map((d) => {
+        {decisions.map((d) => {
           const key = d.id > 0 ? String(d.id) : `${d.value}-${d.type}-${d.scope}-${d.origin}`;
-          const expanded = selectedKey === key;
-          const remaining = d.expiresAt !== null ? d.expiresAt - nowMs : null;
-          const detailRows: Array<[string, string]> = [
-            [t("crowdsec.fType"), d.type],
-            [t("crowdsec.fScope"), d.scope],
-            [t("crowdsec.fOrigin"), d.origin],
-            [t("crowdsec.fScenario"), d.scenario],
-            ...(d.country ? [[t("crowdsec.fCountry"), d.country] as [string, string]] : []),
-            ...(d.asn
-              ? [
-                  [t("crowdsec.fAsn"), `AS${d.asn}${d.asName ? ` · ${d.asName}` : ""}`] as [
-                    string,
-                    string,
-                  ],
-                ]
-              : []),
-            [t("crowdsec.fDuration"), d.duration],
-            [
-              t("crowdsec.fExpires"),
-              d.expiresAt !== null
-                ? new Date(d.expiresAt).toLocaleString(locale, {
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : "—",
-            ],
-          ];
           return (
-            <li key={key} className="rounded-field px-1 py-1 hover:bg-base-200/60">
-              <Tooltip
-                className="block w-full"
-                label={
-                  <span className="flex flex-col gap-0.5 text-left">
-                    {detailRows.map(([label, value]) => (
-                      <span key={label}>
-                        <span className="text-base-content/50">{label}: </span>
-                        <span className="font-mono">{value || "—"}</span>
-                      </span>
-                    ))}
-                  </span>
-                }
-              >
-                <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    aria-label={t("crowdsec.unbanLabel")}
-                    className={`shrink-0 cursor-pointer rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"} ${expanded ? "ring-1 ring-current" : ""}`}
-                    onClick={() => setSelectedKey(expanded ? null : key)}
-                  >
-                    {d.type || "—"}
-                  </button>
-                  <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-                    {remaining !== null ? formatRemaining(remaining) : d.duration || "—"}
-                  </span>
-                </div>
-                {expanded && (
-                  <div className="flex items-center gap-2 pt-1 pl-1">
-                    {canUnban && d.id > 0 ? (
-                      <button
-                        type="button"
-                        className="btn btn-error btn-xs gap-1"
-                        disabled={unbanningId !== null}
-                        onClick={() => void unban(d.id, d.value)}
-                      >
-                        <ShieldOff className="size-3.5" />
-                        {t("crowdsec.unbanLabel")}
-                      </button>
-                    ) : (
-                      <span className="text-[10px] text-base-content/45">
-                        {t("crowdsec.unbanHint")}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </Tooltip>
-            </li>
+            <DecisionRow
+              key={key}
+              rowKey={key}
+              decision={d}
+              countryLabel={d.country ? countryName(d.country) : ""}
+              remainingLabel={
+                d.expiresAt !== null ? formatRemaining(d.expiresAt - nowMs) : d.duration || "—"
+              }
+              ipCount={valueCounts.get(d.value) ?? 1}
+              expanded={selectedKey === key}
+              canUnban={canUnban}
+              busy={unbanningId !== null}
+              connectionId={cfg.connectionId}
+              locale={locale}
+              onToggle={(k) => setSelectedKey((prev) => (prev === k ? null : k))}
+              onUnban={unban}
+            />
           );
         })}
       </ul>

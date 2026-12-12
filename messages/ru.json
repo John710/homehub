@@ -1127,7 +1127,8 @@
     "fAsn": "ASN",
     "checkPlaceholder": "IP или подсеть, например 1.2.3.4",
     "checkButton": "Проверить",
-    "checkEmpty": "Действующих решений не найдено"
+    "checkEmpty": "Действующих решений не найдено",
+    "checkClear": "Очистить"
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",

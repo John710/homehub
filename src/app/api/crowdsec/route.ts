@@ -68,8 +68,10 @@ export async function GET(request: Request) {
   }
 
   try {
+    const { decisions, deletedCount } = await fetchCrowdsecDecisions(conn);
     return NextResponse.json({
-      decisions: await fetchCrowdsecDecisions(conn),
+      decisions,
+      deletedCount,
       canUnban: crowdsecCanUnban(conn),
     });
   } catch (err) {

@@ -1127,7 +1127,8 @@
     "fAsn": "ASN",
     "checkPlaceholder": "IP or range, e.g. 1.2.3.4",
     "checkButton": "Check",
-    "checkEmpty": "No active decisions found"
+    "checkEmpty": "No active decisions found",
+    "checkClear": "Clear"
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",

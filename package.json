@@ -25,6 +25,7 @@
     "drizzle-orm": "0.45.4",
     "gridstack": "14.1.1",
     "lucide-react": "1.89.0",
+    "maxmind": "5.1.1",
     "mysql2": "3.26.6",
     "next": "16.5.1",
     "next-intl": "4.17.2",

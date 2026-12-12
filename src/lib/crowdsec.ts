@@ -13,6 +13,7 @@
 
 import type { integrationConnection } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
+import { type GeoInfo, lookupGeo } from "@/lib/geoip";
 import { httpRequest } from "@/lib/http";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -34,7 +35,7 @@ export interface CrowdsecDecision {
    * widget can tick the remaining time live between polls; null in the pure normalizer.
    */
   expiresAt: number | null;
-  /** Geo enrichment from the matching alert's source (empty without machine credentials). */
+  /** Geo enrichment from the offline GeoLite2 lookup (empty when the address is unknown). */
   country: string;
   asn: string;
   asName: string;
@@ -107,41 +108,9 @@ export function normalizeCrowdsecDecisions(raw: unknown): CrowdsecDecision[] {
   return out;
 }
 
-export interface CrowdsecAlertSourceInfo {
-  country: string;
-  asn: string;
-  asName: string;
-}
-
-/**
- * Pure: GET /v1/alerts answer → source value → geo info. Alert sources carry the country
- * (cn), AS number and AS name that plain decisions do not — the widget's hover details.
- */
-export function normalizeAlertSources(raw: unknown): Map<string, CrowdsecAlertSourceInfo> {
-  const list = Array.isArray(raw)
-    ? raw
-    : Array.isArray(recordOf(raw).alerts)
-      ? (recordOf(raw).alerts as unknown[])
-      : Array.isArray(recordOf(raw).items)
-        ? (recordOf(raw).items as unknown[])
-        : [];
-  const out = new Map<string, CrowdsecAlertSourceInfo>();
-  for (const entry of list) {
-    const source = recordOf(recordOf(entry).source);
-    const info: CrowdsecAlertSourceInfo = {
-      country: strOf(source, "cn", "country"),
-      asn: (() => {
-        const v = source.as_number ?? source.asn;
-        return typeof v === "number" ? String(v) : strOf(source, "as_number", "asn");
-      })(),
-      asName: strOf(source, "as_name", "asName"),
-    };
-    if (!info.country && !info.asn && !info.asName) continue;
-    for (const key of [strOf(source, "value"), strOf(source, "ip")]) {
-      if (key && !out.has(key)) out.set(key, info);
-    }
-  }
-  return out;
+/** Pure: the address a decision is looked up by (a range's network address for CIDRs). */
+export function decisionIpOf(value: string): string {
+  return value.split("/")[0]?.trim() ?? "";
 }
 
 function extraOf(conn: ConnectionRow): Record<string, unknown> {
@@ -194,8 +163,13 @@ export function crowdsecCanUnban(conn: ConnectionRow): boolean {
   return Boolean(machineId && machinePassword);
 }
 
-/** The current decision set behind the connection's API key. */
-export async function fetchCrowdsecDecisions(conn: ConnectionRow): Promise<CrowdsecDecision[]> {
+/**
+ * The current decision set behind the connection's API key, plus how many expired
+ * decisions the stream carried alongside (`deleted`) — the widget's Total vs Current.
+ */
+export async function fetchCrowdsecDecisions(
+  conn: ConnectionRow,
+): Promise<{ decisions: CrowdsecDecision[]; deletedCount: number }> {
   const extra = extraOf(conn);
   const headerName =
     typeof extra.headerName === "string" && extra.headerName ? extra.headerName : "X-Api-Key";
@@ -210,14 +184,17 @@ export async function fetchCrowdsecDecisions(conn: ConnectionRow): Promise<Crowd
   if (res.status >= 400) {
     throw new Error(`CrowdSec HTTP ${res.status} /v1/decisions/stream`);
   }
-  const decisions = normalizeCrowdsecDecisions(JSON.parse(res.text || "{}") as unknown);
+  const parsed = JSON.parse(res.text || "{}") as unknown;
+  const decisions = normalizeCrowdsecDecisions(parsed);
+  const deleted = recordOf(parsed).deleted;
+  const deletedCount = Array.isArray(deleted) ? deleted.length : 0;
   // Stamp the expiry against the fetch moment — the widget counts down from it live.
   const now = Date.now();
   for (const d of decisions) {
     d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
   }
-  await applyAlertSources(conn, decisions);
-  return decisions;
+  await applyGeoEnrichment(decisions);
+  return { decisions, deletedCount };
 }
 
 /** Decisions covering one IP/range (the widget's IP check): GET /v1/decisions?ip=… */
@@ -245,7 +222,7 @@ export async function fetchCrowdsecDecisionForValue(
   for (const d of decisions) {
     d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
   }
-  await applyAlertSources(conn, decisions);
+  await applyGeoEnrichment(decisions);
   return decisions;
 }
 
@@ -253,56 +230,24 @@ export async function fetchCrowdsecDecisionForValue(
 
 const tokenCache = new Map<string, { token: string; at: number }>();
 const TOKEN_TTL_MS = 30 * 60_000;
-const alertsCache = new Map<
-  string,
-  { at: number; sources: Map<string, CrowdsecAlertSourceInfo> }
->();
-const ALERTS_TTL_MS = 5 * 60_000;
-
 /**
- * Country/ASN per decision value from the recent alerts (machine JWT; cached a few
- * minutes). Best-effort enrichment: without machine credentials or on any failure the
- * decisions simply keep empty geo fields.
+ * Country/ASN per decision from the offline GeoLite2 databases (see geoip.ts).
+ * Local alerts were tried first but cover only a handful of the (mostly CAPI) bans,
+ * so the countries summary and hover details now come from the local lookup instead.
  */
-async function applyAlertSources(
-  conn: ConnectionRow,
-  decisions: CrowdsecDecision[],
-): Promise<void> {
-  const creds = secretOf(conn);
-  if (!creds.machineId || !creds.machinePassword || decisions.length === 0) return;
-  let sources = alertsCache.get(conn.id)?.sources;
-  if (alertsCache.get(conn.id) && Date.now() - alertsCache.get(conn.id)!.at >= ALERTS_TTL_MS) {
-    sources = undefined;
-  }
-  if (!sources) {
-    try {
-      const extra = extraOf(conn);
-      const attempt = async (token: string) =>
-        httpRequest(new URL("/v1/alerts?limit=100", conn.baseUrl).toString(), {
-          headers: { authorization: `Bearer ${token}`, "user-agent": "crowdsec-homehub/1.0" },
-          timeoutMs: 10000,
-          maxBytes: 8 * 1024 * 1024,
-          insecureTls: extra.allowInsecureTls === true,
-        });
-      let res = await attempt(await machineToken(conn, creds));
-      if (res.status === 401) {
-        tokenCache.delete(conn.id);
-        res = await attempt(await machineToken(conn, creds));
-      }
-      if (res.status >= 400) return;
-      sources = normalizeAlertSources(JSON.parse(res.text || "[]") as unknown);
-      alertsCache.set(conn.id, { at: Date.now(), sources });
-    } catch {
-      return;
-    }
-  }
+async function applyGeoEnrichment(decisions: CrowdsecDecision[]): Promise<void> {
+  const cache = new Map<string, GeoInfo>();
   for (const d of decisions) {
-    const info = sources.get(d.value);
-    if (info) {
-      d.country = info.country;
-      d.asn = info.asn;
-      d.asName = info.asName;
+    const ip = decisionIpOf(d.value);
+    if (!ip) continue;
+    let info = cache.get(ip);
+    if (!info) {
+      info = await lookupGeo(ip);
+      cache.set(ip, info);
     }
+    if (info.country) d.country = info.country;
+    if (info.asn) d.asn = info.asn;
+    if (info.asName) d.asName = info.asName;
   }
 }
 

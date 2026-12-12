@@ -44,6 +44,12 @@ ENV NODE_ENV=production \
 
 # The sender is statically linked; only the CA bundle is needed at runtime.
 RUN apk add --no-cache ca-certificates
+
+# GeoLite2 databases for the CrowdSec widget's country/ASN columns, pinned to one
+# mirror commit (data: MaxMind GeoLite2, CC BY-SA 4.0). The lookup is offline at runtime.
+RUN mkdir -p /app/geoip && \
+    wget -q -O /app/geoip/GeoLite2-Country.mmdb "https://raw.githubusercontent.com/K-Faktor/GeoLite2.mmdb/fe22fbd2e9ae3216a3f671939d38d5e60f1a6085/GeoLite2-Country.mmdb" && \
+    wget -q -O /app/geoip/GeoLite2-ASN.mmdb "https://raw.githubusercontent.com/K-Faktor/GeoLite2.mmdb/fe22fbd2e9ae3216a3f671939d38d5e60f1a6085/GeoLite2-ASN.mmdb"
 COPY --from=notifications /homehub-shoutrrr /usr/local/bin/homehub-shoutrrr
 
 # The standalone output traces only what the server bundle actually imports.
