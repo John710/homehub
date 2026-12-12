@@ -271,6 +271,29 @@ interface CrowdsecData {
   deletedCount?: number;
 }
 
+interface GroupedDecision {
+  /** The group's representative row: its longest-running decision. */
+  rep: CrowdsecData["decisions"][number];
+  count: number;
+  ids: number[];
+}
+
+/** One row per distinct value: repeated addresses collapse into a single row + count badge. */
+function groupDecisionsByValue(list: CrowdsecData["decisions"]): GroupedDecision[] {
+  const byValue = new Map<string, GroupedDecision>();
+  for (const d of list) {
+    const existing = byValue.get(d.value);
+    if (!existing) {
+      byValue.set(d.value, { rep: d, count: 1, ids: d.id > 0 ? [d.id] : [] });
+      continue;
+    }
+    existing.count++;
+    if (d.id > 0) existing.ids.push(d.id);
+    if ((d.expiresAt ?? -1) > (existing.rep.expiresAt ?? -1)) existing.rep = d;
+  }
+  return [...byValue.values()];
+}
+
 interface DecisionRowProps {
   rowKey: string;
   decision: CrowdsecData["decisions"][number];
@@ -278,15 +301,17 @@ interface DecisionRowProps {
   countryLabel: string;
   /** Formatted remaining time, recomputed by the parent every second. */
   remainingLabel: string;
-  /** How many decisions share this value (the ×N badge right of the address). */
+  /** How many decisions share this value (the count badge right of the address). */
   ipCount: number;
+  groupIds: number[];
+  groupIdsKey: string;
   expanded: boolean;
   canUnban: boolean;
   busy: boolean;
   connectionId: string;
   locale: string;
   onToggle: (key: string) => void;
-  onUnban: (connectionId: string, decisionId: number, value: string) => void;
+  onUnbanAll: (connectionId: string, decisionIds: number[], value: string) => void;
 }
 
 /**
@@ -344,11 +369,9 @@ const DecisionRow = memo(
         >
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
-            {props.ipCount > 1 && (
-              <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
-                ×{props.ipCount}
-              </span>
-            )}
+            <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
+              {props.ipCount}
+            </span>
             <button
               type="button"
               aria-expanded={props.expanded}
@@ -364,12 +387,12 @@ const DecisionRow = memo(
           </div>
           {props.expanded && (
             <div className="flex items-center gap-2 pt-1 pl-1">
-              {props.canUnban && d.id > 0 ? (
+              {props.canUnban && props.groupIds.length > 0 ? (
                 <button
                   type="button"
                   className="btn btn-error btn-xs gap-1"
                   disabled={props.busy}
-                  onClick={() => props.onUnban(props.connectionId, d.id, d.value)}
+                  onClick={() => props.onUnbanAll(props.connectionId, props.groupIds, d.value)}
                 >
                   <ShieldOff className="size-3.5" />
                   {t("crowdsec.unbanLabel")}
@@ -398,6 +421,7 @@ const DecisionRow = memo(
     prev.countryLabel === next.countryLabel &&
     prev.remainingLabel === next.remainingLabel &&
     prev.ipCount === next.ipCount &&
+    prev.groupIdsKey === next.groupIdsKey &&
     prev.expanded === next.expanded &&
     prev.canUnban === next.canUnban &&
     prev.busy === next.busy &&
@@ -416,45 +440,30 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
   const { data, error, load } = useServiceData<CrowdsecData>(url, 30_000);
   const decisions = data?.decisions ?? [];
   const bans = decisions.filter((d) => d.type === "ban").length;
-  // Distinct source countries across the whole decision list (from the alert enrichment).
+  // Distinct source countries across the whole decision list (from the geo lookup).
   const countryCounts = new Map<string, number>();
   for (const d of decisions) {
     if (d.country) countryCounts.set(d.country, (countryCounts.get(d.country) ?? 0) + 1);
   }
   const countryRows = [...countryCounts.entries()].sort((a, b) => b[1] - a[1]);
-  // How many decisions share each value — shown as a badge right of a repeated IP.
-  const valueCounts = new Map<string, number>();
-  for (const d of decisions) {
-    valueCounts.set(d.value, (valueCounts.get(d.value) ?? 0) + 1);
-  }
+  // One row per address; the badge right of it carries how many bans sit on it.
+  const groupedDecisions = groupDecisionsByValue(decisions);
   const canUnban = data?.canUnban === true;
   const [unbanningId, setUnbanningId] = useState<number | null>(null);
   const [unbanError, setUnbanError] = useState<string | null>(null);
   // The IP/range check box under the counters.
   const [checkValue, setCheckValue] = useState("");
-  const [checking, setChecking] = useState(false);
   const [checkResults, setCheckResults] = useState<CrowdsecData["decisions"] | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
 
-  async function runCheck(event: React.FormEvent) {
+  // Partial-address search over the already-loaded list: even a single digit matches,
+  // where LAPI's own ip= filter demands a complete address and errors out otherwise.
+  function runCheck(event: React.FormEvent) {
     event.preventDefault();
-    const value = checkValue.trim();
-    if (!value || checking) return;
-    setChecking(true);
+    const query = checkValue.trim().toLowerCase();
+    if (!query) return;
     setCheckError(null);
-    try {
-      const res = await fetch(
-        `/api/crowdsec?connectionId=${encodeURIComponent(cfg.connectionId)}&check=${encodeURIComponent(value)}`,
-      );
-      const body = (await res.json()) as CrowdsecData & { message?: string };
-      if (!res.ok) throw new Error(body.message ?? "error");
-      setCheckResults(body.decisions ?? []);
-    } catch (err) {
-      setCheckResults(null);
-      setCheckError((err as Error).message);
-    } finally {
-      setChecking(false);
-    }
+    setCheckResults(decisions.filter((d) => d.value.toLowerCase().includes(query)));
   }
   // The row whose type pill was clicked (reveals the unban action).
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -495,32 +504,42 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
     return `${secs}s`;
   }
 
+  const groupedCheckResults = checkResults ? groupDecisionsByValue(checkResults) : null;
+
   // Still-running bans right now (the ticking clock drops them as they expire).
   const currentBans = decisions.filter(
     (d) => d.type === "ban" && (d.expiresAt === null || d.expiresAt > nowMs),
   ).length;
 
-  async function unban(connectionId: string, decisionId: number, value: string) {
-    if (unbanningId !== null) return;
+  /** Unbans every decision of one address (the grouped row's action). */
+  async function unbanAll(connectionId: string, decisionIds: number[], value: string) {
+    if (unbanningId !== null || decisionIds.length === 0) return;
     const ok = await confirm({
       title: t("crowdsec.unbanTitle"),
-      description: t("crowdsec.unbanConfirm", { value }),
+      description:
+        decisionIds.length > 1
+          ? t("crowdsec.unbanConfirmMany", { value, count: decisionIds.length })
+          : t("crowdsec.unbanConfirm", { value }),
       confirmLabel: t("crowdsec.unbanLabel"),
     });
     if (!ok) return;
-    setUnbanningId(decisionId);
+    setUnbanningId(decisionIds[0] ?? null);
     setUnbanError(null);
     try {
-      const res = await fetch("/api/crowdsec", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId, decisionId }),
-      });
-      const body = (await res.json()) as { message?: string };
-      if (!res.ok) throw new Error(body.message ?? "error");
+      for (const decisionId of decisionIds) {
+        const res = await fetch("/api/crowdsec", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ connectionId, decisionId }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        if (!res.ok) throw new Error(body.message ?? "error");
+      }
+      setSelectedKey(null);
       await load();
     } catch (err) {
       setUnbanError((err as Error).message);
+      await load();
     } finally {
       setUnbanningId(null);
     }
@@ -591,39 +610,55 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
         <button
           type="submit"
           className="btn btn-primary btn-sm shrink-0"
-          disabled={checking || !checkValue.trim()}
+          disabled={!checkValue.trim()}
         >
           {t("crowdsec.checkButton")}
         </button>
       </form>
       {checkError && <p className="px-1 text-error text-xs">{checkError}</p>}
-      {checkResults !== null &&
-        (checkResults.length === 0 ? (
+      {groupedCheckResults !== null &&
+        (groupedCheckResults.length === 0 ? (
           <p className="px-1 text-[11px] text-base-content/60">{t("crowdsec.checkEmpty")}</p>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {checkResults.slice(0, 5).map((d) => (
-              <li
-                key={`${d.id}-${d.value}-${d.type}`}
-                className="flex items-center gap-2 rounded-field bg-base-200/60 px-2 py-1 text-xs"
-              >
-                <span className="min-w-0 flex-1 truncate font-mono">{d.value}</span>
-                <span
-                  className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}
-                >
-                  {d.type || "—"}
-                </span>
-                <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-                  {d.expiresAt !== null ? formatRemaining(d.expiresAt - nowMs) : d.duration || "—"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="flex flex-col gap-1">
+              {groupedCheckResults.slice(0, 5).map((g) => {
+                const d = g.rep;
+                return (
+                  <li
+                    key={d.value}
+                    className="flex items-center gap-2 rounded-field bg-base-200/60 px-2 py-1 text-xs"
+                  >
+                    <span className="min-w-0 flex-1 truncate font-mono">{d.value}</span>
+                    <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
+                      {g.count}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}
+                    >
+                      {d.type || "—"}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
+                      {d.expiresAt !== null
+                        ? formatRemaining(d.expiresAt - nowMs)
+                        : d.duration || "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {groupedCheckResults.length > 5 && (
+              <p className="px-1 text-[11px] text-base-content/50">
+                {t("crowdsec.checkMore", { count: groupedCheckResults.length - 5 })}
+              </p>
+            )}
+          </>
         ))}
       {unbanError && <p className="px-1 text-error text-xs">{unbanError}</p>}
       <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-        {decisions.map((d) => {
-          const key = d.id > 0 ? String(d.id) : `${d.value}-${d.type}-${d.scope}-${d.origin}`;
+        {groupedDecisions.map((g) => {
+          const d = g.rep;
+          const key = d.value;
           return (
             <DecisionRow
               key={key}
@@ -633,14 +668,16 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
               remainingLabel={
                 d.expiresAt !== null ? formatRemaining(d.expiresAt - nowMs) : d.duration || "—"
               }
-              ipCount={valueCounts.get(d.value) ?? 1}
+              ipCount={g.count}
+              groupIds={g.ids}
+              groupIdsKey={g.ids.join(",")}
               expanded={selectedKey === key}
               canUnban={canUnban}
               busy={unbanningId !== null}
               connectionId={cfg.connectionId}
               locale={locale}
               onToggle={(k) => setSelectedKey((prev) => (prev === k ? null : k))}
-              onUnban={unban}
+              onUnbanAll={unbanAll}
             />
           );
         })}

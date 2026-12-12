@@ -1128,7 +1128,9 @@
     "checkPlaceholder": "IP or range, e.g. 1.2.3.4",
     "checkButton": "Check",
     "checkEmpty": "No active decisions found",
-    "checkClear": "Clear"
+    "checkClear": "Clear",
+    "checkMore": "…and {count} more",
+    "unbanConfirmMany": "All decisions for {value} will be lifted — {count} in total."
   },
   "databasus": {
     "noConnection": "Add a Databasus connection under Settings → Connections.",

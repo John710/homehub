@@ -1128,7 +1128,9 @@
     "checkPlaceholder": "IP или подсеть, например 1.2.3.4",
     "checkButton": "Проверить",
     "checkEmpty": "Действующих решений не найдено",
-    "checkClear": "Очистить"
+    "checkClear": "Очистить",
+    "checkMore": "…и ещё {count}",
+    "unbanConfirmMany": "Будут сняты все решения для {value} — всего {count}."
   },
   "databasus": {
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",

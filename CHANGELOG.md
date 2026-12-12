@@ -55,6 +55,10 @@ versions — [Semantic Versioning](https://semver.org/).
   carries no schedule) and the backup size; Zerobyte cards gained the size of their
   repository's latest snapshot. Both widgets now put the size right in the card title
   (`Name - 2.2 GB`).
+- **CrowdSec grouped by address, partial IP search**: the decision list renders one
+  row per address with a count badge for its bans (unban lifts them all at once), and
+  the IP check matches partial input (even a single digit) against the loaded list
+  instead of demanding a complete address from LAPI.
 - **CrowdSec countries, IP check and averages**: decision rows gain country/ASN from
   an offline GeoLite2 lookup baked into the image (alert sources covered only a
   handful of mostly-CAPI bans), shown as full country names in the hover details; the
