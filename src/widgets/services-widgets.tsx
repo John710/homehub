@@ -369,9 +369,11 @@ const DecisionRow = memo(
         >
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-sm">{d.value}</span>
-            <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
-              {props.ipCount}
-            </span>
+            {props.ipCount > 1 && (
+              <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
+                {props.ipCount}
+              </span>
+            )}
             <button
               type="button"
               aria-expanded={props.expanded}
@@ -630,9 +632,11 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
                     className="flex items-center gap-2 rounded-field bg-base-200/60 px-2 py-1 text-xs"
                   >
                     <span className="min-w-0 flex-1 truncate font-mono">{d.value}</span>
-                    <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
-                      {g.count}
-                    </span>
+                    {g.count > 1 && (
+                      <span className="shrink-0 rounded-full bg-base-content/10 px-1.5 py-0.5 font-medium text-[10px] text-base-content/70 tabular-nums">
+                        {g.count}
+                      </span>
+                    )}
                     <span
                       className={`shrink-0 rounded-full px-1.5 py-0.5 font-medium text-[10px] ${d.type === "ban" ? "bg-error/15 text-error" : "bg-warning/15 text-warning"}`}
                     >
