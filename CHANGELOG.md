@@ -5,6 +5,41 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.15] — 2026-12-12
+
+### Fixed
+
+- Keep connection credentials on their own origin across redirects and refuse cross-origin body forwarding.
+- Preserve ownership filters when reading MySQL update results.
+- Store uploads and avatars in the persistent data directory with every database dialect and honor DATA_DIR.
+- Pin TLS certificate probes to a checked IP and cache certificates separately by host and port.
+- Check sessions against the database on every request so revocation applies immediately, and hide expired sessions in the profile.
+- Track tomorrow and today birthday reminders separately so an advance reminder does not suppress the birthday itself.
+- Normalize fractional notification limits to integers instead of sending invalid LIMIT values to the database.
+- Reserve single-use invitations before account creation and consume them as soon as the account exists.
+- Send browser push and Shoutrrr notifications through checked, bounded network transports; reject blocked legacy push endpoints at delivery time.
+- Repair MySQL bootstrap defaults and oversized indexes, resume interrupted DDL migrations, install actual cascading foreign keys, and store container memory as 64-bit values on MySQL/PostgreSQL.
+- Allow multiple connections to the same provider at different base URLs and apply opted-in self-signed TLS settings to the generic proxy.
+- Reject backslash redirects and hide other users' page names in shared upload references.
+- Reconcile browser push subscriptions after account/key changes and unsubscribe on sign-out.
+- Normalize Home Assistant weather units and forecast dates, fetch sensor history in batches, scope entity alerts by connection, and reject failed OpenWrt RPC results.
+- Read all Immich search pages and allow failed photos to retry; inspect the running Docker image by ID and preserve immutable digest references.
+- Preserve Telegram multi-chat targets, bound notification state keys, keep all security events across timestamp boundaries, and scope backup notification latches by connection.
+- Preserve saved checklist ticks in the editor and duplicates, flush pending layouts on navigation/page hide with response checks, and retain start-page identity after renaming.
+- Serialize first-run setup and enforce a unique bootstrap account in the database; make start-page initialization and concurrent page naming idempotent and reserve the home slug.
+- Protect Docker log streaming with checked connection-time DNS, cancellation, outbound proxy and connection TLS settings; preserve UTF-8 characters across streamed chunks.
+- Reject untrusted browser origins on API mutations, require owned widget connections in background tasks and saved configs, validate Docker identifiers at every call, and serve only verified raster camera/Immich previews.
+- Normalize connection uniqueness conflicts to 409 and cap base URLs at the MySQL-compatible length of 191 characters.
+- Atomically deduplicate unread bell notifications, release their keys when read, serialize metric/image writes across processes, and recover concurrent watcher state inserts.
+- Report actual push delivery, invalidate 3x-ui sessions after credential changes, and reject malformed 3x-ui/HomeBro responses instead of recording healthy empty metrics.
+- Keep response widgets out of background uptime checks, batch layouts beyond 200 widgets, link image notifications to the correct host, and key certificate alerts by URL instead of list position.
+
+### Changed
+
+- Cache npm/Go downloads during Docker builds, stage the migration drivers' dependency closure before the application build, and compile the pinned notification sender from source.
+- Forward shutdown signals from the container entrypoint; enable Compose init, a shutdown grace period and no-new-privileges.
+- Exclude server-only Compose, local tooling and TypeScript build metadata from the Docker context; test the Go sender in CI and track its dependencies with Dependabot.
+
 ## [0.6.14] — 2026-12-12
 
 - **Profile notifications and active sessions, as in FinApp**: the push card now follows
