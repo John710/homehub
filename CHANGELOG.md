@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Group Home Assistant widget editor fields into one domain section, retaining their shared catalogue, entity filters, selection and captions.
+
 - Extract widget form serialization from the large editor without changing its configuration contract; cover legacy status URLs, Anchor references, host order, per-link status and checklist edits directly.
 
 - Share invitation lease orchestration with Familee and FinApp. Fence account creation before credentials/sessions, compensate stale fresh inserts without deleting referenced accounts, and retain token-bound consumption until safe finalization or guarded retry. Failure cleanup also covers OAuth callback paths.
