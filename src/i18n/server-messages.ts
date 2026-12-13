@@ -91,6 +91,7 @@ const CODE_KEYS: Record<string, string> = {
   INDEX_UNAVAILABLE: "indexUnavailable",
   CROWDSEC_LOGIN_FAILED: "crowdsecLoginFailed",
   SPEEDTEST_BUSY: "speedtestBusy",
+  GEOIP_INVALID: "geoipInvalid",
 };
 
 /**

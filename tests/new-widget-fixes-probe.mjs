@@ -42,7 +42,8 @@ const h = registerHooks({
     if (s === "@/lib/auth")
       source = 'export const auth={api:{async getSession(){return {user:{id:"owner"}}}}};';
     if (s === "@/lib/geoip")
-      source = 'export async function lookupGeo(){return {country:"",asn:"",asName:""}}';
+      source =
+        'export async function createGeoLookup(){return () => ({country:"",asn:"",asName:""})}';
     if (s === "@/lib/http")
       source = `export class HttpError extends Error{} export async function httpRequest(url,options={}){
   const f=globalThis.hhWidgetAudit;f.calls.push({url,...options});let data={};let headers=new Headers(),status=200;

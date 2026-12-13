@@ -37,6 +37,7 @@ yarn-error.log*
 
 # runtime data (SQLite, uploads)
 /data
+*.mmdb
 /tmp
 
 # vercel

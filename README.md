@@ -249,6 +249,8 @@ MIT.
 
 ## Development conventions
 
+CrowdSec geodata is optional and is not included in the image. Register with [IPinfo](https://ipinfo.io), open [Downloads](https://ipinfo.io/dashboard/downloads), choose **IPinfo Lite** and download `ipinfo_lite.mmdb`. Upload it when creating or editing the CrowdSec connection (up to 64 MiB). Each connection keeps its own file under the persistent data directory; it survives updates and is removed with the connection. Replace or remove it from the same form. No IPinfo token is stored. Without a readable file, decisions and unban actions still work without geodata. IP data by IPinfo.
+
 Conditional database state transitions use affected-row counts; ordinary row readbacks retain their ownership predicates. MySQL row readback is not an atomic `RETURNING` operation.
 
 Forwarded client addresses are used only with explicit `TRUSTED_PROXIES` IPs/CIDRs. Keep the origin accessible only through those proxies, which must overwrite or append the real sender to `X-Forwarded-For`; an arbitrary leftmost address is never trusted. Empty configuration ignores forwarded IPs.

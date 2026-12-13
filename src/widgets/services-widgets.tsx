@@ -316,10 +316,10 @@ const DecisionRow = memo(
         : []),
       ...(d.asn
         ? [
-            [t("crowdsec.fAsn"), `AS${d.asn}${d.asName ? ` · ${d.asName}` : ""}`] as [
-              string,
-              string,
-            ],
+            [
+              t("crowdsec.fAsn"),
+              `${d.asn.startsWith("AS") ? d.asn : `AS${d.asn}`}${d.asName ? ` · ${d.asName}` : ""}`,
+            ] as [string, string],
           ]
         : []),
       [t("crowdsec.fDuration"), d.duration],

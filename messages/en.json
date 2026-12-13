@@ -538,6 +538,22 @@
     "addConnectionHint": "Add a familee connection in “Settings → Connections”."
   },
   "connections": {
+    "geoip": {
+      "title": "IPinfo Lite database",
+      "optional": "Optional. Without a file, CrowdSec works without country and ASN details. Files survive application updates.",
+      "downloadBefore": "Register with IPinfo, open",
+      "downloadAfter": "and select IPinfo Lite by name. Download the MMDB file and upload ipinfo_lite.mmdb here. No IPinfo token is needed in HomeHub.",
+      "file": "Database file (.mmdb, up to 64 MiB)",
+      "fileInvalid": "Choose a .mmdb file no larger than {size} MiB.",
+      "selected": "Will be uploaded when the connection is saved: {name}",
+      "ready": "Database date: {date}; size: {size} MiB.",
+      "unreadable": "The stored file cannot be read. Replace or remove it; the widget still works without geodata.",
+      "missing": "No database uploaded.",
+      "loading": "Checking the uploaded database…",
+      "remove": "Remove database",
+      "retry": "Retry",
+      "failed": "Could not read or update the database. Try again."
+    },
     "title": "Connections",
     "subtitle": "Services the dashboard talks to. Secrets are encrypted (AES-256-GCM).",
     "empty": "No connections yet.",
@@ -1273,7 +1289,8 @@
     "notDocker": "Connection is not a Docker connection",
     "indexUnavailable": "Icon index is unavailable",
     "crowdsecLoginFailed": "The CrowdSec machine login was rejected — check the machine login and password in the connection",
-    "speedtestBusy": "Another speed measurement is already running. Try again shortly."
+    "speedtestBusy": "Another speed measurement is already running. Try again shortly.",
+    "geoipInvalid": "Upload a valid IPinfo Lite MMDB file with country and ASN data. This file is invalid or uses another database schema."
   },
   "notFound": {
     "message": "Page not found.",

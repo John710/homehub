@@ -9,6 +9,8 @@ import { auth } from "@/lib/auth";
 import { connectionUpdateSchema } from "@/lib/connections";
 import { buildCrowdsecSecret, parseCrowdsecSecret } from "@/lib/crowdsec";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { withDbLock } from "@/lib/db-lock";
+import { removeGeoDatabase } from "@/lib/geoip";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { safeJson } from "@/lib/tenant";
 
@@ -95,13 +97,16 @@ export async function DELETE(request: Request, { params }: RouteContext) {
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
   const { id } = await params;
-  const deleted = await deleteReturning(
-    integrationConnection,
-    integrationConnection.id,
-    id,
-    eq(integrationConnection.userId, session.user.id),
-  );
+  return withDbLock(`geoip:${id}`, async () => {
+    const deleted = await deleteReturning(
+      integrationConnection,
+      integrationConnection.id,
+      id,
+      eq(integrationConnection.userId, session.user.id),
+    );
 
-  if (!deleted) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
-  return NextResponse.json({ ok: true });
+    if (!deleted) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
+    if (deleted.providerId === "crowdsec") await removeGeoDatabase(id);
+    return NextResponse.json({ ok: true });
+  });
 }

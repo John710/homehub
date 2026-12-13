@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { GeoDatabaseField } from "@/components/connections/geo-database-field";
 import { HostIcon } from "@/components/host-icon";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
@@ -141,12 +142,14 @@ export function ConnectionsManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [geoFile, setGeoFile] = useState<File | null>(null);
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
   function onKindChange(kind: Kind) {
+    setGeoFile(null);
     setForm((prev) => ({
       ...prev,
       kind,
@@ -167,6 +170,7 @@ export function ConnectionsManager({
   }
 
   function onInfraProvider(providerId: string) {
+    setGeoFile(null);
     const provider = findInfraProvider(providerId);
     setForm((prev) => ({
       ...prev,
@@ -200,6 +204,7 @@ export function ConnectionsManager({
   }
 
   function reset() {
+    setGeoFile(null);
     setForm(EMPTY_FORM);
     setEditingId(null);
     setError(null);
@@ -257,6 +262,7 @@ export function ConnectionsManager({
     event.preventDefault();
     setError(null);
     setPending(true);
+    let savedId = editingId;
     try {
       if (editingId) {
         const res = await fetch(`/api/connections/${editingId}`, {
@@ -278,7 +284,6 @@ export function ConnectionsManager({
         if (!res.ok) throw new Error("request failed");
         const { connection } = (await res.json()) as { connection: ConnectionSummary };
         setConnections((prev) => prev.map((c) => (c.id === connection.id ? connection : c)));
-        reset();
       } else {
         const res = await fetch("/api/connections", {
           method: "POST",
@@ -301,8 +306,24 @@ export function ConnectionsManager({
         if (!res.ok) throw new Error("request failed");
         const { connection } = (await res.json()) as { connection: ConnectionSummary };
         setConnections((prev) => [...prev, connection]);
-        reset();
+        savedId = connection.id;
+        // If a file fails validation, retry against this saved connection instead
+        // of creating another connection or losing the selected file and form.
+        setEditingId(connection.id);
       }
+      if (geoFile && savedId && form.kind === "infra" && form.providerId === "crowdsec") {
+        const upload = await fetch(`/api/connections/${encodeURIComponent(savedId)}/geoip`, {
+          method: "PUT",
+          headers: { "content-type": "application/octet-stream" },
+          body: geoFile,
+        });
+        if (!upload.ok) {
+          const body = (await upload.json().catch(() => ({}))) as { message?: string };
+          setError(body.message ?? t("common.genericError"));
+          return;
+        }
+      }
+      reset();
     } catch {
       setError(t("common.genericError"));
     } finally {
@@ -623,6 +644,16 @@ export function ConnectionsManager({
         )}
 
         {error && <p className="text-error text-sm">{error}</p>}
+        {form.kind === "infra" && form.providerId === "crowdsec" && (
+          <GeoDatabaseField
+            key={editingId ?? "new"}
+            connectionId={editingId}
+            file={geoFile}
+            onFileChange={setGeoFile}
+            pending={pending}
+            onBusyChange={setPending}
+          />
+        )}
 
         <div className="flex justify-end gap-2">
           {editingId && (
@@ -678,6 +709,7 @@ export function ConnectionsManager({
                   className={ghostButtonClass}
                   onClick={() => {
                     setForm(formFromConnection(c));
+                    setGeoFile(null);
                     setEditingId(c.id);
                     setError(null);
                   }}

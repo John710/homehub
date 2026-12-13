@@ -14,7 +14,7 @@
 import type { integrationConnection } from "@/db/schema";
 import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { decryptSecret } from "@/lib/crypto";
-import { type GeoInfo, lookupGeo } from "@/lib/geoip";
+import { createGeoLookup, type GeoInfo } from "@/lib/geoip";
 import { httpRequest } from "@/lib/http";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -36,7 +36,7 @@ export interface CrowdsecDecision {
    * widget can tick the remaining time live between polls; null in the pure normalizer.
    */
   expiresAt: number | null;
-  /** Geo enrichment from the offline GeoLite2 lookup (empty when the address is unknown). */
+  /** Optional per-connection IPinfo Lite enrichment (empty when unavailable). */
   country: string;
   asn: string;
   asName: string;
@@ -196,7 +196,7 @@ export async function fetchCrowdsecDecisions(
   for (const d of decisions) {
     d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
   }
-  await applyGeoEnrichment(decisions);
+  await applyGeoEnrichment(decisions, conn.id);
   return { decisions, deletedCount };
 }
 
@@ -225,7 +225,7 @@ export async function fetchCrowdsecDecisionForValue(
   for (const d of decisions) {
     d.expiresAt = d.durationMs !== null ? now + d.durationMs : null;
   }
-  await applyGeoEnrichment(decisions);
+  await applyGeoEnrichment(decisions, conn.id);
   return decisions;
 }
 
@@ -234,18 +234,22 @@ export async function fetchCrowdsecDecisionForValue(
 const tokenCache = new Map<string, { token: string; at: number }>();
 const TOKEN_TTL_MS = 30 * 60_000;
 /**
- * Country/ASN per decision from the offline GeoLite2 databases (see geoip.ts).
+ * Country/ASN per decision from the connection's optional IPinfo Lite file.
  * Local alerts were tried first but cover only a handful of the (mostly CAPI) bans,
  * so the countries summary and hover details now come from the local lookup instead.
  */
-async function applyGeoEnrichment(decisions: CrowdsecDecision[]): Promise<void> {
+async function applyGeoEnrichment(
+  decisions: CrowdsecDecision[],
+  connectionId: string,
+): Promise<void> {
+  const lookup = await createGeoLookup(connectionId);
   const cache = new Map<string, GeoInfo>();
   for (const d of decisions) {
     const ip = decisionIpOf(d.value);
     if (!ip) continue;
     let info = cache.get(ip);
     if (!info) {
-      info = await lookupGeo(ip);
+      info = lookup(ip);
       cache.set(ip, info);
     }
     if (info.country) d.country = info.country;

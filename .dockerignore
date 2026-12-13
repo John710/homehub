@@ -3,6 +3,8 @@ node_modules
 .git
 .github
 data
+*.mmdb
+**/*.mmdb
 tests
 docs
 *.md
