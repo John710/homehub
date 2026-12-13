@@ -5,6 +5,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Remove the unused settings get/set helper after checking its import graph; existing stored settings and migrations remain intact.
+
+- Share strict environment parsers and baseline response headers; normalize optional OIDC settings and validate the internal port before startup side effects while preserving domain CSP and data formats.
+
 - Remove bundled GeoLite2 databases and downloads from the image. CrowdSec connections accept an optional operator-uploaded IPinfo Lite MMDB, stored separately per connection in the data volume. Validate schema and size, replace atomically, refresh readers, show database status/date, and remove files with their connection; decisions still work without geodata. Upload failures retain the saved connection and selected file for retry.
 
 - Keep dropdown Escape handling inside its owning overlay scope, including nested dialogs and palettes; background menus cannot outrank a newly opened sibling modal. Tooltips also follow deeper overlay levels.

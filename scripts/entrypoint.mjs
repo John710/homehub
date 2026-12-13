@@ -13,6 +13,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { parsePositiveInteger } from "../src/lib/env-parsers.mjs";
+
+// Validate before generating secrets, migrating a database or starting Next's standalone server.
+process.env.PORT = String(parsePositiveInteger(process.env.PORT, 3000, "PORT", 65535));
 
 const databaseUrl = process.env.DATABASE_URL ?? "file:./data/homehub.db";
 const isSqlite = !/^(postgres|postgresql|mysql):\/\//.test(databaseUrl);

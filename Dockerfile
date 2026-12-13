@@ -58,6 +58,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/messages ./messages
 COPY --from=build /app/scripts ./scripts
+COPY --from=build /app/src/lib/env-parsers.mjs ./src/lib/env-parsers.mjs
 COPY --from=build /app/drizzle ./drizzle
 COPY --from=build /app/drizzle-pg ./drizzle-pg
 COPY --from=build /app/drizzle-mysql ./drizzle-mysql

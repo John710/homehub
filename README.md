@@ -249,6 +249,8 @@ MIT.
 
 ## Development conventions
 
+Environment numbers are whole decimal integers: blank values use their documented defaults, and invalid, zero, negative or out-of-range values are refused without logging them. The container validates and normalizes its internal `PORT` (1–65535) before generating secrets, migrating or starting the server. Optional OIDC settings are trimmed; issuer/client ID/client secret must be supplied together, with an HTTP(S) issuer. Signing and encryption secret bytes are not normalized. Web responses use the shared nosniff/frame/referrer/permissions baseline; domain CSP and route exceptions remain explicit.
+
 CrowdSec geodata is optional and is not included in the image. Register with [IPinfo](https://ipinfo.io), open [Downloads](https://ipinfo.io/dashboard/downloads), choose **IPinfo Lite** and download `ipinfo_lite.mmdb`. Upload it when creating or editing the CrowdSec connection (up to 64 MiB). Each connection keeps its own file under the persistent data directory; it survives updates and is removed with the connection. Replace or remove it from the same form. No IPinfo token is stored. Without a readable file, decisions and unban actions still work without geodata. IP data by IPinfo.
 
 Dropdowns inherit their overlay keyboard scope: Escape closes an open menu before its dialog or palette, while a newly opened modal keeps priority over background menus.

@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { suiteSecurityHeaders } from "./src/lib/security-headers.mjs";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -27,6 +28,10 @@ const nextConfig: NextConfig = {
   // Standalone output: the runtime image ships only the traced server bundle
   // (like Familee), not the whole source tree and dev dependencies.
   output: "standalone",
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/(.*)", headers: suiteSecurityHeaders() }];
+  },
   // better-sqlite3 is a native module and must not be bundled into the server bundle.
   serverExternalPackages: ["better-sqlite3"],
   env: {
