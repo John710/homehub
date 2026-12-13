@@ -274,3 +274,5 @@ CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a
 CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a reset or a sample older than 60 seconds uses a 150 ms window; recent samples use their counter delta. Concurrent callers share one measurement.
 
 Widget editor serialization lives in a DOM-independent module; opening and saving preserves service references, host selections and per-row options. Home Assistant fields have a dedicated shared section for all five widget arrangements.
+
+Account-security notification watchers are isolated from infrastructure polling; their watermark regressions exercise the normal module API.

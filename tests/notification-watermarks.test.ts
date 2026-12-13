@@ -20,7 +20,10 @@ it("keeps all new users and login fingerprints across inclusive timestamp bounda
   const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
       let source: string | undefined;
-      if (specifier === "@/db")
+      if (
+        specifier === "@/db" ||
+        (specifier === "./index" && context.parentURL?.endsWith("/db/helpers.ts"))
+      )
         source = `${fixtureSource} export const db=fixture.db; export const dialect="sqlite";`;
       if (specifier === "@/lib/notify")
         source = `${fixtureSource} export async function notifyUser(id,input){fixture.delivered.push(input.dedupeKey);}`;
@@ -28,18 +31,12 @@ it("keeps all new users and login fingerprints across inclusive timestamp bounda
         return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
       return nextResolve(specifier, context);
     },
-    load(url, context, nextLoad) {
-      const result = nextLoad(url, context);
-      if (url.endsWith("/lib/notify-sources.ts"))
-        return { ...result, source: `${result.source}\nexport {watchNewUsers,watchNewLogins};` };
-      return result;
-    },
   });
   try {
-    const watchers = (await import("@/lib/notify-sources")) as unknown as {
-      watchNewUsers(): Promise<void>;
-      watchNewLogins(): Promise<void>;
-    };
+    const { createSecurityWatchers } = await import("@/lib/notify-security");
+    const watchers = createSecurityWatchers(async (input) => {
+      fixture.delivered.push(input.dedupeKey ?? "");
+    });
     const { setNotifyState } = await import("@/lib/notify-state");
     const at = Math.floor(Date.now() / 1000) * 1000;
     const addUser = (id: string, createdAt: Date) =>

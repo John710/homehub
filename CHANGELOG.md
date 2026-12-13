@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Separate account-security notification watchers from infrastructure polling and remove test-time source export injection for their watermark regressions.
+
 - Group Home Assistant widget editor fields into one domain section, retaining their shared catalogue, entity filters, selection and captions.
 
 - Extract widget form serialization from the large editor without changing its configuration contract; cover legacy status URLs, Anchor references, host order, per-link status and checklist edits directly.
