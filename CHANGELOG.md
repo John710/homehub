@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share versioned AES-256-GCM encryption with legacy readers and an explicit, read-only-by-default transactional secret migration CLI; preserve existing encryption keys and caller contracts.
+
 - Share invitation lease orchestration with Familee and FinApp. Fence account creation before credentials/sessions, compensate stale fresh inserts without deleting referenced accounts, and retain token-bound consumption until safe finalization or guarded retry. Failure cleanup also covers OAuth callback paths.
 
 - Share CPU sampling with the suite: use a fresh 150 ms window on first, stale or reset reads, coalesce concurrent measurements, and cover both actual metrics readers with identical contract fixtures.

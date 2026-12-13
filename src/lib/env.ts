@@ -16,6 +16,8 @@ const envSchema = z.object({
   TRUSTED_PROXIES: z.string().default(""),
   DATABASE_URL: z.string().default("file:./data/homehub.db"),
   DATA_DIR: optionalString,
+  // Preserve the existing raw base64 key. Validation belongs to the crypto adapter.
+  APP_ENCRYPTION_KEY: z.string().optional(),
   // Without a value the app must not start: a default would mean
   // a publicly known session signing secret in production.
   AUTH_SECRET: z
