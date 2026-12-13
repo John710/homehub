@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
+import { createCpuSampler } from "./cpu-sampler.mjs";
 
 /**
  * HomeHub — host system metrics.
@@ -47,8 +48,6 @@ const REAL_FILESYSTEMS = new Set([
 /** Mount points that are system noise on a home dashboard. */
 const SKIP_MOUNTS = ["/boot", "/sys", "/proc", "/dev", "/run", "/snap"];
 
-let prevCpu: { idle: number; total: number } | null = null;
-
 function readCpu(): { idle: number; total: number } {
   const line = fs.readFileSync("/proc/stat", "utf8").split("\n")[0] ?? "";
   const parts = line.trim().split(/\s+/).slice(1).map(Number);
@@ -70,6 +69,8 @@ function readMem(): { total: number; used: number } {
   const available = kb("MemAvailable");
   return { total, used: Math.max(0, total - available) };
 }
+
+const sampleCpu = createCpuSampler(readCpu);
 
 function percent(used: number, total: number): number {
   return total > 0 ? Math.round((used / total) * 1000) / 10 : 0;
@@ -243,16 +244,10 @@ function readTemp(): number | null {
   return null;
 }
 
-export function readSystemMetrics(): SystemMetrics {
+export async function readSystemMetrics(): Promise<SystemMetrics> {
   let cpuPercent = 0;
   try {
-    const now = readCpu();
-    if (prevCpu && now.total > prevCpu.total) {
-      const dTotal = now.total - prevCpu.total;
-      const dIdle = now.idle - prevCpu.idle;
-      cpuPercent = Math.max(0, Math.min(100, (1 - dIdle / dTotal) * 100));
-    }
-    prevCpu = now;
+    cpuPercent = await sampleCpu();
   } catch {
     cpuPercent = 0;
   }

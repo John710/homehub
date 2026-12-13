@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share CPU sampling with the suite: use a fresh 150 ms window on first, stale or reset reads, coalesce concurrent measurements, and cover both actual metrics readers with identical contract fixtures.
+
 - Remove the unused settings get/set helper after checking its import graph; existing stored settings and migrations remain intact.
 
 - Share strict environment parsers and baseline response headers; normalize optional OIDC settings and validate the internal port before startup side effects while preserving domain CSP and data formats.

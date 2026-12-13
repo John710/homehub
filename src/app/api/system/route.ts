@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const metrics = readSystemMetrics();
+  const metrics = await readSystemMetrics();
   await recordSystemStat("", {
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,

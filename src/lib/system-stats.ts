@@ -91,7 +91,7 @@ export async function loadSystemHistory(connectionId = ""): Promise<SystemPoint[
 
 /** Background-captures the local host's metrics for history. */
 export async function sampleSystemStat(): Promise<void> {
-  const metrics = readSystemMetrics();
+  const metrics = await readSystemMetrics();
   await recordSystemStat("", {
     cpuPercent: metrics.cpuPercent,
     memPercent: metrics.memPercent,
