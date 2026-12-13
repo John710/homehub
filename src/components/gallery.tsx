@@ -11,8 +11,10 @@
 import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Tooltip } from "@/components/tooltip";
 import { useBodyScrollLock, useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
+import { OverlayLayerContext, UI_LAYERS, useOverlayLayer } from "@/lib/ui-layers";
 
 export interface GalleryItem {
   id: string;
@@ -135,9 +137,10 @@ function Viewer({
   const current = items[index];
 
   // The viewer is mounted only while it is open, so the keyboard stays inside it the whole time.
-  useFocusTrap(boxRef, true);
+  const scope = useOverlayLayer(true, UI_LAYERS.dialog);
+  useFocusTrap(boxRef, true, scope.level, scope);
   useBodyScrollLock(true);
-  useEscapeLayer(true, onClose);
+  useEscapeLayer(true, onClose, scope.level, scope);
 
   const previous = () => onIndex((index - 1 + total) % total);
   const next = () => onIndex((index + 1) % total);
@@ -154,107 +157,111 @@ function Viewer({
     };
   }, [index, total, onIndex]);
 
-  if (!current) return null;
+  if (!current || typeof document === "undefined") return null;
 
-  return (
-    <div
-      ref={boxRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("gallery.title")}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-      onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)}
-      onTouchEnd={(event) => {
-        const end = event.changedTouches[0]?.clientX;
-        if (touchStart === null || end === undefined) return;
-        const delta = end - touchStart;
-        if (delta > SWIPE_PIXELS) previous();
-        if (delta < -SWIPE_PIXELS) next();
-        setTouchStart(null);
-      }}
-    >
-      {/* The dark background is a button, so a click on it closes the viewer from the keyboard too. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={t("common.close")}
-        className="absolute inset-0 cursor-default"
-        onClick={onClose}
-      />
-      <div className="relative flex max-h-full max-w-full flex-col items-center gap-3">
-        {/* biome-ignore lint/performance/noImgElement: our own route serves the image */}
-        <img
-          key={current.id}
-          src={current.url}
-          alt={current.label ?? ""}
-          className="rounded-box max-h-[70dvh] max-w-[80vw] bg-white/5 object-contain p-3"
-        />
-        <div className="flex flex-col items-center gap-1 text-sm text-white/90">
-          <span>{t("gallery.counter", { current: index + 1, total })}</span>
-          {current.label && <p className="text-white/80">{current.label}</p>}
-          {current.meta && <p className="text-xs text-white/60">{current.meta}</p>}
-          {current.inUse && (
-            <p className="text-warning text-xs">
-              {t("gallery.inUse")}
-              {current.usedBy?.length ? `: ${current.usedBy.join(", ")}` : ""}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {onSelect && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                onSelect(current);
-                onClose();
-              }}
-            >
-              {t("common.select")}
-            </button>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost text-error"
-              disabled={current.inUse}
-              onClick={() => onDelete(current)}
-            >
-              <Trash2 className="size-4" />
-              {t("common.delete")}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <button
-        type="button"
-        className="btn btn-circle btn-ghost absolute top-4 right-4 text-white"
-        aria-label={t("common.close")}
-        onClick={onClose}
+  return createPortal(
+    <OverlayLayerContext.Provider value={scope}>
+      <div
+        style={{ zIndex: scope.level }}
+        ref={boxRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("gallery.title")}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+        onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)}
+        onTouchEnd={(event) => {
+          const end = event.changedTouches[0]?.clientX;
+          if (touchStart === null || end === undefined) return;
+          const delta = end - touchStart;
+          if (delta > SWIPE_PIXELS) previous();
+          if (delta < -SWIPE_PIXELS) next();
+          setTouchStart(null);
+        }}
       >
-        <X className="size-6" />
-      </button>
-      {total > 1 && (
-        <>
-          <button
-            type="button"
-            className="btn btn-circle btn-ghost absolute top-1/2 left-3 -translate-y-1/2 text-white"
-            aria-label={t("common.previous")}
-            onClick={previous}
-          >
-            <ChevronLeft className="size-8" />
-          </button>
-          <button
-            type="button"
-            className="btn btn-circle btn-ghost absolute top-1/2 right-3 -translate-y-1/2 text-white"
-            aria-label={t("common.next")}
-            onClick={next}
-          >
-            <ChevronRight className="size-8" />
-          </button>
-        </>
-      )}
-    </div>
+        {/* The dark background is a button, so a click on it closes the viewer from the keyboard too. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t("common.close")}
+          className="absolute inset-0 cursor-default"
+          onClick={onClose}
+        />
+        <div className="relative flex max-h-full max-w-full flex-col items-center gap-3">
+          {/* biome-ignore lint/performance/noImgElement: our own route serves the image */}
+          <img
+            key={current.id}
+            src={current.url}
+            alt={current.label ?? ""}
+            className="rounded-box max-h-[70dvh] max-w-[80vw] bg-white/5 object-contain p-3"
+          />
+          <div className="flex flex-col items-center gap-1 text-sm text-white/90">
+            <span>{t("gallery.counter", { current: index + 1, total })}</span>
+            {current.label && <p className="text-white/80">{current.label}</p>}
+            {current.meta && <p className="text-xs text-white/60">{current.meta}</p>}
+            {current.inUse && (
+              <p className="text-warning text-xs">
+                {t("gallery.inUse")}
+                {current.usedBy?.length ? `: ${current.usedBy.join(", ")}` : ""}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {onSelect && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  onSelect(current);
+                  onClose();
+                }}
+              >
+                {t("common.select")}
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost text-error"
+                disabled={current.inUse}
+                onClick={() => onDelete(current)}
+              >
+                <Trash2 className="size-4" />
+                {t("common.delete")}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-circle btn-ghost absolute top-4 right-4 text-white"
+          aria-label={t("common.close")}
+          onClick={onClose}
+        >
+          <X className="size-6" />
+        </button>
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              className="btn btn-circle btn-ghost absolute top-1/2 left-3 -translate-y-1/2 text-white"
+              aria-label={t("common.previous")}
+              onClick={previous}
+            >
+              <ChevronLeft className="size-8" />
+            </button>
+            <button
+              type="button"
+              className="btn btn-circle btn-ghost absolute top-1/2 right-3 -translate-y-1/2 text-white"
+              aria-label={t("common.next")}
+              onClick={next}
+            >
+              <ChevronRight className="size-8" />
+            </button>
+          </>
+        )}
+      </div>
+    </OverlayLayerContext.Provider>,
+    document.body,
   );
 }

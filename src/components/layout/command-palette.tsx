@@ -57,7 +57,7 @@ import {
   selectedItem,
 } from "@/lib/palette";
 import { matchesQuery } from "@/lib/search";
-import { UI_LAYERS } from "@/lib/ui-layers";
+import { OverlayLayerContext, UI_LAYERS, useOverlayLayer } from "@/lib/ui-layers";
 
 /** Window event from the header button; the dialog listens for it. */
 export const OPEN_PALETTE_EVENT = "homehub:open-palette";
@@ -199,7 +199,8 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
 
-  useFocusTrap(boxRef, open, UI_LAYERS.palette);
+  const scope = useOverlayLayer(open, UI_LAYERS.palette);
+  useFocusTrap(boxRef, open, scope.level, scope);
   useBodyScrollLock(open);
 
   // Ctrl+K and Cmd+K open and close the dialog from anywhere; the header button dispatches the event.
@@ -234,7 +235,7 @@ export function CommandPalette() {
     inputRef.current?.focus();
   }, [open]);
 
-  useEscapeLayer(open, () => setOpen(false), UI_LAYERS.palette);
+  useEscapeLayer(open, () => setOpen(false), scope.level, scope);
 
   const trimmed = query.trim().toLowerCase();
 
@@ -413,102 +414,104 @@ export function CommandPalette() {
   // The dialog renders into <body>: the header has backdrop-blur, and a filter on an ancestor makes it
   // the containing block for position: fixed — inside the header the dialog would be a strip as tall as the header.
   return createPortal(
-    <div
-      style={{ zIndex: UI_LAYERS.palette }}
-      className="fixed inset-0 flex items-start justify-center bg-black/40 p-4 pt-[10vh]"
-    >
-      {/* The dark backdrop is a button, so clicking it closes the dialog, including from the keyboard. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={t("title")}
-        className="absolute inset-0 cursor-default"
-        onClick={() => setOpen(false)}
-      />
+    <OverlayLayerContext.Provider value={scope}>
       <div
-        ref={boxRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("title")}
-        className="card card-border relative w-full max-w-lg gap-0 bg-base-100 p-0 shadow-xl"
+        style={{ zIndex: scope.level }}
+        className="fixed inset-0 flex items-start justify-center bg-black/40 p-4 pt-[10vh]"
       >
-        <div className="flex items-center gap-3 border-base-300 border-b px-4 py-3">
-          {loading ? (
-            <span className="loading loading-spinner loading-xs shrink-0" aria-hidden="true" />
-          ) : (
-            <Search className="size-4 shrink-0 text-base-content/60" aria-hidden="true" />
-          )}
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setIndex(0);
-            }}
-            onKeyDown={onFieldKey}
-            placeholder={t("placeholder")}
-            aria-label={t("placeholder")}
-            autoComplete="off"
-            className="w-full bg-transparent outline-none"
-          />
-        </div>
+        {/* The dark backdrop is a button, so clicking it closes the dialog, including from the keyboard. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={t("title")}
+          className="absolute inset-0 cursor-default"
+          onClick={() => setOpen(false)}
+        />
+        <div
+          ref={boxRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("title")}
+          className="card card-border relative w-full max-w-lg gap-0 bg-base-100 p-0 shadow-xl"
+        >
+          <div className="flex items-center gap-3 border-base-300 border-b px-4 py-3">
+            {loading ? (
+              <span className="loading loading-spinner loading-xs shrink-0" aria-hidden="true" />
+            ) : (
+              <Search className="size-4 shrink-0 text-base-content/60" aria-hidden="true" />
+            )}
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setIndex(0);
+              }}
+              onKeyDown={onFieldKey}
+              placeholder={t("placeholder")}
+              aria-label={t("placeholder")}
+              autoComplete="off"
+              className="w-full bg-transparent outline-none"
+            />
+          </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2">
-          {nothingFound && (
-            <p className="px-3 py-6 text-center text-base-content/60 text-sm">{t("empty")}</p>
-          )}
+          <div className="max-h-[60vh] overflow-y-auto p-2">
+            {nothingFound && (
+              <p className="px-3 py-6 text-center text-base-content/60 text-sm">{t("empty")}</p>
+            )}
 
-          {trimmed === "" && (
-            <p className="px-3 pt-2 pb-1 text-base-content/60 text-xs">{t("hint")}</p>
-          )}
+            {trimmed === "" && (
+              <p className="px-3 pt-2 pb-1 text-base-content/60 text-xs">{t("hint")}</p>
+            )}
 
-          {sections.map((section) => (
-            <div key={section.key} className="flex flex-col">
-              <p className="px-3 pt-2 pb-1 font-medium text-[10px] text-base-content/45 uppercase tracking-wide">
-                {section.label}
-              </p>
-              <ul className="flex flex-col">
-                {section.items.map((item) => {
-                  const flatIndex = flat.findIndex((one) => one.key === item.key);
-                  const isSelected = selected?.key === item.key;
-                  return (
-                    <li key={item.key}>
-                      <button
-                        type="button"
-                        onMouseEnter={() => setIndex(flatIndex)}
-                        onClick={() => activate(item)}
-                        className={`flex w-full items-center gap-2.5 rounded-field px-3 py-2 text-left ${
-                          isSelected ? "bg-base-200" : ""
-                        }`}
-                      >
-                        <span className="shrink-0 text-base-content/50">{itemIcon(item)}</span>
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate font-medium text-sm">
-                            {highlight(item.label)}
-                          </span>
-                          {item.sublabel && (
-                            <span className="truncate text-base-content/50 text-xs">
-                              {item.sublabel}
+            {sections.map((section) => (
+              <div key={section.key} className="flex flex-col">
+                <p className="px-3 pt-2 pb-1 font-medium text-[10px] text-base-content/45 uppercase tracking-wide">
+                  {section.label}
+                </p>
+                <ul className="flex flex-col">
+                  {section.items.map((item) => {
+                    const flatIndex = flat.findIndex((one) => one.key === item.key);
+                    const isSelected = selected?.key === item.key;
+                    return (
+                      <li key={item.key}>
+                        <button
+                          type="button"
+                          onMouseEnter={() => setIndex(flatIndex)}
+                          onClick={() => activate(item)}
+                          className={`flex w-full items-center gap-2.5 rounded-field px-3 py-2 text-left ${
+                            isSelected ? "bg-base-200" : ""
+                          }`}
+                        >
+                          <span className="shrink-0 text-base-content/50">{itemIcon(item)}</span>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate font-medium text-sm">
+                              {highlight(item.label)}
                             </span>
+                            {item.sublabel && (
+                              <span className="truncate text-base-content/50 text-xs">
+                                {item.sublabel}
+                              </span>
+                            )}
+                          </span>
+                          {item.action === "external" && (
+                            <ArrowUpRight className="size-3.5 shrink-0 text-base-content/35" />
                           )}
-                        </span>
-                        {item.action === "external" && (
-                          <ArrowUpRight className="size-3.5 shrink-0 text-base-content/35" />
-                        )}
-                        {item.action === "copy" && (
-                          <Copy className="size-3.5 shrink-0 text-base-content/35" />
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+                          {item.action === "copy" && (
+                            <Copy className="size-3.5 shrink-0 text-base-content/35" />
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </div>,
+    </OverlayLayerContext.Provider>,
     document.body,
   );
 }

@@ -251,6 +251,8 @@ MIT.
 
 CrowdSec geodata is optional and is not included in the image. Register with [IPinfo](https://ipinfo.io), open [Downloads](https://ipinfo.io/dashboard/downloads), choose **IPinfo Lite** and download `ipinfo_lite.mmdb`. Upload it when creating or editing the CrowdSec connection (up to 64 MiB). Each connection keeps its own file under the persistent data directory; it survives updates and is removed with the connection. Replace or remove it from the same form. No IPinfo token is stored. Without a readable file, decisions and unban actions still work without geodata. IP data by IPinfo.
 
+Dropdowns inherit their overlay keyboard scope: Escape closes an open menu before its dialog or palette, while a newly opened modal keeps priority over background menus.
+
 Modal dialogs, tooltips, dropdown keyboard handling and confirmation queues use the same suite core. Dialogs keep focus and page scroll locked across nested windows; confirmations are answered in order and pending requests resolve as cancelled on teardown.
 
 Conditional database state transitions use affected-row counts; ordinary row readbacks retain their ownership predicates. MySQL row readback is not an atomic `RETURNING` operation.

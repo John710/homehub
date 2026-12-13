@@ -18,7 +18,7 @@ import {
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
-import { UI_LAYERS } from "@/lib/ui-layers";
+import { OverlayLayerContext, UI_LAYERS, useOverlayLayer } from "@/lib/ui-layers";
 import { UPTIME_METHODS } from "@/lib/uptime";
 import {
   defaultWidgetConfig,
@@ -84,8 +84,9 @@ export function WidgetEditor({
   const [mounted, setMounted] = useState(false);
   const boxRef = useRef<HTMLFormElement>(null);
   useBodyScrollLock(true);
-  useFocusTrap(boxRef, mounted);
-  useEscapeLayer(mounted, () => void requestClose());
+  const scope = useOverlayLayer(mounted, UI_LAYERS.dialog);
+  useFocusTrap(boxRef, mounted, scope.level, scope);
+  useEscapeLayer(mounted, () => void requestClose(), scope.level, scope);
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -129,43 +130,45 @@ export function WidgetEditor({
 
   if (!mounted) return null;
   return createPortal(
-    // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
-    <div
-      className="hh-editor-backdrop widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
-      style={{ zIndex: UI_LAYERS.dialog }}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) void requestClose();
-      }}
-    >
-      <form
-        ref={boxRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("builder.edit")}
-        onSubmit={save}
-        className={`relative flex max-h-[85vh] w-full flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg ${effectiveType === "note" ? "max-w-xl" : "max-w-md"}`}
+    <OverlayLayerContext.Provider value={scope}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog */}
+      <div
+        className="hh-editor-backdrop widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+        style={{ zIndex: scope.level }}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) void requestClose();
+        }}
       >
-        <button
-          type="button"
-          aria-label={t("common.close")}
-          className="btn btn-circle btn-error btn-sm absolute top-3 right-3 z-10 shadow-md"
-          onClick={() => void requestClose()}
+        <form
+          ref={boxRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("builder.edit")}
+          onSubmit={save}
+          className={`relative flex max-h-[85vh] w-full flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg ${effectiveType === "note" ? "max-w-xl" : "max-w-md"}`}
         >
-          <X className="size-4" />
-        </button>
-        <h2 className="pr-10 font-semibold text-base">{t("builder.edit")}</h2>
-        <Fields type={effectiveType} form={form} set={set} connections={connections} />
-        {error && <p className="text-error text-sm">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" className={ghostButtonClass} onClick={() => void requestClose()}>
-            {t("builder.cancel")}
+          <button
+            type="button"
+            aria-label={t("common.close")}
+            className="btn btn-circle btn-error btn-sm absolute top-3 right-3 z-10 shadow-md"
+            onClick={() => void requestClose()}
+          >
+            <X className="size-4" />
           </button>
-          <button type="submit" className={buttonClass} disabled={pending}>
-            {t("builder.save")}
-          </button>
-        </div>
-      </form>
-    </div>,
+          <h2 className="pr-10 font-semibold text-base">{t("builder.edit")}</h2>
+          <Fields type={effectiveType} form={form} set={set} connections={connections} />
+          {error && <p className="text-error text-sm">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={ghostButtonClass} onClick={() => void requestClose()}>
+              {t("builder.cancel")}
+            </button>
+            <button type="submit" className={buttonClass} disabled={pending}>
+              {t("builder.save")}
+            </button>
+          </div>
+        </form>
+      </div>
+    </OverlayLayerContext.Provider>,
     document.body,
   );
 }
