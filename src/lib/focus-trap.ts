@@ -1,106 +1,152 @@
 "use client";
 
-/**
- * HomeHub — keeping the keyboard inside a dialog above the page.
- *
- * The dialog is modal, but the page below it stays in the document: Tab on the dialog's last button
- * would move focus to a link of the invisible page, and the next Enter would act on the page, not
- * on the dialog. The hook listens for Tab while the dialog is open and wraps focus: after the last
- * control to the first, after the first to the last. Escape is left to the dialog, which knows
- * what "close" means; the dialog registers it through `useEscapeLayer`, so with several
- * layers (a palette over another dialog) one key press closes only the top one.
- *
- * The caller keeps the ref of the box with the controls (not the dimmed backdrop).
- */
-
+/** Shared suite keyboard layers, focus restoration and reference-counted body locks. */
 import { type RefObject, useEffect, useRef } from "react";
+import { UI_LAYERS } from "@/lib/ui-layers";
 
-/** Layers listening for Escape; the last opened one is at the end. */
-const escapeLayers: symbol[] = [];
+type EscapeLayer = { token: symbol; level: number };
+const escapeLayers: EscapeLayer[] = [];
+type Trap = { root: HTMLElement; previous: HTMLElement | null; level: number };
+const traps: Trap[] = [];
+function top<T extends { level: number }>(layers: T[]): T | undefined {
+  return layers.reduce<T | undefined>(
+    (current, next) => (!current || next.level >= current.level ? next : current),
+    undefined,
+  );
+}
+const scrollLocks = new WeakMap<Document, { count: number; previous: string }>();
 
-/**
- * While `open`, Escape calls `onEscape` — but only if this is the top registered layer.
- * The handler may change on every render; the layer keeps its place in the stack.
- */
-export function useEscapeLayer(open: boolean, onEscape: () => void): void {
+export function useEscapeLayer(
+  open: boolean,
+  onEscape: () => void,
+  level: number = UI_LAYERS.dialog,
+): void {
   const latest = useRef(onEscape);
   useEffect(() => {
     latest.current = onEscape;
   }, [onEscape]);
-
   useEffect(() => {
     if (!open) return;
-
-    const layer = Symbol("escape-layer");
+    const layer = { token: Symbol("escape-layer"), level };
     escapeLayers.push(layer);
-
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (escapeLayers[escapeLayers.length - 1] !== layer) return;
+      if (event.key !== "Escape" || event.defaultPrevented || top(escapeLayers) !== layer) return;
+      event.preventDefault();
       latest.current();
     };
-
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      const at = escapeLayers.indexOf(layer);
-      if (at !== -1) escapeLayers.splice(at, 1);
+      const index = escapeLayers.indexOf(layer);
+      if (index >= 0) escapeLayers.splice(index, 1);
+    };
+  }, [open, level]);
+}
+
+export function useBodyScrollLock(open: boolean): void {
+  useEffect(() => {
+    if (!open) return;
+    const doc = document;
+    const lock = scrollLocks.get(doc) ?? { count: 0, previous: doc.body.style.overflow };
+    lock.count++;
+    scrollLocks.set(doc, lock);
+    doc.body.style.overflow = "hidden";
+    return () => {
+      lock.count--;
+      if (lock.count === 0) {
+        doc.body.style.overflow = lock.previous;
+        scrollLocks.delete(doc);
+      }
     };
   }, [open]);
 }
 
-/** What can take focus in the dialog. */
-const FOCUSABLE = [
-  "button:not([disabled])",
-  "a[href]",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  '[tabindex]:not([tabindex="-1"])',
-].join(", ");
-
+const FOCUSABLE = "button,a[href],input,select,textarea,[tabindex],[contenteditable=true]";
 function focusableIn(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (element) => element.tabIndex >= 0,
-  );
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((element) => {
+    if (
+      element.tabIndex < 0 ||
+      element.matches(":disabled,input[type=hidden]") ||
+      element.closest("[hidden],[inert],[aria-hidden=true]")
+    )
+      return false;
+    for (let parent: HTMLElement | null = element; parent; parent = parent.parentElement) {
+      const style = window.getComputedStyle(parent);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        style.visibility === "collapse"
+      )
+        return false;
+    }
+    return true;
+  });
+}
+function focusFirst(root: HTMLElement): void {
+  (focusableIn(root)[0] ?? root).focus();
 }
 
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean): void {
+export function useFocusTrap(
+  ref: RefObject<HTMLElement | null>,
+  open: boolean,
+  level: number = UI_LAYERS.dialog,
+): void {
+  const wasOpen = useRef(false);
+  const openingFocus = useRef<HTMLElement | null>(null);
+  if (open && !wasOpen.current)
+    openingFocus.current =
+      typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+  wasOpen.current = open;
   useEffect(() => {
-    if (!open) return;
-
-    // The dialog takes focus when opened and returns it to the control that opened it when closed.
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = ref.current;
-    const first = root ? focusableIn(root)[0] : undefined;
-    first?.focus();
-
+    if (!open || !root) return;
+    const trap: Trap = { root, previous: openingFocus.current, level };
+    const hadTabIndex = root.hasAttribute("tabindex");
+    if (!hadTabIndex) root.tabIndex = -1;
+    traps.push(trap);
+    const isTop = () => top(traps) === trap;
+    if (isTop()) focusFirst(root);
+    const onFocus = (event: FocusEvent) => {
+      if (isTop() && !root.contains(event.target as Node)) focusFirst(root);
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-
-      const box = ref.current;
-      if (!box) return;
-
-      const focusable = focusableIn(box);
-      const firstControl = focusable[0];
-      const lastControl = focusable[focusable.length - 1];
-      if (!firstControl || !lastControl) return;
-
+      if (event.key !== "Tab" || !isTop() || event.defaultPrevented) return;
+      const controls = focusableIn(root);
+      const first = controls[0];
+      const last = controls.at(-1);
       const active = document.activeElement;
-      const inside = box.contains(active);
-      if (event.shiftKey && (active === firstControl || !inside)) {
+      if (!first || !last) {
         event.preventDefault();
-        lastControl.focus();
-      } else if (!event.shiftKey && (active === lastControl || !inside)) {
+        root.focus();
+      } else if (event.shiftKey && (active === first || !root.contains(active))) {
         event.preventDefault();
-        firstControl.focus();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !root.contains(active))) {
+        event.preventDefault();
+        first.focus();
       }
     };
-
     window.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
     return () => {
       window.removeEventListener("keydown", onKey);
-      previous?.focus();
+      document.removeEventListener("focusin", onFocus);
+      const wasTop = isTop();
+      const index = traps.indexOf(trap);
+      if (index >= 0) traps.splice(index, 1);
+      // A child surviving an out-of-order close must restore to the parent's opener.
+      for (const remaining of traps) {
+        if (remaining.previous && root.contains(remaining.previous))
+          remaining.previous = trap.previous;
+      }
+      if (!hadTabIndex) root.removeAttribute("tabindex");
+      if (!wasTop) return;
+      const current = top(traps);
+      if (trap.previous?.isConnected && (!current || current.root.contains(trap.previous)))
+        trap.previous.focus();
+      else if (current) focusFirst(current.root);
     };
-  }, [ref, open]);
+  }, [ref, open, level]);
 }

@@ -48,7 +48,7 @@ import { createPortal } from "react-dom";
 import type { SearchItem } from "@/app/api/search/route";
 import { Tooltip } from "@/components/tooltip";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
+import { useBodyScrollLock, useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
 import {
   APP_COMMANDS,
   clampSelection,
@@ -57,6 +57,7 @@ import {
   selectedItem,
 } from "@/lib/palette";
 import { matchesQuery } from "@/lib/search";
+import { UI_LAYERS } from "@/lib/ui-layers";
 
 /** Window event from the header button; the dialog listens for it. */
 export const OPEN_PALETTE_EVENT = "homehub:open-palette";
@@ -198,7 +199,8 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef(0);
 
-  useFocusTrap(boxRef, open);
+  useFocusTrap(boxRef, open, UI_LAYERS.palette);
+  useBodyScrollLock(open);
 
   // Ctrl+K and Cmd+K open and close the dialog from anywhere; the header button dispatches the event.
   useEffect(() => {
@@ -232,7 +234,7 @@ export function CommandPalette() {
     inputRef.current?.focus();
   }, [open]);
 
-  useEscapeLayer(open, () => setOpen(false));
+  useEscapeLayer(open, () => setOpen(false), UI_LAYERS.palette);
 
   const trimmed = query.trim().toLowerCase();
 
@@ -411,7 +413,10 @@ export function CommandPalette() {
   // The dialog renders into <body>: the header has backdrop-blur, and a filter on an ancestor makes it
   // the containing block for position: fixed — inside the header the dialog would be a strip as tall as the header.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]">
+    <div
+      style={{ zIndex: UI_LAYERS.palette }}
+      className="fixed inset-0 flex items-start justify-center bg-black/40 p-4 pt-[10vh]"
+    >
       {/* The dark backdrop is a button, so clicking it closes the dialog, including from the keyboard. */}
       <button
         type="button"

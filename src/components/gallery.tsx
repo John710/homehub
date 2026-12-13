@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
+import { useBodyScrollLock, useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
 
 export interface GalleryItem {
   id: string;
@@ -136,6 +136,7 @@ function Viewer({
 
   // The viewer is mounted only while it is open, so the keyboard stays inside it the whole time.
   useFocusTrap(boxRef, true);
+  useBodyScrollLock(true);
   useEscapeLayer(true, onClose);
 
   const previous = () => onIndex((index - 1 + total) % total);
@@ -148,11 +149,8 @@ function Viewer({
     };
     window.addEventListener("keydown", onKey);
     // The page behind does not scroll while the viewer is open.
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
     };
   }, [index, total, onIndex]);
 

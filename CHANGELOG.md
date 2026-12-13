@@ -7,6 +7,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 - Remove bundled GeoLite2 databases and downloads from the image. CrowdSec connections accept an optional operator-uploaded IPinfo Lite MMDB, stored separately per connection in the data volume. Validate schema and size, replace atomically, refresh readers, show database status/date, and remove files with their connection; decisions still work without geodata. Upload failures retain the saved connection and selected file for retry.
 
+- Share accessible modal/focus/scroll-lock behavior, overlay layers, portal tooltips and a sequential confirmation queue across the suite. Pending confirmations cancel on teardown, and repeated events cannot answer the next queued request.
+
 - Conditional MySQL writes check affected rows without dropping ownership filters. Deletions preserve the driver's method binding and report a lost delete race honestly; shared driver-result regressions cover the supported dialect result shapes.
 
 - Forwarded client IPs now require explicit trusted proxy IPs/CIDRs; authentication uses the same proxy-chain policy as the suite. Add shared bounded-counter and proxy regression contracts.

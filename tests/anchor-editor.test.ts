@@ -44,7 +44,7 @@ dom.window.Range.prototype.getBoundingClientRect = () => ({
 dom.window.Range.prototype.getClientRects = () => [];
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === "@/i18n/navigation")
+    if (specifier === "@/i18n/navigation" || specifier === "next/navigation")
       return { url: 'data:text/javascript,export const usePathname=()=>"/";', shortCircuit: true };
     if (specifier === "next-intl")
       return {

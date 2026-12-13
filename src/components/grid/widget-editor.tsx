@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { useBodyScrollLock, useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
 import {
   isHaCameraDomain,
   isHaControlDomain,
@@ -17,6 +18,7 @@ import {
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import { cityFromZone } from "@/lib/time";
+import { UI_LAYERS } from "@/lib/ui-layers";
 import { UPTIME_METHODS } from "@/lib/uptime";
 import {
   defaultWidgetConfig,
@@ -80,13 +82,12 @@ export function WidgetEditor({
     initialForm(effectiveType, widget?.config ?? defaultWidgetConfig(effectiveType)),
   );
   const [mounted, setMounted] = useState(false);
+  const boxRef = useRef<HTMLFormElement>(null);
+  useBodyScrollLock(true);
+  useFocusTrap(boxRef, mounted);
+  useEscapeLayer(mounted, () => void requestClose());
   useEffect(() => {
     setMounted(true);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
   }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,11 +132,16 @@ export function WidgetEditor({
     // biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog
     <div
       className="hh-editor-backdrop widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+      style={{ zIndex: UI_LAYERS.dialog }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) void requestClose();
       }}
     >
       <form
+        ref={boxRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("builder.edit")}
         onSubmit={save}
         className={`relative flex max-h-[85vh] w-full flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg ${effectiveType === "note" ? "max-w-xl" : "max-w-md"}`}
       >
