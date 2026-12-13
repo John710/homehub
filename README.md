@@ -272,3 +272,15 @@ The suite uses the same `.gitattributes`: text files use LF on every platform, w
 CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a reset or a sample older than 60 seconds uses a 150 ms window; recent samples use their counter delta. Concurrent callers share one measurement.
 
 CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a reset or a sample older than 60 seconds uses a 150 ms window; recent samples use their counter delta. Concurrent callers share one measurement.
+
+### Database contract checks
+
+Database leases, write orchestration, bounded state keys and SQL error classification use the same suite core, with adapters preserving each application's schema, IDs and timestamp encoding. SQLite contracts run in `npm test`. Optional real PostgreSQL/MySQL checks run with an explicit disposable `TEST_DB_URL` whose database name starts with `suite_db_core_`:
+
+```sh
+node --import ./tests/loader.mjs scripts/test-db-core.mjs
+# After applying the application's migrations to a separate disposable fixture:
+TEST_APP=APP node --import ./tests/loader.mjs scripts/test-db-adapter.mjs
+```
+
+Set `TEST_APP` to the project name (`homehub`, `familee` or `finapp`); Familee's PostgreSQL contract also sets `TEST_PG_DRIVER=postgres-js`. The core fixture refuses a nonempty database. Never use a production database. MySQL readback preserves the complete ownership condition and is not atomic SQL RETURNING; state claims use affected-row checks instead.

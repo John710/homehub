@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { insertReturning, isUniqueViolation } from "@/db/helpers";
+import { insertReturning } from "@/db/helpers";
 import { page } from "@/db/schema";
 import { type PageSummary, START_SLUG } from "@/lib/pages";
 import { slugify, uniqueSlug } from "@/lib/slug";
+import { isUniqueViolation } from "@/lib/sql-errors";
 
 /** Retry only real slug conflicts; the reserved start slug is never generated for ordinary pages. */
 export async function createNamedPage(userId: string, title: string, icon: string | null) {

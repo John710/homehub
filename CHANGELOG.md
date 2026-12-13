@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share database lease/write/error/key orchestration with schema and ID adapters; add real SQLite/PostgreSQL/MySQL driver contracts. Preserve ownership predicates, affected-row checks and migration bytes.
+
 - Share invitation lease orchestration with Familee and FinApp. Fence account creation before credentials/sessions, compensate stale fresh inserts without deleting referenced accounts, and retain token-bound consumption until safe finalization or guarded retry. Failure cleanup also covers OAuth callback paths.
 
 - Share CPU sampling with the suite: use a fresh 150 ms window on first, stale or reset reads, coalesce concurrent measurements, and cover both actual metrics readers with identical contract fixtures.

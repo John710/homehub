@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { deleteReturning, isUniqueViolation, updateReturning } from "@/db/helpers";
+import { deleteReturning, updateReturning } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -12,6 +12,7 @@ import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { withDbLock } from "@/lib/db-lock";
 import { removeGeoDatabase } from "@/lib/geoip";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
+import { isUniqueViolation } from "@/lib/sql-errors";
 import { safeJson } from "@/lib/tenant";
 
 type RouteContext = { params: Promise<{ id: string }> };
