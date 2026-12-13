@@ -1,23 +1,33 @@
-import { randomUUID } from "node:crypto";
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { genericOAuth, twoFactor } from "better-auth/plugins";
-import { and, count, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db, dialect } from "@/db";
 import { invite, user as userTable } from "@/db/schema";
 import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
+import type { InviteCreation } from "@/lib/invite-lease";
+import { inviteCreationGuard, inviteLease } from "@/lib/invite-store";
 import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
 import { proxyIpOptions } from "@/lib/proxy-ip";
 
 /** Invite leases reserve a code atomically across concurrent requests and database dialects. */
-type InviteClaim = { id: string; token: string };
 type InviteContext = {
   homehubInviteCode?: string;
-  homehubInviteClaim?: InviteClaim;
+  homehubInviteCreation?: InviteCreation<string, string>;
   homehubSetupRelease?: () => Promise<void>;
 };
+
+async function fenceInviteUser(userId: string, context: unknown) {
+  const state = (context as InviteContext | undefined)?.homehubInviteCreation;
+  if (state && !(await inviteCreationGuard.fence(state, userId))) {
+    throw APIError.from("FORBIDDEN", {
+      code: "INVALID_INVITE_CODE",
+      message: "Invitation is already being used",
+    });
+  }
+}
 
 /** An invite that can still be used. */
 async function findUsableInvite(code: string) {
@@ -25,7 +35,7 @@ async function findUsableInvite(code: string) {
   if (!trimmed) return null;
   const [inv] = await db.select().from(invite).where(eq(invite.code, trimmed)).limit(1);
   if (!inv || inv.usedAt) return null;
-  if (inv.expiresAt && inv.expiresAt.getTime() < Date.now()) return null;
+  if (inv.expiresAt && inv.expiresAt.getTime() <= Date.now()) return null;
   return inv;
 }
 
@@ -61,25 +71,18 @@ const registrationGate: BetterAuthPlugin = {
     ],
     after: [
       {
-        matcher: (ctx) => ctx.path === "/sign-up/email",
+        matcher: () => true,
         handler: createAuthMiddleware(async (ctx) => {
           const release = (ctx.context as InviteContext).homehubSetupRelease;
           if (release) {
             await release();
             delete (ctx.context as InviteContext).homehubSetupRelease;
           }
-          const claim = (ctx.context as InviteContext).homehubInviteClaim;
-          if (!claim) return;
-          const newUser = ctx.context.newSession?.user;
-          await db
-            .update(invite)
-            .set({
-              ...(newUser ? { usedBy: newUser.id, usedAt: new Date() } : {}),
-              reservationToken: null,
-              reservedUntil: null,
-            })
-            .where(and(eq(invite.id, claim.id), eq(invite.reservationToken, claim.token)));
-          delete (ctx.context as InviteContext).homehubInviteClaim;
+          const state = (ctx.context as InviteContext).homehubInviteCreation;
+          if (state) {
+            await inviteCreationGuard.settle(state);
+            delete (ctx.context as InviteContext).homehubInviteCreation;
+          }
         }),
       },
     ],
@@ -155,6 +158,22 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    account: {
+      create: {
+        before: async (account, ctx) => {
+          await fenceInviteUser(account.userId, ctx?.context);
+          return { data: account };
+        },
+      },
+    },
+    session: {
+      create: {
+        before: async (session, ctx) => {
+          await fenceInviteUser(session.userId, ctx?.context);
+          return { data: session };
+        },
+      },
+    },
     user: {
       create: {
         before: async (userRecord, context) => {
@@ -191,30 +210,16 @@ export const auth = betterAuth({
             });
           }
           if (inv && context) {
-            const token = randomUUID();
-            const now = new Date();
-            await db
-              .update(invite)
-              .set({ reservationToken: token, reservedUntil: new Date(now.getTime() + 120_000) })
-              .where(
-                and(
-                  eq(invite.id, inv.id),
-                  isNull(invite.usedAt),
-                  or(isNull(invite.expiresAt), gt(invite.expiresAt, now)),
-                  or(isNull(invite.reservationToken), lt(invite.reservedUntil, now)),
-                ),
-              );
-            const [reserved] = await db
-              .select({ token: invite.reservationToken })
-              .from(invite)
-              .where(eq(invite.id, inv.id))
-              .limit(1);
-            if (reserved?.token !== token)
+            const claim = await inviteLease.reserve(inv.id);
+            if (!claim)
               throw APIError.from("FORBIDDEN", {
                 code: "INVALID_INVITE_CODE",
                 message: "Invitation is already being used",
               });
-            (context.context as InviteContext).homehubInviteClaim = { id: inv.id, token };
+            (context.context as InviteContext).homehubInviteCreation = {
+              claim,
+              identity: userRecord.email,
+            };
           }
           let role = inv?.role ?? "user";
           if (userCount === 0) role = "admin";
@@ -232,19 +237,11 @@ export const auth = betterAuth({
             await inviteContext.homehubSetupRelease();
             delete inviteContext.homehubSetupRelease;
           }
-          const claim = inviteContext?.homehubInviteClaim;
-          if (!claim) return;
-          // Consume when the account exists, even if a later session/cookie step fails.
-          await db
-            .update(invite)
-            .set({
-              usedBy: createdUser.id,
-              usedAt: new Date(),
-              reservationToken: null,
-              reservedUntil: null,
-            })
-            .where(and(eq(invite.id, claim.id), eq(invite.reservationToken, claim.token)));
-          delete inviteContext.homehubInviteClaim;
+          const state = inviteContext?.homehubInviteCreation;
+          if (!state) return;
+          if (!state.rejected) await fenceInviteUser(createdUser.id, inviteContext);
+          await inviteCreationGuard.settle(state);
+          delete inviteContext.homehubInviteCreation;
         },
       },
     },

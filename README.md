@@ -126,6 +126,12 @@ accepts the invite as usual (creating the account), then signs in with the
 provider using the same email address; when the provider marks that email
 verified (`email_verified`), HomeHub links the sign-ins automatically. An
 identity-provider account without an invited HomeHub account is turned away.
+
+Invitation creation uses the suite's shared 120-second lease. Failed user or credential creation
+can be retried; an old request that loses its lease cannot retain a new account. Cleanup deletes
+only its own fresh account with no credential, session or domain references. Once credentials
+exist, later session failures keep the invitation consumed.
+
 The profile page shows whether the provider sign-in is linked and can link or
 unlink it manually, and it hides the password form for provider-only accounts.
 Password accounts can additionally enable TOTP two-factor authentication in

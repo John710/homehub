@@ -3,7 +3,7 @@ export function inviteStatus(row: {
   expiresAt: Date | null;
 }): "used" | "expired" | "active" {
   if (row.usedAt) return "used";
-  if (row.expiresAt && row.expiresAt.getTime() < Date.now()) return "expired";
+  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return "expired";
   return "active";
 }
 
