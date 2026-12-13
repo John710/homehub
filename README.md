@@ -272,3 +272,5 @@ The suite uses the same `.gitattributes`: text files use LF on every platform, w
 CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a reset or a sample older than 60 seconds uses a 150 ms window; recent samples use their counter delta. Concurrent callers share one measurement.
 
 CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a reset or a sample older than 60 seconds uses a 150 ms window; recent samples use their counter delta. Concurrent callers share one measurement.
+
+Widget editor serialization lives in a DOM-independent module; opening and saving preserves service references, host selections and per-row options.

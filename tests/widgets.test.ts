@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { buildConfig, initialForm } from "@/lib/widget-form";
 import {
   defaultWidgetConfig,
   HOMEASSISTANT_WIDGET_TYPES,
@@ -215,5 +216,102 @@ describe("infra widget configs (proxmox, openwrt, 3x-ui, immich)", () => {
     assert.equal(defaults.rotateMinutes, 5);
     assert.equal(validateWidgetConfig("immich", { sourceKind: "dog" }).ok, false);
     assert.equal(validateWidgetConfig("immich", { rotateMinutes: -1 }).ok, false);
+  });
+});
+
+/** Editor serialization must preserve visible intent across opening and saving a widget. */
+describe("widget editor configuration", () => {
+  it("keeps local and remote hosts in their selected order", () => {
+    const form = initialForm("system", {
+      connectionIds: ["", "remote-one", "remote-two"],
+      metrics: ["cpu", "memory"],
+      resources: "charts",
+      showTitle: false,
+    });
+    const result = buildConfig("system", form);
+    assert.deepEqual(result.connectionIds, ["", "remote-one", "remote-two"]);
+    assert.equal(result.connectionId, "remote-one");
+    assert.deepEqual(result.metrics, ["cpu", "memory"]);
+    assert.equal(result.showTitle, false);
+    assert.equal(result.resources, "charts");
+  });
+
+  it("preserves explicit and inherited link status choices without storing editor row IDs", () => {
+    const form = initialForm("link", {
+      view: "icons",
+      showStatus: true,
+      showTitle: false,
+      links: [
+        { url: "example.com", showStatus: false, group: "Tools" },
+        { url: "https://example.org", showStatus: true },
+        { url: "https://example.net" },
+      ],
+    });
+    const result = buildConfig("link", form);
+    assert.deepEqual(result.links, [
+      {
+        url: "https://example.com",
+        title: undefined,
+        icon: undefined,
+        group: "Tools",
+        showStatus: false,
+      },
+      {
+        url: "https://example.org",
+        title: undefined,
+        icon: undefined,
+        group: undefined,
+        showStatus: true,
+      },
+      {
+        url: "https://example.net",
+        title: undefined,
+        icon: undefined,
+        group: undefined,
+        showStatus: undefined,
+      },
+    ]);
+    assert.equal(result.showTitle, false);
+    assert.equal(result.showStatus, true);
+  });
+
+  it("opens a legacy single status URL as a row and keeps its label", () => {
+    const form = initialForm("status", { url: "example.com", label: "Service", showTitle: false });
+    const result = buildConfig("status", form);
+    assert.deepEqual(result.items, [{ url: "https://example.com", label: "Service" }]);
+    assert.equal(result.showTitle, false);
+  });
+
+  it("keeps Anchor references and never restores removed local note content", () => {
+    const form = initialForm("note", {
+      connectionId: "anchor-one",
+      noteId: "note-one",
+      title: "Note",
+      text: "legacy local text",
+      showTitle: false,
+    });
+    const result = buildConfig("note", form);
+    assert.deepEqual(result, {
+      connectionId: "anchor-one",
+      noteId: "note-one",
+      title: "Note",
+      showTitle: false,
+    });
+  });
+
+  it("keeps completed checklist items while discarding blank editor rows", () => {
+    const form = initialForm("checklist", {
+      items: [
+        { text: "Done", done: true },
+        { text: "Next", done: false },
+      ],
+    });
+    const rows = JSON.parse(form.items);
+    rows.push({ id: "blank", text: "   ", done: false });
+    form.items = JSON.stringify(rows);
+    assert.deepEqual(buildConfig("checklist", form).items, [
+      { text: "Done", done: true },
+      { text: "Next", done: false },
+    ]);
   });
 });
