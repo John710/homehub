@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share header/navigation, profile/language/theme controls, help, notification states and footer across the suite. Add shared React/DOM regression contracts and reuse the modal test fixture.
+
 - Remove the unused settings get/set helper after checking its import graph; existing stored settings and migrations remain intact.
 
 - Share strict environment parsers and baseline response headers; normalize optional OIDC settings and validate the internal port before startup side effects while preserving domain CSP and data formats.

@@ -1,10 +1,12 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
-import { SiteHeader } from "@/components/layout/site-header";
-import { VersionLine } from "@/components/layout/version-line";
+import { AppHeader } from "@/components/layout/app-header";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { localeNames } from "@/i18n/locale-names";
 import { redirect } from "@/i18n/navigation";
 import { listPages } from "@/lib/page-service";
 import { getCurrentUser } from "@/lib/session";
+import { shellLabels } from "@/lib/shell-types";
 
 /**
  * Protected route group. The proxy only deals with the language; the session check happens
@@ -27,20 +29,16 @@ export default async function AppLayout({
   }
 
   const t = await getTranslations();
+  const labels = shellLabels(await getTranslations("shell"));
   const pages = await listPages(user.id);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader name={user.name} image={user.image} pages={pages} />
+      <AppHeader name={user.name} image={user.image} pages={pages} names={await localeNames()} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
 
-      <footer className="border-base-300 border-t px-4 py-6 text-base-content/60 text-xs">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center sm:justify-between sm:text-left">
-          <p>{t("footer.note")}</p>
-          <VersionLine />
-        </div>
-      </footer>
+      <SiteFooter name={t("app.name")} labels={labels} />
     </div>
   );
 }

@@ -1,71 +1,56 @@
 "use client";
 
-/**
- * HomeHub — theme selection.
- *
- * Three states: light, dark and "system". Until mounted the real theme is
- * unknown (the next-themes script sets it), so the icon appears only after
- * hydration. The dropdown behaves uniformly (see useDismissable).
- */
-
+/** Shared suite light/dark/system control. Translation is data, never a separate UI implementation. */
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import type { ShellLabels } from "@/lib/shell-types";
 import { useDismissable } from "@/lib/use-dismissable";
-import { cn } from "@/lib/utils";
 
-const OPTIONS = [
-  { value: "light", labelKey: "mode.light", Icon: Sun },
-  { value: "dark", labelKey: "mode.dark", Icon: Moon },
-  { value: "system", labelKey: "mode.system", Icon: Monitor },
-] as const;
-
-export function ThemeToggle() {
-  const t = useTranslations("language");
+export function ThemeToggle({ labels }: { labels: ShellLabels }) {
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const { open, toggle, close, ref } = useDismissable();
-
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useDismissable(() => trigger.current?.focus());
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  const CurrentIcon = resolvedTheme === "dark" ? Moon : Sun;
-
+  const Current = resolvedTheme === "dark" ? Moon : Sun;
+  const options = [
+    { value: "light", label: labels.lightTheme, Icon: Sun },
+    { value: "dark", label: labels.darkTheme, Icon: Moon },
+    { value: "system", label: labels.systemTheme, Icon: Monitor },
+  ] as const;
   return (
-    <div ref={ref} className="relative">
-      <Tooltip label={t("theme")}>
+    <div ref={menu.ref} className="relative">
+      <Tooltip label={labels.theme}>
         <button
+          ref={trigger}
           type="button"
           className="btn btn-ghost btn-sm btn-circle"
-          aria-label={t("theme")}
-          aria-expanded={open}
-          onClick={toggle}
+          aria-label={labels.theme}
+          aria-expanded={menu.open}
+          onClick={menu.toggle}
         >
-          {mounted ? <CurrentIcon className="size-4" /> : <span className="size-4" />}
+          {mounted ? <Current className="size-4" /> : <span className="size-4" />}
         </button>
       </Tooltip>
-
-      {open && (
-        <ul className="menu absolute right-0 z-30 mt-2 w-48 rounded-box bg-base-100 p-2 shadow-lg ring-1 ring-base-300">
-          {OPTIONS.map(({ value, labelKey, Icon }) => (
+      {menu.open && (
+        <ul className="menu rounded-box bg-base-100 ring-base-300 absolute right-0 z-30 mt-2 w-48 p-2 shadow-lg ring-1">
+          {options.map(({ value, label, Icon }) => (
             <li key={value}>
               <button
                 type="button"
                 onClick={() => {
-                  close();
+                  menu.close();
                   setTheme(value);
                 }}
-                className={cn(
-                  "flex items-center gap-2",
-                  mounted && theme === value && "menu-active",
-                )}
+                className={`flex items-center gap-2 ${mounted && theme === value ? "menu-active" : ""}`}
                 aria-current={mounted && theme === value ? "true" : undefined}
               >
                 <Icon className="size-4" />
-                {t(labelKey)}
+                {label}
               </button>
             </li>
           ))}
