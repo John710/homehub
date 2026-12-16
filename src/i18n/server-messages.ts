@@ -9,47 +9,8 @@
  * messages remain the log/ fallback text.
  */
 
-import { cookies, headers } from "next/headers";
-import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { defaultLocale, localeCookieName, routing } from "./routing";
-
-function isSupported(value: string | null | undefined): string | undefined {
-  if (!value || !hasLocale(routing.locales, value)) return undefined;
-  return value;
-}
-
-function fromAcceptLanguage(value: string | null): string | undefined {
-  if (!value) return undefined;
-  for (const part of value.split(",")) {
-    const tag = part.split(";")[0]?.trim();
-    const exact = isSupported(tag);
-    if (exact) return exact;
-    const base = isSupported(tag?.split("-")[0]);
-    if (base) return base;
-  }
-  return undefined;
-}
-
-/** The language of the current API request, as the reader's browser presents it. */
-export async function resolveServerLocale(): Promise<string> {
-  const fromCookie = isSupported((await cookies()).get(localeCookieName)?.value);
-  if (fromCookie) return fromCookie;
-
-  const requestHeaders = await headers();
-  const referer = requestHeaders.get("referer");
-  if (referer) {
-    try {
-      const first = new URL(referer).pathname.split("/").filter(Boolean)[0];
-      const fromReferer = isSupported(first);
-      if (fromReferer) return fromReferer;
-    } catch {
-      // A malformed referer is ignored; the header below still applies.
-    }
-  }
-
-  return fromAcceptLanguage(requestHeaders.get("accept-language")) ?? defaultLocale;
-}
+import { resolveServerLocale } from "./server-locale";
 
 type MessageValues = Record<string, string | number | Date>;
 

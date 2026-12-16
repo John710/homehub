@@ -1,267 +1,269 @@
 "use client";
-
-/**
- * HomeHub — the header bell, as in FinApp.
- *
- * The badge counts the unread notifications (checked once a minute); the list opens under the
- * bell, marks an item read when it is opened and offers "read all". A notification that
- * carries a link leads to the screen it is about. Titles are message keys (+ params), so
- * the list speaks the reader's language.
- */
-
-import {
-  Activity,
-  Archive,
-  BatteryLow,
-  Bell,
-  Cake,
-  CircleCheck,
-  Container,
-  Gauge,
-  Globe,
-  HardDrive,
-  HeartPulse,
-  Home,
-  KeyRound,
-  Package,
-  PiggyBank,
-  Repeat,
-  Router,
-  Scale,
-  Server,
-  ShieldAlert,
-  Siren,
-  TriangleAlert,
-  UserPlus,
-  Wallet,
-  Wifi,
-} from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+/** One suite notification disclosure. Application adapters normalize feed data and transport. */
+import { Bell, Cake, UserRound } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { useRouter } from "@/i18n/navigation";
+import type { ShellLabels } from "@/lib/shell-types";
 import { useDismissable } from "@/lib/use-dismissable";
-
-interface NotificationItem {
-  id: string;
-  type: string;
-  titleKey: string;
-  params: Record<string, string | number>;
-  bodyKey: string | null;
-  href: string | null;
-  readAt: number | null;
-  createdAt: number;
+export interface NotificationItem {
+  id: string | number;
+  title: string;
+  body?: string | null;
+  href?: string | null;
+  read: boolean;
+  when?: string;
+  icon?: ReactNode;
 }
-
-interface NotificationsAnswer {
-  notifications: NotificationItem[];
-  unreadCount: number;
+export interface BirthdayItem {
+  key: string;
+  href: string;
+  name: string;
+  treeTitle: string;
+  dayLabel: string;
+  turnsLabel: string;
+  photoUrl: string | null;
 }
-
-function TypeIcon({ type }: { type: string }) {
-  const className = "size-4 shrink-0";
-  switch (type) {
-    case "image_update":
-      return <Package className={className} />;
-    case "container_down":
-      return <Container className={className} />;
-    case "status_down":
-      return <Activity className={className} />;
-    case "status_up":
-      return <CircleCheck className={className} />;
-    case "status_slow":
-      return <Gauge className={className} />;
-    case "cert_expiring":
-      return <TriangleAlert className={className} />;
-    case "host_down":
-      return <Server className={className} />;
-    case "disk_full":
-      return <HardDrive className={className} />;
-    case "app_update":
-      return <Package className={className} />;
-    case "ha_unavailable":
-      return <Wifi className={className} />;
-    case "ha_battery":
-      return <BatteryLow className={className} />;
-    case "ha_critical":
-      return <Siren className={className} />;
-    case "ha_presence":
-      return <Home className={className} />;
-    case "finapp_budget_warn":
-    case "finapp_budget_over":
-      return <PiggyBank className={className} />;
-    case "finapp_negative":
-      return <Wallet className={className} />;
-    case "finapp_debt_due":
-      return <Scale className={className} />;
-    case "familee_birthday":
-      return <Cake className={className} />;
-    case "security_new_login":
-      return <ShieldAlert className={className} />;
-    case "security_new_user":
-      return <UserPlus className={className} />;
-    case "security_password":
-    case "security_2fa":
-      return <KeyRound className={className} />;
-    case "proxmox_node":
-    case "proxmox_vm":
-      return <Server className={className} />;
-    case "network_new_device":
-    case "openwrt_down":
-      return <Router className={className} />;
-    case "proxmox_storage":
-      return <HardDrive className={className} />;
-    case "proxmox_backup":
-      return <Archive className={className} />;
-    case "proxmox_replication":
-      return <Repeat className={className} />;
-    case "proxmox_ha":
-      return <HeartPulse className={className} />;
-    case "xui_down":
-      return <Globe className={className} />;
-    default:
-      return <Bell className={className} />;
-  }
+export interface NotificationFeed {
+  items: NotificationItem[];
+  unread: number;
+  birthdays?: BirthdayItem[];
 }
-
-export function NotificationBell() {
-  const t = useTranslations();
-  const router = useRouter();
-  const menu = useDismissable<HTMLDivElement>();
-  const [count, setCount] = useState(0);
-  const [items, setItems] = useState<NotificationItem[]>([]);
-
-  const loadCount = useCallback(async () => {
+export function NotificationBell({
+  labels,
+  load,
+  markRead,
+  navigate,
+}: {
+  labels: ShellLabels;
+  load: (signal: AbortSignal) => Promise<NotificationFeed>;
+  markRead: (id: string | number | null) => Promise<void>;
+  navigate: (href: string) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useDismissable(() => trigger.current?.focus());
+  const id = useId();
+  const [feed, setFeed] = useState<NotificationFeed>({ items: [], unread: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+  const request = useRef<AbortController | null>(null);
+  const alive = useRef(false);
+  const refresh = useCallback(async () => {
+    if (busy.current) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError(false);
     try {
-      const res = await fetch("/api/notifications?limit=1");
-      if (!res.ok) return;
-      const data = (await res.json()) as NotificationsAnswer;
-      setCount(Number(data.unreadCount ?? 0));
+      const result = await load(controller.signal);
+      if (!controller.signal.aborted && alive.current)
+        setFeed({ ...result, unread: Math.max(0, result.unread) });
     } catch {
-      // The bell stays quiet when the API cannot be reached.
+      if (!controller.signal.aborted && alive.current) setError(true);
+    } finally {
+      if (!controller.signal.aborted && alive.current) setLoading(false);
     }
-  }, []);
-
+  }, [load]);
   useEffect(() => {
-    void loadCount();
-    const timer = window.setInterval(() => void loadCount(), 60_000);
-    return () => window.clearInterval(timer);
-  }, [loadCount]);
-
+    alive.current = true;
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 60_000);
+    return () => {
+      alive.current = false;
+      request.current?.abort();
+      window.clearInterval(timer);
+    };
+  }, [refresh]);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!menu.open) return;
-    void (async () => {
-      try {
-        const res = await fetch("/api/notifications?limit=20");
-        const data = res.ok
-          ? ((await res.json()) as NotificationsAnswer)
-          : { notifications: [], unreadCount: 0 };
-        setItems(Array.isArray(data.notifications) ? data.notifications : []);
-        setCount(Number(data.unreadCount ?? 0));
-      } catch {
-        setItems([]);
-      }
-    })();
-  }, [menu.open]);
-
-  async function open(item: NotificationItem) {
-    if (!item.readAt) {
-      try {
-        await fetch("/api/notifications", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ id: item.id }),
-        });
-        setItems((prev) =>
-          prev.map((one) => (one.id === item.id ? { ...one, readAt: Date.now() } : one)),
-        );
-        setCount((value) => Math.max(0, value - 1));
-      } catch {
-        // The next poll shows the truth.
-      }
-    }
-    if (item.href) {
-      menu.close();
-      router.push(item.href);
-    }
-  }
-
-  async function readAll() {
+    if (menu.open && !wasOpen.current) void refresh();
+    wasOpen.current = menu.open;
+  }, [menu.open, refresh]);
+  async function mark(item: NotificationItem | null) {
+    if (busy.current) return;
+    busy.current = true;
+    request.current?.abort();
+    setLoading(false);
+    setPending(true);
+    setError(false);
     try {
-      await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ all: true }),
-      });
-      setItems((prev) => prev.map((one) => ({ ...one, readAt: one.readAt ?? Date.now() })));
-      setCount(0);
+      if (!item?.read) {
+        await markRead(item?.id ?? null);
+        if (alive.current)
+          setFeed((current) => ({
+            ...current,
+            unread: item ? Math.max(0, current.unread - 1) : 0,
+            items: current.items.map((row) =>
+              !item || row.id === item.id ? { ...row, read: true } : row,
+            ),
+          }));
+      }
+      if (
+        alive.current &&
+        item?.href &&
+        /^https?:$/.test(new URL(item.href, window.location.href).protocol)
+      ) {
+        menu.close();
+        navigate(item.href);
+      }
     } catch {
-      // Nothing to do; the next poll will retry the count.
+      if (alive.current) setError(true);
+    } finally {
+      busy.current = false;
+      if (alive.current) setPending(false);
     }
   }
-
+  const birthdays = feed.birthdays ?? [];
+  const count = feed.unread + birthdays.length;
   return (
     <div ref={menu.ref} className="relative">
-      <Tooltip label={t("notifications.title")}>
+      <Tooltip label={labels.notifications}>
         <button
+          ref={trigger}
           type="button"
-          className="btn btn-ghost btn-sm btn-square relative"
-          aria-label={t("notifications.title")}
+          className="btn btn-ghost btn-sm btn-circle relative"
+          aria-label={labels.notifications}
           aria-expanded={menu.open}
+          aria-controls={menu.open ? id : undefined}
           onClick={menu.toggle}
         >
-          <Bell className="size-4" />
+          <Bell className="size-4" aria-hidden />
           {count > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-error text-[10px] text-error-content">
+            <span className="bg-error text-error-content absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full text-[10px]">
               {count > 9 ? "9+" : count}
             </span>
           )}
         </button>
       </Tooltip>
-
       {menu.open && (
-        <div className="absolute right-0 z-30 mt-2 flex w-80 flex-col rounded-box border border-base-300 bg-base-100 p-1.5 shadow-lg">
-          <div className="flex items-center justify-between gap-2 border-base-300 border-b px-3 py-2">
-            <span className="font-medium text-sm">{t("notifications.title")}</span>
-            {count > 0 && (
-              <button type="button" className="link text-xs" onClick={() => void readAll()}>
-                {t("notifications.markAll")}
+        <section
+          id={id}
+          aria-label={labels.notifications}
+          className="card card-border bg-base-100 absolute right-0 z-30 mt-2 flex w-80 max-w-[calc(100vw-2rem)] flex-col p-1.5 shadow-lg"
+        >
+          <div className="border-base-300 flex items-center justify-between gap-2 border-b px-3 py-2">
+            <h2 className="text-sm font-medium">{labels.notifications}</h2>
+            {feed.unread > 0 && (
+              <button
+                type="button"
+                disabled={pending}
+                className="btn btn-ghost btn-xs"
+                onClick={() => void mark(null)}
+              >
+                {labels.readAll}
               </button>
             )}
           </div>
-          {items.length === 0 ? (
-            <p className="px-3 py-3 text-base-content/60 text-sm">{t("notifications.empty")}</p>
-          ) : (
-            <ul className="flex max-h-80 flex-col overflow-y-auto">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="flex w-full flex-col gap-0.5 rounded-field px-3 py-2 text-left transition-colors hover:bg-base-200"
-                    onClick={() => void open(item)}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="shrink-0 text-base-content/50">
-                        <TypeIcon type={item.type} />
-                      </span>
-                      {!item.readAt && (
-                        <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        {t(item.titleKey, item.params)}
-                      </span>
-                    </span>
-                    {item.bodyKey && (
-                      <span className="line-clamp-2 text-base-content/60 text-xs">
-                        {t(item.bodyKey, item.params)}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
+          {loading && (
+            <p
+              role="status"
+              className="text-base-content/60 flex items-center gap-2 px-3 py-2 text-sm"
+            >
+              <span className="loading loading-spinner loading-xs" aria-hidden />
+              {labels.loading}
+            </p>
           )}
-        </div>
+          {error && (
+            <div
+              role="alert"
+              className="text-error flex items-center justify-between gap-2 px-3 py-2 text-sm"
+            >
+              <span>{labels.error}</span>
+              <button
+                type="button"
+                disabled={pending}
+                className="btn btn-ghost btn-xs"
+                onClick={() => void refresh()}
+              >
+                {labels.retry}
+              </button>
+            </div>
+          )}
+          <div className="max-h-80 overflow-y-auto">
+            {!loading && !error && !feed.items.length && !birthdays.length && (
+              <p className="text-base-content/60 px-3 py-3 text-sm">{labels.emptyNotifications}</p>
+            )}
+            {feed.items.length > 0 && (
+              <ul className="flex flex-col">
+                {feed.items.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className="rounded-field hover:bg-base-200 flex w-full flex-col gap-0.5 px-3 py-2 text-left transition-colors disabled:opacity-60"
+                      onClick={() => void mark(item)}
+                    >
+                      <span className="flex w-full items-center gap-2">
+                        <span className="text-base-content/50 shrink-0">
+                          {item.icon ?? <Bell className="size-4" aria-hidden />}
+                        </span>
+                        {!item.read && (
+                          <span className="bg-primary size-2 shrink-0 rounded-full" aria-hidden />
+                        )}
+                        <span
+                          className={`min-w-0 flex-1 truncate text-sm ${item.read ? "font-normal" : "font-medium"}`}
+                        >
+                          {item.title}
+                        </span>
+                      </span>
+                      {item.body && (
+                        <span className="text-base-content/60 line-clamp-2 text-xs">
+                          {item.body}
+                        </span>
+                      )}
+                      {item.when && (
+                        <time className="text-base-content/50 text-xs">{item.when}</time>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {birthdays.length > 0 && (
+              <section className="border-base-300 border-t pt-2">
+                <h3 className="flex items-center gap-2 px-3 pb-1 text-sm font-medium">
+                  <Cake className="size-4" aria-hidden />
+                  {labels.birthdays}
+                </h3>
+                <ul>
+                  {birthdays.map((item) => (
+                    <li key={item.key}>
+                      <a
+                        href={item.href}
+                        onClick={() => menu.close()}
+                        className="rounded-field hover:bg-base-200 flex items-center gap-3 px-3 py-2"
+                      >
+                        <span className="bg-base-200 text-base-content/40 flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full">
+                          {item.photoUrl ? (
+                            // biome-ignore lint/performance/noImgElement: same-origin dynamically sized person portrait
+                            <img
+                              src={item.photoUrl}
+                              alt={item.name}
+                              loading="lazy"
+                              className="size-full object-cover"
+                            />
+                          ) : (
+                            <UserRound className="size-5" aria-hidden />
+                          )}
+                        </span>
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="text-sm font-medium">{item.name}</span>
+                          <span className="text-base-content/60 text-xs">
+                            {item.dayLabel} · {item.turnsLabel} · {item.treeTitle}
+                          </span>
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        </section>
       )}
     </div>
   );
