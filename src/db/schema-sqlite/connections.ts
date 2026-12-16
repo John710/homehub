@@ -16,7 +16,7 @@ export const integrationConnection = sqliteTable(
     baseUrl: text("base_url").notNull(),
     /** 'bearer' | 'apikey_header' | 'basic' | 'token_query' | 'none' */
     authType: text("auth_type").notNull(),
-    /** base64( iv || ciphertext || tag ), AES-256-GCM */
+    /** Versioned suite-secret envelope; legacy base64 AES-256-GCM blobs remain readable. */
     secretBlob: text("secret_blob"),
     extraJson: text("extra_json").notNull().default("{}"),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),

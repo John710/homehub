@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share versioned AES-256-GCM encryption with legacy readers and an explicit, read-only-by-default transactional secret migration CLI; preserve existing encryption keys and caller contracts.
+
 - Separate account-security notification watchers from infrastructure polling and remove test-time source export injection for their watermark regressions.
 
 - Group Home Assistant widget editor fields into one domain section, retaining their shared catalogue, entity filters, selection and captions.

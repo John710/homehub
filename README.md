@@ -274,3 +274,21 @@ CPU sampling follows the same contract in HomeHub and HomeBro: the first read, a
 Widget editor serialization lives in a DOM-independent module; opening and saving preserves service references, host selections and per-row options. Home Assistant fields have a dedicated shared section for all five widget arrangements.
 
 Account-security notification watchers are isolated from infrastructure polling; their watermark regressions exercise the normal module API.
+
+### Stored-secret format and optional migration
+
+New connection and notification secrets use the shared authenticated `suite-secret:v1:` envelope (AES-256-GCM, 12-byte random IV, full 16-byte tag, version prefix authenticated as additional data). Existing secret formats remain readable; encryption keys and their encodings stay unchanged. FinApp also keeps reading legacy plaintext settings. Unknown or damaged versioned envelopes never fall back to plaintext.
+
+Rewriting existing secrets is optional and never runs at startup. In a maintenance window, stop application writers and back up the database **and its existing encryption key**, then run from the application directory with the same database configuration and data volume:
+
+```sh
+node scripts/migrate-secrets.mjs
+node scripts/migrate-secrets.mjs --apply --backup-confirmed
+node scripts/migrate-secrets.mjs
+```
+
+The first command is read-only and reports counts. The apply command requires explicit backup acknowledgement, authenticates every stored ciphertext and checks column capacity before writing, then uses one transaction with row locks and exact compare-and-swap updates. MySQL tables must use InnoDB. Missing SQLite files are never created. Invalid secrets, a wrong key, oversized legacy plaintext or concurrent changes abort the migration; fix the cause and repeat dry-run. A connection error during commit can leave its outcome unknown, so always check dry-run before retrying. Already migrated values and null fields remain unchanged.
+
+Use the current encryption environment variable exactly as configured; if absent or blank, the CLI reads the existing `.encryption-key` from the same data directory as the entrypoint. It never generates or rotates keys. Do not pass keys as command-line arguments. Output includes counts and generic errors, never stored values, credentials or database URLs.
+
+Older application versions cannot read new envelopes, including secrets written normally after this update. Rolling back requires restoring the matching pre-upgrade database/key backup together with the old application. The migration does not modify schema, applied SQL migrations or production data automatically.
