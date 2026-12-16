@@ -10,11 +10,11 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { isUniqueViolation } from "@/db/helpers";
 import { notification, user } from "@/db/schema";
 import { isNotificationEnabled, parseNotificationPrefs } from "@/lib/notify-types";
 import { sendPushToAll } from "@/lib/push";
 import { sendShoutrrr } from "@/lib/shoutrrr";
+import { isUniqueViolation } from "@/lib/sql-errors";
 import { stateKey } from "@/lib/state-key";
 import ruMessages from "../../messages/ru.json";
 

@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { insertReturning, isUniqueViolation } from "@/db/helpers";
+import { insertReturning } from "@/db/helpers";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { connectionCreateSchema } from "@/lib/connections";
 import { buildCrowdsecSecret } from "@/lib/crowdsec";
 import { encryptSecret } from "@/lib/crypto";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
+import { isUniqueViolation } from "@/lib/sql-errors";
 import { safeJson } from "@/lib/tenant";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;

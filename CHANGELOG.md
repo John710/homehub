@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share database lease/write/error/key orchestration with schema and ID adapters; add real SQLite/PostgreSQL/MySQL driver contracts. Preserve ownership predicates, affected-row checks and migration bytes.
+
 - Share versioned AES-256-GCM encryption with legacy readers and an explicit, read-only-by-default transactional secret migration CLI; preserve existing encryption keys and caller contracts.
 
 - Separate account-security notification watchers from infrastructure polling and remove test-time source export injection for their watermark regressions.

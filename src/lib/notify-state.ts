@@ -11,8 +11,8 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { isUniqueViolation } from "@/db/helpers";
 import { notificationState } from "@/db/schema";
+import { isUniqueViolation } from "@/lib/sql-errors";
 import { stateKey } from "@/lib/state-key";
 
 /** The stored value under `key`, or null when the watcher has never run for it. */
