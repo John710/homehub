@@ -351,3 +351,5 @@ Linux host metrics use the same reader in HomeHub and HomeBro (embedded in the a
 Clock and weather editor sections share cancellable city search and accessible suggestions. Query, locale, source and selection changes fence stale responses; saved city labels remain visible. Timezone catalogues are loaded only for clock editors, and weather entity requests abort and clear their loading state when the connection changes.
 
 The widget editor uses the shared suite modal frame, focus/escape/scroll behavior and nested close confirmation. Grid drag and resize handles remain hidden while any modal is open.
+
+Whitespace-only file secrets are rejected before fallback generation or startup. SQL fixture child processes inherit OS settings and explicit dummy/fixture values, excluding production secret files, proxies and Node preload flags.

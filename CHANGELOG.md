@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Reject whitespace-only file secrets before fallback generation and isolate SQL fixture child environments from production settings.
+
 ### Added
 - Isolate unit workers with per-process temporary SQLite/data/media directories, dummy environment defaults, inherited-database refusal and exit cleanup; separate pure alias resolution for explicit SQL integration fixtures.
 - A shared-source manifest and offline gate for copied suite components, helpers, contracts, and the CPU sampler embedded in HomeBro. Cross-repository refresh requires all four matching checkouts.
