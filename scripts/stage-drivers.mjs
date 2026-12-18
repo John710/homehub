@@ -63,5 +63,7 @@ function copyPackage(name, requireFrom, optional = false) {
 }
 fs.mkdirSync(output, { recursive: true });
 const requireRoot = createRequire(path.resolve("package.json"));
-for (const name of ["pg", "mysql2", "better-sqlite3", "drizzle-orm"])
+for (const name of process.argv.slice(3).length
+  ? process.argv.slice(3)
+  : ["pg", "mysql2", "better-sqlite3", "drizzle-orm"])
   copyPackage(name, requireRoot);
