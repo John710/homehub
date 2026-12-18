@@ -8,7 +8,11 @@ ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /homehub-shoutrrr .
 
-FROM node:26-alpine AS deps
+FROM node:26-alpine AS base
+RUN apk add --no-cache ca-certificates libc6-compat tini
+ENV NEXT_TELEMETRY_DISABLED=1
+
+FROM base AS deps
 WORKDIR /app
 # better-sqlite3 is a native module: in case there is no prebuild for node:26-alpine
 RUN apk add --no-cache python3 make g++
@@ -26,7 +30,7 @@ RUN node scripts/stage-drivers.mjs /drivers && \
 # Prune before tracing too: copying /drivers over a full standalone package later
 # would leave its SQLite sources and foreign prebuilds in the earlier image layer.
 
-FROM node:26-alpine AS build
+FROM base AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -40,31 +44,35 @@ ARG APP_VERSION=
 ENV NEXT_PUBLIC_APP_VERSION=$APP_VERSION
 RUN npm run build
 
-FROM node:26-alpine AS run
+FROM base AS run
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
 # The sender is statically linked; only the CA bundle is needed at runtime.
-RUN apk add --no-cache ca-certificates
 
 # Optional IPinfo Lite files are uploaded by the operator into the data volume.
 COPY --from=notifications /homehub-shoutrrr /usr/local/bin/homehub-shoutrrr
 
 # The standalone output traces only what the server bundle actually imports.
-COPY --from=build /app/public ./public
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-COPY --from=build /app/messages ./messages
-COPY --from=build /app/scripts ./scripts
-COPY --from=build /app/src/lib/env-parsers.mjs ./src/lib/env-parsers.mjs
-COPY --from=build /app/src/lib/secret-crypto.mjs ./src/lib/secret-crypto.mjs
-COPY --from=build /app/drizzle ./drizzle
-COPY --from=build /app/drizzle-pg ./drizzle-pg
-COPY --from=build /app/drizzle-mysql ./drizzle-mysql
+COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/messages ./messages
+COPY --from=build --chown=node:node /app/scripts ./scripts
+COPY --from=build --chown=node:node /app/src/lib/env-parsers.mjs ./src/lib/env-parsers.mjs
+COPY --from=build --chown=node:node /app/src/lib/secret-crypto.mjs ./src/lib/secret-crypto.mjs
+COPY --from=build --chown=node:node /app/drizzle ./drizzle
+COPY --from=build --chown=node:node /app/drizzle-pg ./drizzle-pg
+COPY --from=build --chown=node:node /app/drizzle-mysql ./drizzle-mysql
 # The migrator's driver trees, staged in the deps stage (see there).
-COPY --from=deps /drivers ./node_modules/
+COPY --from=deps --chown=node:node /drivers ./node_modules/
+RUN mkdir -p /app/data /app/.next/cache && chown -R node:node /app/data /app/.next/cache
+USER node
 VOLUME /app/data
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD node -e "const port=process.env.PORT?.trim()||'3000';fetch('http://127.0.0.1:'+port+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "scripts/entrypoint.mjs"]

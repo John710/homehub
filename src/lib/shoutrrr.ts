@@ -125,8 +125,8 @@ export async function sendShoutrrr(
         timeout: 30_000,
         env: {
           ...process.env,
-          HH_NOTIFICATION_GATEWAY: gateway.address,
-          HH_NOTIFICATION_GATEWAY_TOKEN: gateway.token,
+          SUITE_NOTIFICATION_GATEWAY: gateway.address,
+          SUITE_NOTIFICATION_GATEWAY_TOKEN: gateway.token,
         },
       });
     } catch (err) {
