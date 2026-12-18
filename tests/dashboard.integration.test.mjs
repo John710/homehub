@@ -1,3 +1,6 @@
+/** Dashboard route, background-job and concurrency contracts on disposable data. */
+import assert from "node:assert/strict";
+import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import Database from "better-sqlite3";
@@ -14,19 +17,19 @@ const f = {
   userId: "owner",
   headers: new Headers(),
 };
-globalThis.hhRound3 = f;
+globalThis.hhDashboardFixture = f;
 const hook = registerHooks({
   resolve(s, c, next) {
     let source;
     if (s === "next/server") return next("next/server.js", c);
     if (s === "@/db" || (s === "./index" && c.parentURL?.endsWith("/db/helpers.ts")))
-      source = 'export const db=globalThis.hhRound3.db;export const dialect="sqlite";';
+      source = 'export const db=globalThis.hhDashboardFixture.db;export const dialect="sqlite";';
     if (s === "@/lib/auth")
       source =
-        'export const auth={api:{async getSession(){return {user:{id:globalThis.hhRound3.userId,role:"admin"},session:{token:"fixture"}}}}};';
+        'export const auth={api:{async getSession(){return {user:{id:globalThis.hhDashboardFixture.userId,role:"admin"},session:{token:"fixture"}}}}};';
     if (s === "next/headers")
       source =
-        "export async function headers(){return globalThis.hhRound3.headers;} export async function cookies(){return {get(){}};}";
+        "export async function headers(){return globalThis.hhDashboardFixture.headers;} export async function cookies(){return {get(){}};}";
     if (s === "next-intl/server")
       source = "export async function getTranslations(){return key=>key;}";
     if (s === "@/lib/push")
@@ -35,8 +38,8 @@ const hook = registerHooks({
       source =
         'export async function checkUpdate(){return {supported:true,updateAvailable:true,current:"old",latest:"new"}};';
     if (s === "@/lib/http")
-      source = `export class HttpError extends Error{} export async function httpStream(url,options){globalThis.hhRound3.calls.push({url,insecureTls:options.insecureTls});return {response:new Response("log\\n"),close(){}};} export async function httpRequest(url,opts={}){
- const f=globalThis.hhRound3; f.calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
+      source = `export class HttpError extends Error{} export async function httpStream(url,options){globalThis.hhDashboardFixture.calls.push({url,insecureTls:options.insecureTls});return {response:new Response("log\\n"),close(){}};} export async function httpRequest(url,opts={}){
+ const f=globalThis.hhDashboardFixture; f.calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
  let data={};let headers=new Headers();let text;
  if(f.mode==='host-invalid')data={message:'not a metrics endpoint'};
  if(f.mode==='xui' || f.mode==='xui-html'){
@@ -56,12 +59,7 @@ const hook = registerHooks({
       return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
     return next(s, c);
   },
-  load(u, c, next) {
-    const r = next(u, c);
-    if (u.endsWith("/lib/notify-sources.ts"))
-      return { ...r, source: `${r.source.toString()}\nexport {watch3xui};` };
-    return r;
-  },
+
 });
 const now = new Date();
 for (const id of ["owner", "other"])
@@ -110,14 +108,45 @@ function addWidget(id, config, type = "container", pageId = "page") {
     })
     .run();
 }
-async function scenario(name, fn) {
-  f.calls = [];
-  try {
-    console.log(JSON.stringify({ scenario: name, ...(await fn()) }));
-  } catch (e) {
-    console.log(JSON.stringify({ scenario: name, error: e.message }));
-  }
+const assertions = {
+  "background-cross-owner": r => assert.deepEqual(r.calls, []),
+  "background-container-path-injection": r => assert.deepEqual(r.calls, []),
+  "cross-origin-create-page": r => assert.equal(r.status, 403),
+  "parallel-create-page": r => assert.deepEqual(r.outcomes, [201, 201]),
+  "parallel-ensure-start": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "duplicate-connection-patch": r => assert.equal(r.status, 409),
+  "connection-url-too-long": r => assert.equal(r.accepted, false),
+  "parallel-notification-dedupe": r => { assert.equal(r.rows, 1); assert.equal(r.rearmedRows, 2); },
+  "failed-push-reported-success": r => assert.equal(r.delivered.push, false),
+  "parallel-stat-dedupe": r => assert.equal(r.rows, 1),
+  "3xui-credential-change-cache": r => { assert.ok(r.requests.some(q => q.url.endsWith("/login"))); assert.equal(r.requests.at(-1).cookie, "session=bob"); },
+  "response-widget-background-body": r => assert.deepEqual(r.calls, []),
+  "image-update-href-wrong-host": r => assert.equal(r.href, "/p/correct-page#w_right-widget"),
+  "docker-log-utf8-split": r => assert.equal(r.actual, r.original),
+  "docker-stream-dns-rebind-and-tls": r => assert.equal(r.calls[0].insecureTls, true),
+  "camera-html-forwarded": r => assert.equal(r.status, 502),
+  "start-slug-created-by-ordinary-post": r => assert.equal(r.slug, "home-2"),
+  "parallel-state-upsert": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "parallel-image-update-upsert": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "layout-over-200-widgets": r => { assert.equal(r.create201stStatus, 201); assert.deepEqual(r.batchSizes, [200, 1]); assert.equal(r.lastY, 200); },
+  "certificate-slot-reused": r => assert.deepEqual(r.alerts, ["old.example.com", "replacement.example.com"]),
+};
+async function scenario(name, operation) {
+  await it(name, { timeout: 30_000 }, async () => {
+    f.calls = [];
+    sql.exec("SAVEPOINT regression_case");
+    try {
+    const rejected = { "3xui-html-treated-as-status": /Invalid 3x-ui status response/, "agent-invalid-response": /Invalid agent metrics response/ };
+    if (rejected[name]) { await assert.rejects(operation, rejected[name]); return; }
+    assert.ok(assertions[name], "Every migrated scenario must have an assertion");
+    const result = await operation();
+    assertions[name](result);
+    } finally {
+      sql.exec("ROLLBACK TO regression_case; RELEASE regression_case");
+    }
+  });
 }
+
 addPage();
 await scenario("background-cross-owner", async () => {
   const c = connection("foreign-conn", "other");
@@ -460,5 +489,4 @@ await scenario("certificate-slot-reused", async () => {
       .map((r) => JSON.parse(r.params_json).label),
   };
 });
-hook.deregister();
-sql.close();
+after(() => { hook.deregister(); sql.close(); Reflect.deleteProperty(globalThis, "hhDashboardFixture"); });

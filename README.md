@@ -308,3 +308,28 @@ Set `TEST_APP` to the project name (`homehub`, `familee` or `finapp`); Familee's
 ## Shared application controls
 
 The suite header, desktop/mobile navigation, account menu, language and theme controls, help dialog, notification feed, and footer share one implementation across HomeHub, Familee and FinApp. Help lists the implemented Ctrl/Cmd+K, ?, and Escape shortcuts. Notification failures remain visible and can be retried; failed read requests keep unread counts intact. Shared React/DOM contracts cover these controls alongside the modal contracts.
+
+Service and dashboard integration regressions run as named Node tests on disposable databases, with scenario-local rollback. Service widgets use real React lifecycle tests; historical probe/stdout wrappers are removed. Infrastructure, account-security and linked-app notification watchers are composed as domain sections with one scheduling context.
+
+## Keeping suite copies in sync
+
+`node scripts/check-suite.mjs` verifies the shared sources in this checkout against
+`scripts/suite-files.json`. It normalizes CRLF only; source formatting differences
+fail the check. The manifest also records the CPU sampler region embedded in
+HomeBro, so the agent keeps one runtime file without losing the shared contract.
+
+For a cross-repository check, pass `--peer familee=../familee`,
+`--peer finapp=../finapp` and `--peer homebro=../homebro` (use the actual checkout
+paths). After deliberately updating a shared implementation in every project, add
+`--refresh` to that command. Refresh requires all four checkouts and refuses
+different copies before writing any manifest. Commit the same manifest and copied
+sources in each affected repository. The checker never downloads or executes peer code.
+
+Unit test workers refuse an inherited `DATABASE_URL` or `DATABASE_URL_FILE`; unset
+both before `npm test`. The shared preload creates a separate temporary SQLite
+database, data directory and media directory per worker, replaces application
+settings with project dummy defaults, and removes its owned directory on exit.
+`tests/resolve.mjs` contains only module resolution; separate PostgreSQL/MySQL
+contracts should import it with an explicitly prepared disposable database. Do not
+run unit tests with `--test-isolation=none`. Child application probes keep their
+explicit environment instead of being silently reconfigured by the preload.

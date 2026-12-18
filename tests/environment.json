@@ -1,0 +1,9 @@
+{
+  "defaults": {
+    "BASE_URL": "http://localhost:3000",
+    "AUTH_SECRET": "test-secret-0123456789abcdef0123456789",
+    "APP_ENCRYPTION_KEY": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+    "ALLOW_PRIVATE_NETWORKS": "false",
+    "ALLOWED_HOSTS": "192.168.50.0/24,fd00::/8"
+  }
+}
