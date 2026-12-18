@@ -324,3 +324,12 @@ paths). After deliberately updating a shared implementation in every project, ad
 `--refresh` to that command. Refresh requires all four checkouts and refuses
 different copies before writing any manifest. Commit the same manifest and copied
 sources in each affected repository. The checker never downloads or executes peer code.
+
+Unit test workers refuse an inherited `DATABASE_URL` or `DATABASE_URL_FILE`; unset
+both before `npm test`. The shared preload creates a separate temporary SQLite
+database, data directory and media directory per worker, replaces application
+settings with project dummy defaults, and removes its owned directory on exit.
+`tests/resolve.mjs` contains only module resolution; separate PostgreSQL/MySQL
+contracts should import it with an explicitly prepared disposable database. Do not
+run unit tests with `--test-isolation=none`. Child application probes keep their
+explicit environment instead of being silently reconfigured by the preload.

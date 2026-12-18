@@ -384,6 +384,15 @@
       }
     },
     {
+      "id": "tests/loader.mjs",
+      "sha256": "3bcb60eec875be13603a7a0cde8273e0931834473a1c372fee166d2e939ee08e",
+      "copies": {
+        "homehub": "tests/loader.mjs",
+        "familee": "tests/loader.mjs",
+        "finapp": "tests/loader.mjs"
+      }
+    },
+    {
       "id": "tests/proxy-ip.test.ts",
       "sha256": "9a7c0e98e09b3b07e71e1b67ec679a3dcb0ee56d3f6d6136f03e51fcc1e6283f",
       "copies": {
@@ -402,6 +411,15 @@
       }
     },
     {
+      "id": "tests/resolve.mjs",
+      "sha256": "612b60c3c0e94b6f509f8f329fa6477406fe95700c56940d6dc02f09be14e3f8",
+      "copies": {
+        "homehub": "tests/resolve.mjs",
+        "familee": "tests/resolve.mjs",
+        "finapp": "tests/resolve.mjs"
+      }
+    },
+    {
       "id": "tests/secrets-migration.test.ts",
       "sha256": "71b445bb0ca6b63ef51c46f60cbf07ad114991f896065663ee1e9fc8740f419e",
       "copies": {
@@ -416,6 +434,24 @@
         "homehub": "tests/shell-controls.test.ts",
         "familee": "tests/shell-controls.test.ts",
         "finapp": "tests/shell-controls.test.ts"
+      }
+    },
+    {
+      "id": "tests/test-environment.mjs",
+      "sha256": "632db3db456d5c680e96e74845ed50f58767dabe68d39f984d385676ddcf31d3",
+      "copies": {
+        "homehub": "tests/test-environment.mjs",
+        "familee": "tests/test-environment.mjs",
+        "finapp": "tests/test-environment.mjs"
+      }
+    },
+    {
+      "id": "tests/test-harness.test.mjs",
+      "sha256": "bdde6baaffb12c08cd0685ee5ebb44908e738cb90ccfe3a32023995da6c141b3",
+      "copies": {
+        "homehub": "tests/test-harness.test.mjs",
+        "familee": "tests/test-harness.test.mjs",
+        "finapp": "tests/test-harness.test.mjs"
       }
     },
     {
