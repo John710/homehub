@@ -1,4 +1,6 @@
 /** Force a valid interleaving: both COUNT queries finish before either account INSERT. */
+import assert from "node:assert/strict";
+import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import Database from "better-sqlite3";
@@ -57,6 +59,7 @@ const hook = registerHooks({
   },
 });
 const { auth } = await import("@/lib/auth");
+await it("bootstrap permits one administrator under a concurrent COUNT schedule", { timeout: 30_000 }, async () => {
 const outcomes = await Promise.all(
   ["bootstrap-one@example.com", "bootstrap-two@example.com"].map((email) =>
     auth.api.signUpEmail({
@@ -65,12 +68,10 @@ const outcomes = await Promise.all(
     }),
   ),
 );
-console.log(
-  JSON.stringify({
-    scenario: "parallel-bootstrap-controlled-schedule",
-    statuses: outcomes.map((r) => r.status),
-    users: sqlite.prepare("SELECT email,role FROM user ORDER BY email").all(),
-  }),
-);
-hook.deregister();
-sqlite.close();
+
+  assert.deepEqual(outcomes.map(response => response.status).sort(), [200, 403]);
+  const rows = sqlite.prepare("SELECT email,role FROM user ORDER BY email").all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].role, "admin");
+});
+after(() => { hook.deregister(); sqlite.close(); Reflect.deleteProperty(globalThis, "hhBootstrapDb"); });

@@ -37,7 +37,7 @@ it("revokes cached sessions immediately and delivers tomorrow and today birthday
         source = `${fixtureSource} export async function headers() { return fixture.headers; } export async function cookies() { return { get() {} }; }`;
       if (
         specifier === "@/lib/connection-http" &&
-        context.parentURL?.endsWith("/lib/notify-sources.ts")
+        context.parentURL?.endsWith("/lib/notify-integrations.ts")
       )
         source = `${fixtureSource} export async function connectionJson() { return { items: [{ id: "person", name: "Birthday", date: "2026-12-13", inDays: fixture.inDays, turns: 30 }] }; }`;
       if (source)

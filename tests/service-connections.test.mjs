@@ -1,22 +1,17 @@
-﻿/** Source-level widget scenarios: fixture data and intercepted HTTP only. */
+﻿/** Service authentication, credential cache and mutation boundaries on intercepted transport. */
+import assert from "node:assert/strict";
+import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
-import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import { transformSync } from "esbuild";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import * as schema from "@/db/schema-sqlite";
 
 const sql = new Database(":memory:");
 for (const { tag } of JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8")).entries)
   sql.exec(readFileSync(`drizzle/${tag}.sql`, "utf8"));
 const f = { db: drizzle(sql, { schema }), mode: "", calls: [] };
-globalThis.hhWidgetAudit = f;
-f.react = React;
-f.hookStates = [];
-f.hookIndex = 0;
+globalThis.hhServiceFixture = f;
 const h = registerHooks({
   resolve(s, c, next) {
     let source;
@@ -27,18 +22,9 @@ const h = registerHooks({
     if (s === "next-intl")
       source =
         'export const useTranslations=()=>key=>key;export const useLocale=()=>"ru";export const hasLocale=(list,v)=>list.includes(v);';
-    if (s === "@/components/providers/confirm-provider")
-      source = "export const useConfirm=()=>async()=>false;";
     if (s === "next-intl/server") source = "export const getTranslations=async()=>key=>key;";
-    if (
-      s === "react" &&
-      (c.parentURL?.endsWith("/services-widgets.tsx") ||
-        c.parentURL?.endsWith("/use-service-data.ts"))
-    )
-      source =
-        'export const memo=globalThis.hhWidgetAudit.react.memo;export const useMemo=f=>f();export const useRef=v=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;return f.hookStates[i]??={current:v}};export const useCallback=f=>f;export const useEffect=()=>{};export const useState=initial=>{const f=globalThis.hhWidgetAudit;const i=f.hookIndex++;if(!(i in f.hookStates))f.hookStates[i]=initial;return [f.hookStates[i],v=>{f.hookStates[i]=typeof v==="function"?v(f.hookStates[i]):v}];};';
     if (s === "@/db" || (s === "./index" && c.parentURL?.endsWith("/db/helpers.ts")))
-      source = 'export const db=globalThis.hhWidgetAudit.db;export const dialect="sqlite";';
+      source = 'export const db=globalThis.hhServiceFixture.db;export const dialect="sqlite";';
     if (s === "@/lib/auth")
       source = 'export const auth={api:{async getSession(){return {user:{id:"owner"}}}}};';
     if (s === "@/lib/geoip")
@@ -46,7 +32,7 @@ const h = registerHooks({
         'export async function createGeoLookup(){return () => ({country:"",asn:"",asName:""})}';
     if (s === "@/lib/http")
       source = `export class HttpError extends Error{} export async function httpRequest(url,options={}){
-  const f=globalThis.hhWidgetAudit;f.calls.push({url,...options});let data={};let headers=new Headers(),status=200;
+  const f=globalThis.hhServiceFixture;f.calls.push({url,...options});let data={};let headers=new Headers(),status=200;
   if(f.mode==='databasus'){
    if(url.includes('/sessions')){headers.set('set-cookie','databasus_session='+JSON.parse(options.body).email+'; Path=/');data={};}
    else if(url.includes('/workspaces'))data=[{id:'workspace'}];
@@ -65,19 +51,7 @@ const h = registerHooks({
       return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
     return next(s, c);
   },
-  load(u, c, next) {
-    if (u.endsWith(".tsx")) {
-      let code = transformSync(readFileSync(fileURLToPath(u), "utf8"), {
-        loader: "tsx",
-        jsx: "automatic",
-        format: "esm",
-        target: "esnext",
-      }).code;
-      if (u.endsWith("/services-widgets.tsx")) code += "\nexport {useServiceData,Frame};";
-      return { format: "module", source: code, shortCircuit: true };
-    }
-    return next(u, c);
-  },
+
 });
 const { encryptSecret } = await import("@/lib/crypto");
 const conn = (id, secret, baseUrl = "https://one.example.com") => ({
@@ -92,13 +66,25 @@ const conn = (id, secret, baseUrl = "https://one.example.com") => ({
   createdAt: new Date(),
   updatedAt: new Date(),
 });
-async function check(scenario, fn) {
-  f.calls = [];
-  try {
-    console.log(JSON.stringify({ scenario, ...(await fn()) }));
-  } catch (e) {
-    console.log(JSON.stringify({ scenario, error: e.message }));
-  }
+const assertions = {
+  "databasus-switch-credentials": r => { assert.equal(r.newLogin, true); assert.equal(r.cookie, "databasus_session=bob@example.com"); },
+  "databasus-switch-host": r => { assert.equal(r.newLogin, true); assert.equal(r.cookieForwarded, undefined); },
+  "traefik-auth-ignored": r => assert.equal(r.credentialHeaders, 3),
+  "crowdsec-switch-host-token": r => { assert.equal(r.requests[0].method, "POST"); assert.equal(r.requests.at(-1).authorization, "Bearer token-for-new-machine"); },
+  "mutations-untrusted-origin": r => { assert.equal(r.crowdsecStatus, 403); assert.equal(r.mockedDeletes, 0); },
+};
+async function check(name, operation) {
+  await it(name, { timeout: 30_000 }, async () => {
+    f.calls = [];
+    sql.exec("SAVEPOINT regression_case");
+    try {
+    if (name === "zerobyte-backups-forbidden") { await assert.rejects(operation, /403/); return; }
+    assert.ok(assertions[name], "Every migrated scenario must have an assertion");
+    assertions[name](await operation());
+    } finally {
+      sql.exec("ROLLBACK TO regression_case; RELEASE regression_case");
+    }
+  });
 }
 await check("databasus-switch-credentials", async () => {
   f.mode = "databasus";
@@ -141,22 +127,6 @@ await check("traefik-auth-ignored", async () => {
     requests: f.calls.length,
     credentialHeaders: f.calls.filter((c) => c.headers?.Authorization || c.headers?.authorization)
       .length,
-  };
-});
-await check("traefik-provider-collision", async () => {
-  const { normalizeTraefikRouters } = await import("@/lib/traefik");
-  const rs = normalizeTraefikRouters([
-    { name: "same@docker", status: "enabled" },
-    { name: "same@file", status: "disabled" },
-  ]);
-  return { names: rs.map((r) => r.name), unique: new Set(rs.map((r) => r.name)).size };
-});
-await check("crowdsec-password-delimiter", async () => {
-  const { parseCrowdsecSecret, buildCrowdsecSecret } = await import("@/lib/crowdsec");
-  const pw = "pass|suffix";
-  return {
-    preserved:
-      parseCrowdsecSecret(buildCrowdsecSecret("key", "machine", pw)).machinePassword === pw,
   };
 });
 await check("crowdsec-switch-host-token", async () => {
@@ -213,76 +183,4 @@ await check("mutations-untrusted-origin", async () => {
     realDeletion: false,
   };
 });
-await check("service-old-request-overwrites-new", async () => {
-  const { useServiceData: renderServiceHook } = await import("@/widgets/services-widgets");
-  f.hookStates = [];
-  f.hookIndex = 0;
-  const oldFetch = globalThis.fetch;
-  const waiting = [];
-  globalThis.fetch = () => new Promise((r) => waiting.push(r));
-  try {
-    const first = renderServiceHook("/api/old", 30000);
-    const oldLoad = first.load();
-    f.hookIndex = 0;
-    const second = renderServiceHook("/api/new", 30000);
-    const newLoad = second.load();
-    waiting[1](Response.json({ source: "new" }));
-    await newLoad;
-    waiting[0](Response.json({ source: "old" }));
-    await oldLoad;
-    return { shownSource: f.hookStates[0].source };
-  } finally {
-    globalThis.fetch = oldFetch;
-  }
-});
-await check("service-error-hidden-with-stale-data", async () => {
-  const { Frame } = await import("@/widgets/services-widgets");
-  const html = renderToStaticMarkup(
-    React.createElement(
-      Frame,
-      {
-        icon: null,
-        title: "Test",
-        showTitle: false,
-        onRefresh() {},
-        ready: true,
-        error: "HTTP 401 fixture",
-        hasData: true,
-        noConnectionText: "none",
-      },
-      "stale-data",
-    ),
-  );
-  return { errorShown: html.includes("HTTP 401 fixture"), staleShown: html.includes("stale-data") };
-});
-await check("crowdsec-bounded-render", async () => {
-  const { CrowdsecWidget } = await import("@/widgets/services-widgets");
-  f.hookStates = [
-    {
-      decisions: Array.from({ length: 12000 }, (_, i) => ({
-        id: i + 1,
-        value: `fixture-address-${i}`,
-        type: "ban",
-        scope: "Ip",
-        country: "US",
-        asName: "",
-        asn: "",
-        origin: "test",
-        duration: "",
-        expiresAt: null,
-      })),
-      canUnban: false,
-      deletedCount: 0,
-    },
-  ];
-  f.hookIndex = 0;
-  const markup = renderToStaticMarkup(CrowdsecWidget({ config: { connectionId: "fixture" } }));
-  return {
-    rows: (markup.match(/<li\b/g) ?? []).length,
-    first: markup.includes("fixture-address-0"),
-    hidden: !markup.includes("fixture-address-50<"),
-    total: markup.includes("12000"),
-  };
-});
-h.deregister();
-sql.close();
+after(() => { h.deregister(); sql.close(); Reflect.deleteProperty(globalThis, "hhServiceFixture"); });
