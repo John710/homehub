@@ -1,3 +1,4 @@
+import { SiteFrame } from "@/components/layout/site-frame";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/layout/app-header";
@@ -32,13 +33,5 @@ export default async function AppLayout({
   const labels = shellLabels(await getTranslations("shell"));
   const pages = await listPages(user.id);
 
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <AppHeader name={user.name} image={user.image} pages={pages} names={await localeNames()} />
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-
-      <SiteFooter name={t("app.name")} labels={labels} />
-    </div>
-  );
+  return <SiteFrame header={<AppHeader name={user.name} image={user.image} pages={pages} names={await localeNames()}/>} footer={<SiteFooter name={t("app.name")} labels={labels}/>} skipLabel={t("suiteAuth.skipToContent")}>{children}</SiteFrame>;
 }

@@ -2,7 +2,7 @@
 import { LayoutGrid } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { HeaderAccount } from "@/components/layout/account-controls";
-import { CommandPalette, CommandPaletteButton } from "@/components/layout/command-palette";
+import { AppPalette, AppPaletteButton } from "@/components/layout/app-palette";
 import { HeaderNotifications } from "@/components/layout/header-notifications";
 import { SiteHeader } from "@/components/layout/site-header";
 import { localizedPath } from "@/i18n/paths";
@@ -34,11 +34,11 @@ export function AppHeader({
       homeHref={localizedPath(locale, "/")}
       links={links}
       labels={shellLabels(useTranslations("shell"))}
-      search={<CommandPaletteButton />}
+      search={<AppPaletteButton />}
       bell={<HeaderNotifications />}
       account={<HeaderAccount name={name} image={image} names={names} />}
     >
-      <CommandPalette />
+      <AppPalette />
     </SiteHeader>
   );
 }

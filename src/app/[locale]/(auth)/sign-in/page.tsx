@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { user } from "@/db/schema";
 import { redirect } from "@/i18n/navigation";
 import { oidcEnabled, oidcProviderName } from "@/lib/env";
-import { safeNextPath } from "@/lib/redirect";
+import { safeNextPath } from "@/lib/safe-next";
 
 // The user count is read at runtime: otherwise the static prerender would fix the value from
 // the build environment (in Docker it is not set).

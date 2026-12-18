@@ -1,14 +1,15 @@
 /** Shared next-intl request runtime. URL defaults and domain time-zone settings are adapter data. */
+import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 import {
   FALLBACK_LOCALE,
   type MessageTree,
   messageFallback,
-  supportedLocale,
+  resolveLocale,
   withFallback,
 } from "./core";
-import { routing } from "./routing";
-import { requestSettings } from "./settings";
+import { localeCookieName, routing } from "./routing";
+import { preferredLocale, requestSettings } from "./settings";
 
 async function loadMessages(locale: string): Promise<MessageTree> {
   const imported = (await import(`../../messages/${locale}.json`)) as { default: MessageTree };
@@ -16,10 +17,8 @@ async function loadMessages(locale: string): Promise<MessageTree> {
 }
 export default getRequestConfig(async ({ requestLocale, locale: explicitLocale }) => {
   const requested = await requestLocale;
-  const locale =
-    supportedLocale(explicitLocale, routing.locales) ??
-    supportedLocale(requested, routing.locales) ??
-    FALLBACK_LOCALE;
+  const [store, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const locale = resolveLocale({explicit: explicitLocale ?? requested ?? await preferredLocale(requestHeaders), cookie: store.get(localeCookieName)?.value, acceptLanguage: requestHeaders.get("accept-language"), locales: routing.locales});
   const base = await loadMessages(FALLBACK_LOCALE);
   const messages =
     locale === FALLBACK_LOCALE ? base : withFallback(base, await loadMessages(locale));

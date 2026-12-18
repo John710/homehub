@@ -1,26 +1,23 @@
 "use client";
 
 /** HomeHub identity, locale and session operations for the shared shell controls. */
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { localizedPath } from "@/i18n/paths";
-import { rememberLocale } from "@/i18n/remember-locale";
+import { useI18n } from "@/i18n/client";
 import { routing } from "@/i18n/routing";
 import { ISSUES_URL, REPOSITORY_URL } from "@/lib/app-version";
 import { defaultHelpGroups, shellLabels } from "@/lib/shell-types";
 import { signOutLocalSession } from "@/lib/sign-out";
 
 function useAccountControls(names: Record<string, string> = {}) {
-  const locale = useLocale();
+  const {locale,setLocale}=useI18n();
   const labels = shellLabels(useTranslations("shell"));
-  const pathname = usePathname();
+  
   const router = useRouter();
-  async function onLocaleChange(next: string) {
-    await rememberLocale(next);
-    router.replace(`${pathname}${window.location.search}${window.location.hash}`, { locale: next });
-  }
+  async function onLocaleChange(next:string){await setLocale(next);}
   return {
     locale,
     labels,
