@@ -5,6 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A shared-source manifest and offline gate for copied suite components, helpers, contracts, and the CPU sampler embedded in HomeBro. Cross-repository refresh requires all four matching checkouts.
+
 - Consolidate historical widget/dashboard/bootstrap probes into named domain tests, merge overlapping pure cases into existing suites, use real React lifecycle regressions and isolate scenario writes with rollback. Infrastructure and linked-app notification watchers use domain factories with one scheduling context instead of test-time source export patches.
 
 - Share locale negotiation, catalogue fallback and date/number format settings across the suite; API and UI messages fall back to Russian independently of the default URL language.
