@@ -264,9 +264,9 @@ select option {
   opacity: 1;
 }
 
-/* The editor is portalled to body; hide handles throughout the page while it is open. */
-body:has(.hh-editor-backdrop) .grid-stack .ui-resizable-handle,
-body:has(.hh-editor-backdrop) .grid-stack .widget-handle {
+/* Shared modals are portalled to body; hide underlying grid controls while any is open. */
+body:has([aria-modal="true"]) .grid-stack .ui-resizable-handle,
+body:has([aria-modal="true"]) .grid-stack .widget-handle {
   visibility: hidden;
   pointer-events: none;
 }

@@ -347,3 +347,7 @@ The shared CI tests code, builds the full runtime image and checks its non-root 
 Deployment remains an explicit operation. Public examples must use operator-supplied network addresses, resource limits, file-backed secrets and a reverse proxy; no owner's infrastructure belongs in repository files. Existing local Compose files are not changed by this infrastructure refactor.
 
 Linux host metrics use the same reader in HomeHub and HomeBro (embedded in the agent, with no extra runtime file). It prefers mounted host proc files with per-file fallback, caches disk statistics for fifteen seconds, filters/deduplicates mount rows, and treats missing/reset network counters as a fresh baseline. Shared filesystem/clock vectors cover memory, mounts, thermal zones and network rates alongside the CPU contracts.
+
+Clock and weather editor sections share cancellable city search and accessible suggestions. Query, locale, source and selection changes fence stale responses; saved city labels remain visible. Timezone catalogues are loaded only for clock editors, and weather entity requests abort and clear their loading state when the connection changes.
+
+The widget editor uses the shared suite modal frame, focus/escape/scroll behavior and nested close confirmation. Grid drag and resize handles remain hidden while any modal is open.

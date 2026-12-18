@@ -15,6 +15,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 - Share the complete Linux host metrics reader with the suite while keeping HomeBro standalone: host proc fallback, fifteen-second disk cache, portable mount filtering, memory/thermal handling and network counter reset recovery.
 
+- Use the suite modal for widget editing and hide underlying grid controls during every modal, preserving nested close confirmation.
+
+- Extract clock/weather editor sections and share cancellable geocoding: fence stale results, support semantic suggestion clicks, keep saved city labels, avoid timezone work for unrelated widgets, and cancel obsolete weather entity requests.
+
 - Share locale negotiation, catalogue fallback and date/number format settings across the suite; API and UI messages fall back to Russian independently of the default URL language.
 
 - Share header/navigation, profile/language/theme controls, help, notification states and footer across the suite. Add shared React/DOM regression contracts and reuse the modal test fixture.

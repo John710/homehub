@@ -1,18 +1,13 @@
 "use client";
 
-import { X } from "lucide-react";
-
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
+import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
-import { useBodyScrollLock, useEscapeLayer, useFocusTrap } from "@/lib/focus-trap";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
-import { cityFromZone } from "@/lib/time";
-import { OverlayLayerContext, UI_LAYERS, useOverlayLayer } from "@/lib/ui-layers";
 import { UPTIME_METHODS } from "@/lib/uptime";
 import {
   buildConfig,
@@ -27,10 +22,11 @@ import {
   HaCameraFields,
   HaIconsFields,
   HaListFields,
-  type HaListItem,
   HaSensorFields,
   HaSwitchFields,
 } from "./homeassistant-fields";
+
+import { ClockFields, WeatherFields } from "./location-fields";
 
 const inputClass = "input w-full";
 const textareaClass = "textarea w-full";
@@ -72,15 +68,6 @@ export function WidgetEditor({
   const [form, setForm] = useState<Record<string, string>>(() =>
     initialForm(effectiveType, widget?.config ?? defaultWidgetConfig(effectiveType)),
   );
-  const [mounted, setMounted] = useState(false);
-  const boxRef = useRef<HTMLFormElement>(null);
-  useBodyScrollLock(true);
-  const scope = useOverlayLayer(mounted, UI_LAYERS.dialog);
-  useFocusTrap(boxRef, mounted, scope.level, scope);
-  useEscapeLayer(mounted, () => void requestClose(), scope.level, scope);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,48 +106,21 @@ export function WidgetEditor({
     if (await confirm({ description: t("builder.confirmClose") })) onClose();
   }
 
-  if (!mounted) return null;
-  return createPortal(
-    <OverlayLayerContext.Provider value={scope}>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking the backdrop closes the dialog */}
-      <div
-        className="hh-editor-backdrop widget-no-drag fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
-        style={{ zIndex: scope.level }}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) void requestClose();
-        }}
-      >
-        <form
-          ref={boxRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("builder.edit")}
-          onSubmit={save}
-          className={`relative flex max-h-[85vh] w-full flex-col gap-3 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-4 shadow-lg ${effectiveType === "note" ? "max-w-xl" : "max-w-md"}`}
-        >
-          <button
-            type="button"
-            aria-label={t("common.close")}
-            className="btn btn-circle btn-error btn-sm absolute top-3 right-3 z-10 shadow-md"
-            onClick={() => void requestClose()}
-          >
-            <X className="size-4" />
+  return (
+    <Modal title={t("builder.edit")} size={effectiveType === "note" ? "lg" : "md"} onClose={() => void requestClose()}>
+      <form onSubmit={save} className="flex flex-col gap-3">
+        <Fields type={effectiveType} form={form} set={set} connections={connections} />
+        {error && <p className="text-error text-sm">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={ghostButtonClass} onClick={() => void requestClose()}>
+            {t("builder.cancel")}
           </button>
-          <h2 className="pr-10 font-semibold text-base">{t("builder.edit")}</h2>
-          <Fields type={effectiveType} form={form} set={set} connections={connections} />
-          {error && <p className="text-error text-sm">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className={ghostButtonClass} onClick={() => void requestClose()}>
-              {t("builder.cancel")}
-            </button>
-            <button type="submit" className={buttonClass} disabled={pending}>
-              {t("builder.save")}
-            </button>
-          </div>
-        </form>
-      </div>
-    </OverlayLayerContext.Provider>,
-    document.body,
+          <button type="submit" className={buttonClass} disabled={pending}>
+            {t("builder.save")}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -379,57 +339,11 @@ function Fields({
   connections: ConnectionOption[];
 }) {
   const t = useTranslations();
-  const locale = useLocale();
   const famileeConnections = connections.filter((c) => c.providerId === "familee");
   const proxmoxConnections = connections.filter((c) => c.providerId === "proxmox");
   const openwrtConnections = connections.filter((c) => c.providerId === "openwrt");
   const xuiConnections = connections.filter((c) => c.providerId === "3x-ui");
   const hostConnections = connections.filter((c) => c.providerId === AGENT_PROVIDER_ID);
-  const [zones, setZones] = useState<string[]>([]);
-  useEffect(() => {
-    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-    if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
-  }, []);
-
-  // The clock's city search (like the weather one): typing a city in any language finds it,
-  // and picking it sets both the timezone and the label the widget shows.
-  const [cityQuery, setCityQuery] = useState(form.place || "");
-  const [cityPlaces, setCityPlaces] = useState<PlaceListItem[]>([]);
-  const [citySearching, setCitySearching] = useState(false);
-  const [chosenCity, setChosenCity] = useState(form.place || "");
-  useEffect(() => {
-    const term = cityQuery.trim();
-    if (term.length < 2 || term === chosenCity) {
-      setCityPlaces([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        setCitySearching(true);
-        try {
-          const res = await fetch(
-            `/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${locale}`,
-          );
-          const data = (await res.json()) as { places?: PlaceListItem[] };
-          setCityPlaces(data.places ?? []);
-        } catch {
-          setCityPlaces([]);
-        } finally {
-          setCitySearching(false);
-        }
-      })();
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [cityQuery, chosenCity, locale]);
-
-  function chooseCity(place: PlaceListItem) {
-    const label = [place.name, place.region, place.country].filter(Boolean).join(", ");
-    set("place", label);
-    if (place.timezone) set("tz", place.timezone);
-    setCityQuery(label);
-    setChosenCity(label);
-    setCityPlaces([]);
-  }
   switch (type) {
     case "link":
       return (
@@ -505,123 +419,7 @@ function Fields({
     case "checklist":
       return <ChecklistFields form={form} set={set} />;
     case "clock":
-      return (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.viewLabel")}</span>
-            <select
-              className={inputClass}
-              value={form.view}
-              onChange={(e) => set("view", e.target.value)}
-            >
-              <option value="digital">{t("field.view.digital")}</option>
-              <option value="analog">{t("field.view.analog")}</option>
-            </select>
-          </label>
-          {form.view === "analog" && (
-            <label className={labelClass}>
-              <span className="text-base-content/60">{t("clock.face")}</span>
-              <select
-                className={inputClass}
-                value={form.face}
-                onChange={(e) => set("face", e.target.value)}
-              >
-                <option value="minimal">{t("clock.faceMinimal")}</option>
-                <option value="classic">{t("clock.faceClassic")}</option>
-                <option value="sport">{t("clock.faceSport")}</option>
-                <option value="military">{t("clock.faceMilitary")}</option>
-                <option value="casio">{t("clock.faceCasio")}</option>
-              </select>
-            </label>
-          )}
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("weather.city")}</span>
-            <input
-              className={inputClass}
-              value={cityQuery}
-              onChange={(e) => setCityQuery(e.target.value)}
-              placeholder={t("weather.cityPlaceholder")}
-            />
-          </label>
-          {citySearching && (
-            <span className="text-base-content/60 text-xs">{t("common.loading")}</span>
-          )}
-          {cityPlaces.length > 0 && (
-            <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
-              {cityPlaces.map((place) => (
-                <li key={`${place.name}-${place.lat}-${place.lon}`}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
-                    // The list must not be replaced before the click lands: the input would blur first.
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      chooseCity(place);
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
-                    <span className="shrink-0 text-base-content/50 text-xs">
-                      {[place.region, place.country].filter(Boolean).join(", ")}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.tz")}</span>
-            <input
-              className={inputClass}
-              list="tz-list"
-              placeholder="Europe/Moscow"
-              value={form.tz}
-              onChange={(e) => {
-                set("tz", e.target.value);
-                // A hand-typed zone has no chosen city label: the widget derives one from it.
-                set("place", "");
-                setCityQuery("");
-                setChosenCity("");
-              }}
-            />
-            <span className="text-base-content/60 text-xs">
-              {form.place || cityFromZone(form.tz) || "—"}
-            </span>
-          </label>
-          <datalist id="tz-list">
-            {zones.map((zone) => (
-              <option key={zone} value={zone} />
-            ))}
-          </datalist>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.format")}</span>
-            <select
-              className={inputClass}
-              value={form.format}
-              onChange={(e) => set("format", e.target.value)}
-            >
-              <option value="24">24</option>
-              <option value="12">12</option>
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.label")}</span>
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-            />
-          </label>
-          <label className="flex items-center gap-1.5 text-sm">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={form.showTitle !== "false"}
-              onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
-            />
-            <span>{t("field.showTitle")}</span>
-          </label>
-        </>
-      );
+      return <ClockFields form={form} set={set} />;
     case "status":
       return (
         <>
@@ -1893,240 +1691,6 @@ function StatusRows({
       >
         {t("field.addLink")}
       </button>
-    </div>
-  );
-}
-
-/** One city from the geocoding search. */
-interface PlaceListItem {
-  name: string;
-  region: string;
-  country: string;
-  lat: number;
-  lon: number;
-  timezone?: string;
-}
-
-/** "Weather" widget fields: the source, and the place or the Home Assistant entity. */
-function WeatherFields({
-  form,
-  set,
-  connections,
-}: {
-  form: Record<string, string>;
-  set: (key: string, value: string) => void;
-  connections: ConnectionOption[];
-}) {
-  const t = useTranslations();
-  const locale = useLocale();
-  const haConnections = connections.filter((c) => c.providerId === "homeassistant");
-  const [query, setQuery] = useState("");
-  const [places, setPlaces] = useState<PlaceListItem[]>([]);
-  const [searching, setSearching] = useState(false);
-  /** The label of the chosen city: the field keeps it, and it is not searched for again. */
-  const [chosen, setChosen] = useState(form.place);
-  const [entities, setEntities] = useState<HaListItem[]>([]);
-  const [loadingEntities, setLoadingEntities] = useState(false);
-
-  // The city search is debounced: every keystroke would otherwise be a request.
-  useEffect(() => {
-    const term = query.trim();
-    // A chosen city stays in the field; searching for it again would only reopen the list.
-    if (term.length < 2 || term === chosen) {
-      setPlaces([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        setSearching(true);
-        try {
-          const res = await fetch(
-            `/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${locale}`,
-          );
-          const data = (await res.json()) as { places?: PlaceListItem[] };
-          setPlaces(data.places ?? []);
-        } catch {
-          setPlaces([]);
-        } finally {
-          setSearching(false);
-        }
-      })();
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [query, chosen, locale]);
-
-  useEffect(() => {
-    if (form.source !== "homeassistant" || !form.connectionId) {
-      setEntities([]);
-      return;
-    }
-    let active = true;
-    setLoadingEntities(true);
-    void (async () => {
-      try {
-        const res = await fetch(
-          `/api/homeassistant?connectionId=${encodeURIComponent(form.connectionId)}`,
-        );
-        const data = (await res.json()) as { entities?: HaListItem[] };
-        if (!active) return;
-        setEntities((data.entities ?? []).filter((entity) => entity.domain === "weather"));
-      } catch {
-        if (active) setEntities([]);
-      } finally {
-        if (active) setLoadingEntities(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [form.source, form.connectionId]);
-
-  /** Picks a city: the coordinates and the label go into the config, and the field keeps the name. */
-  function choose(place: PlaceListItem) {
-    const label = [place.name, place.region, place.country].filter(Boolean).join(", ");
-    set("latitude", String(place.lat));
-    set("longitude", String(place.lon));
-    set("place", label);
-    setQuery(label);
-    setChosen(label);
-    setPlaces([]);
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("weather.view")}</span>
-        <select
-          className={inputClass}
-          value={form.view}
-          onChange={(e) => set("view", e.target.value)}
-        >
-          <option value="large">{t("weather.viewLarge")}</option>
-          <option value="small">{t("weather.viewSmall")}</option>
-        </select>
-      </label>
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("weather.unit")}</span>
-        <select
-          className={inputClass}
-          value={form.unit}
-          onChange={(e) => set("unit", e.target.value)}
-        >
-          <option value="c">°C</option>
-          <option value="f">°F</option>
-        </select>
-      </label>
-      <label className="flex items-center gap-1.5 text-sm">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-sm"
-          checked={form.showTitle !== "false"}
-          onChange={(e) => set("showTitle", e.target.checked ? "true" : "false")}
-        />
-        <span>{t("field.showTitle")}</span>
-      </label>
-
-      {/* The source is a choice only when Home Assistant is connected; otherwise Open-Meteo. */}
-      {haConnections.length > 0 && (
-        <label className={labelClass}>
-          <span className="text-base-content/60">{t("weather.source")}</span>
-          <select
-            className={inputClass}
-            value={form.source}
-            onChange={(e) => set("source", e.target.value)}
-          >
-            <option value="openmeteo">{t("weather.sourceOpenMeteo")}</option>
-            <option value="homeassistant">{t("weather.sourceHomeAssistant")}</option>
-          </select>
-        </label>
-      )}
-
-      {form.source === "homeassistant" ? (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("field.connection")}</span>
-            <select
-              className={inputClass}
-              value={form.connectionId}
-              onChange={(e) => set("connectionId", e.target.value)}
-            >
-              <option value="">{t("field.connectionNone")}</option>
-              {haConnections.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("weather.entity")}</span>
-            <select
-              className={inputClass}
-              value={form.entityId}
-              onChange={(e) => set("entityId", e.target.value)}
-            >
-              <option value="">—</option>
-              {entities.map((entity) => (
-                <option key={entity.entityId} value={entity.entityId}>
-                  {entity.name}
-                </option>
-              ))}
-            </select>
-            {loadingEntities && (
-              <span className="text-base-content/60 text-xs">{t("common.loading")}</span>
-            )}
-          </label>
-        </>
-      ) : (
-        <>
-          <label className={labelClass}>
-            <span className="text-base-content/60">{t("weather.city")}</span>
-            <input
-              className={inputClass}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("weather.cityPlaceholder")}
-            />
-          </label>
-          {searching && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
-          {places.length > 0 && (
-            <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
-              {places.map((place) => (
-                <li key={`${place.name}-${place.lat}-${place.lon}`}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
-                    // The list must not be replaced before the click lands: the input would blur first.
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      choose(place);
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
-                    <span className="shrink-0 text-base-content/50 text-xs">
-                      {[place.region, place.country].filter(Boolean).join(", ")}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {form.place && (
-            <span className="text-base-content/60 text-xs">
-              {t("weather.chosen", { place: form.place })}
-            </span>
-          )}
-        </>
-      )}
-
-      <label className={labelClass}>
-        <span className="text-base-content/60">{t("field.label")}</span>
-        <input
-          className={inputClass}
-          value={form.title}
-          onChange={(e) => set("title", e.target.value)}
-        />
-      </label>
     </div>
   );
 }
