@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Use the suite modal for widget editing and hide underlying grid controls during every modal, preserving nested close confirmation.
+
 - Extract clock/weather editor sections and share cancellable geocoding: fence stale results, support semantic suggestion clicks, keep saved city labels, avoid timezone work for unrelated widgets, and cancel obsolete weather entity requests.
 
 - Share locale negotiation, catalogue fallback and date/number format settings across the suite; API and UI messages fall back to Russian independently of the default URL language.
