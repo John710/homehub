@@ -8,6 +8,8 @@
  * the user finds the switch. Pure module: safe to import from client components.
  */
 
+import { splitShoutrrrTargets } from "@/lib/notification-targets";
+
 export const NOTIFICATION_GROUPS = [
   { id: "services", labelKey: "profile.notifGroups.services" },
   { id: "homeassistant", labelKey: "profile.notifGroups.homeassistant" },
@@ -114,14 +116,6 @@ export function isNotificationEnabled(prefs: NotificationPrefs, type: string): b
  */
 export function isValidShoutrrrTarget(target: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(target.trim());
-}
-
-/** Newlines separate targets; legacy commas split only before another URL scheme. */
-export function splitShoutrrrTargets(value: string): string[] {
-  return value
-    .split(/\r?\n|,\s*(?=[a-zA-Z][a-zA-Z0-9+.-]*:\/\/)/)
-    .map((target) => target.trim())
-    .filter(Boolean);
 }
 
 /** Whether every comma-separated target of a shoutrrr field value is usable. */

@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Connect the shared notification settings to owner-scoped Web Push and Shoutrrr delivery.
+
 - Use the shared checker for the root message catalogues.
 
 - Use the shared release parser and cache, coalescing concurrent lookups.

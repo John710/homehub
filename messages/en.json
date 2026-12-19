@@ -1507,5 +1507,11 @@
     "vapidNotConfigured": "Keys are not generated. Push notifications are unavailable.",
     "vapidRegenerate": "Regenerate keys",
     "vapidTitle": "Push Notification Keys (VAPID)"
+  },
+  "suiteDeliveryTest": {
+    "title": "Test notification",
+    "bell": "The notification feed is working.",
+    "push": "Browser notifications are working.",
+    "shoutrrr": "Shoutrrr delivery is working."
   }
 }

@@ -7,14 +7,13 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { generateRequestDetails } from "web-push";
 import { db } from "@/db";
 import { pushSubscription, user } from "@/db/schema";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
+import { deliverWebPush } from "@/lib/web-push-delivery";
 
 const PUSH_SEND_TIMEOUT_MS = 10_000;
-const CONCURRENCY = 5;
 
 /** Sends one payload to every subscription the user enabled. */
 export async function sendPushToAll(
@@ -46,71 +45,38 @@ export async function sendPushToAll(
   const subs = await db
     .select({
       endpoint: pushSubscription.endpoint,
-      p256Dh: pushSubscription.p256Dh,
+      p256dh: pushSubscription.p256Dh,
       auth: pushSubscription.auth,
     })
     .from(pushSubscription)
     .where(eq(pushSubscription.userId, userId));
 
-  let sent = 0;
-  let failed = 0;
-
-  const sendOne = async (sub: (typeof subs)[number]) => {
-    try {
-      if (new URL(sub.endpoint).protocol !== "https:")
-        throw new Error("Push endpoint must use HTTPS");
-      const request = generateRequestDetails(
-        {
-          endpoint: sub.endpoint,
-          keys: { p256dh: sub.p256Dh, auth: sub.auth },
-        },
-        payload,
-        {
-          vapidDetails: {
-            subject: userRow.subject || "mailto:admin@localhost",
-            publicKey: userRow.publicKey as string,
-            privateKey,
-          },
-        },
-      );
-      const response = await httpRequest(sub.endpoint, {
+  return deliverWebPush({
+    subscriptions: subs,
+    vapid: {
+      subject: userRow.subject || "mailto:admin@localhost",
+      publicKey: userRow.publicKey,
+      privateKey,
+    },
+    payload,
+    async post(endpoint, request) {
+      const response = await httpRequest(endpoint, {
         method: "POST",
-        headers: Object.fromEntries(
-          Object.entries(request.headers).map(([key, value]) => [key, String(value)]),
-        ),
-        body: request.body ?? undefined,
+        headers: request.headers,
+        body: request.body,
         timeoutMs: PUSH_SEND_TIMEOUT_MS,
         maxBytes: 64 * 1024,
-        // A push endpoint is an opaque capability and must not redirect to another recipient.
         maxRedirects: 0,
       });
-      if (response.status < 200 || response.status >= 300) {
-        throw Object.assign(new Error("Push service rejected delivery"), {
-          statusCode: response.status,
-        });
-      }
-      sent++;
-    } catch (err) {
-      const e = err as { statusCode?: number; message?: string };
-      console.warn({ statusCode: e.statusCode, message: e.message }, "Push send failed");
-      if (e.statusCode === 410 || e.statusCode === 404) {
-        try {
-          await db
-            .delete(pushSubscription)
-            .where(
-              and(eq(pushSubscription.endpoint, sub.endpoint), eq(pushSubscription.userId, userId)),
-            );
-        } catch (delErr) {
-          console.error({ err: delErr }, "Failed to delete stale push subscription");
-        }
-      }
-      failed++;
-    }
-  };
-
-  for (let i = 0; i < subs.length; i += CONCURRENCY) {
-    await Promise.all(subs.slice(i, i + CONCURRENCY).map(sendOne));
-  }
-
-  return { sent, failed };
+      return response.status;
+    },
+    async retire(sub) {
+      await db.delete(pushSubscription).where(and(
+        eq(pushSubscription.endpoint, sub.endpoint),
+        eq(pushSubscription.userId, userId),
+        eq(pushSubscription.p256Dh, sub.p256dh),
+        eq(pushSubscription.auth, sub.auth),
+      ));
+    },
+  });
 }

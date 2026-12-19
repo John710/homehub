@@ -1,3 +1,4 @@
+import { splitShoutrrrTargets } from "@/lib/notification-targets";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { detectShoutrrrProvider, SHOUTRRR_PROVIDERS } from "../src/lib/delivery-providers";
@@ -26,7 +27,6 @@ import {
   resolveNotificationPrefs,
   shoutrrrTargetsValid,
   shoutrrrUrlProblem,
-  splitShoutrrrTargets,
 } from "@/lib/notify-types";
 import { stateKey } from "@/lib/state-key";
 
