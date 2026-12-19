@@ -1,5 +1,5 @@
 import { count } from "drizzle-orm";
-import { LoginForm } from "@/components/auth/login-form";
+import { SignInForm } from "@/components/auth/sign-in-form";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { redirect } from "@/i18n/navigation";
@@ -26,7 +26,7 @@ export default async function LoginPage({
   if (userCount === 0) redirect({ href: "/setup", locale });
 
   return (
-    <LoginForm
+    <SignInForm
       next={safeNextPath(next)}
       oidcProviderName={oidcEnabled ? oidcProviderName : undefined}
       oidcFailed={Boolean(error)}
