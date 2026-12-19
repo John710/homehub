@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { detectShoutrrrProvider, SHOUTRRR_PROVIDERS } from "../src/lib/delivery-providers";
 import {
   budgetLevel,
   certStage,
@@ -16,7 +17,6 @@ import {
   parseDhcpLeases,
 } from "@/lib/notify-rules";
 import {
-  detectShoutrrrProvider,
   isNotificationEnabled,
   isNotificationType,
   isValidShoutrrrTarget,
@@ -24,7 +24,6 @@ import {
   normalizeShoutrrrUrl,
   parseNotificationPrefs,
   resolveNotificationPrefs,
-  SHOUTRRR_PROVIDERS,
   shoutrrrTargetsValid,
   shoutrrrUrlProblem,
   splitShoutrrrTargets,

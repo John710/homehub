@@ -361,3 +361,5 @@ Run the shared catalogue checker with npm run test:i18n. Every catalogue in the 
 Profile identity, avatars, linked credentials, sessions and API keys share the suite transport. Optional usernames and saved language preferences can be set without changing existing email sign-in. A personal API key can read the owner's dashboard page list and counts through the versioned API.
 
 Profile and Settings use the suite’s shared account controls. Notification preferences are under Settings. Existing domain management tools remain available.
+
+The web apps use the same theme stylesheet and delivery settings. Push registration is managed separately for each browser, and saved Shoutrrr targets stay on the server.

@@ -25,6 +25,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 - Extract clock/weather editor sections and share cancellable geocoding: fence stale results, support semantic suggestion clicks, keep saved city labels, avoid timezone work for unrelated widgets, and cancel obsolete weather entity requests.
 
+- Use shared theme and notification delivery controls across the web apps.
+
 - Use the common profile and settings composition, and keep domain management and notification preferences available.
 
 - Share locale negotiation, catalogue fallback and date/number format settings across the suite; API and UI messages fall back to Russian independently of the default URL language.
