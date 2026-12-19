@@ -310,3 +310,5 @@ Set `TEST_APP` to the project name (`homehub`, `familee` or `finapp`); Familee's
 The suite header, desktop/mobile navigation, account menu, language and theme controls, help dialog, notification feed, and footer share one implementation across HomeHub, Familee and FinApp. Help lists the implemented Ctrl/Cmd+K, ?, and Escape shortcuts. Notification failures remain visible and can be retried; failed read requests keep unread counts intact. Shared React/DOM contracts cover these controls alongside the modal contracts.
 
 Profile and Settings use the suite’s shared account controls. Notification preferences are under Settings. Existing domain management tools remain available.
+
+The web apps use the same theme stylesheet and delivery settings. Push registration is managed separately for each browser, and saved Shoutrrr targets stay on the server.

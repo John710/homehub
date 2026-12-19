@@ -5,7 +5,7 @@ import { InvitesManager } from "@/components/admin/invites-manager";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { PagesManager } from "@/components/pages/pages-manager";
 import { NotificationPrefsSection } from "@/components/profile/notification-prefs-section";
-import { PushSection } from "@/components/profile/push-section";
+import { DeliverySettings } from "@/components/settings/delivery-settings";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { IconsManager } from "@/components/settings/icons-manager";
 import { db } from "@/db";
@@ -60,7 +60,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
     <SettingsFrame
       delivery={
         <>
-          <PushSection />
+          <DeliverySettings />
           <NotificationPrefsSection />
         </>
       }
