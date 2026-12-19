@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Use the shared release parser and cache, coalescing concurrent lookups.
+
 - Reject whitespace-only file secrets before fallback generation and isolate SQL fixture child environments from production settings.
 
 ### Added

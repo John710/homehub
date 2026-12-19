@@ -353,3 +353,5 @@ Clock and weather editor sections share cancellable city search and accessible s
 The widget editor uses the shared suite modal frame, focus/escape/scroll behavior and nested close confirmation. Grid drag and resize handles remain hidden while any modal is open.
 
 Whitespace-only file secrets are rejected before fallback generation or startup. SQL fixture child processes inherit OS settings and explicit dummy/fixture values, excluding production secret files, proxies and Node preload flags.
+
+The release checker shares one lookup across simultaneous requests and caches failed lookups for less time than successful ones.
