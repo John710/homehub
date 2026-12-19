@@ -1,13 +1,16 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { InvitesManager } from "@/components/admin/invites-manager";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { PagesManager } from "@/components/pages/pages-manager";
+import { NotificationPrefsSection } from "@/components/profile/notification-prefs-section";
+import { PushSection } from "@/components/profile/push-section";
+import { SettingsFrame } from "@/components/settings/settings-frame";
 import { IconsManager } from "@/components/settings/icons-manager";
 import { db } from "@/db";
 import { integrationConnection, invite } from "@/db/schema";
+import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import type { AuthType, ConnectionSummary } from "@/lib/connections";
 import { toInviteSummary } from "@/lib/invites";
@@ -17,9 +20,11 @@ import { listUploads } from "@/lib/uploads";
 import { uploadUsage } from "@/lib/uploads-usage";
 
 /** Settings: pages, connections and (for an administrator) panel access. */
-export default async function SettingsPage() {
+export default async function SettingsPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  setRequestLocale(locale);
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/sign-in");
+  if (!session) return redirect({ href: "/sign-in?next=%2Fsettings", locale });
 
   const t = await getTranslations();
   const admin = session.user.role === "admin";
@@ -52,12 +57,14 @@ export default async function SettingsPage() {
   }));
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-10">
-      <div>
-        <h1 className="font-semibold font-serif text-2xl">{t("settings.title")}</h1>
-        <p className="mt-1 text-base-content/60 text-sm">{t("settings.subtitle")}</p>
-      </div>
-
+    <SettingsFrame
+      delivery={
+        <>
+          <PushSection />
+          <NotificationPrefsSection />
+        </>
+      }
+    >
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold font-serif text-lg">{t("pages.title")}</h2>
         <PagesManager initialPages={pages} />
@@ -79,6 +86,6 @@ export default async function SettingsPage() {
           <InvitesManager initialInvites={invites.map(toInviteSummary)} />
         </section>
       )}
-    </div>
+    </SettingsFrame>
   );
 }

@@ -1,227 +1,180 @@
 "use client";
-
-/**
- * HomeHub — TOTP two-factor management (better-auth twoFactor plugin).
- *
- * Enabling returns a totpURI (shown as QR plus the raw secret for manual
- * entry) and one-time backup codes; the authenticator becomes active only
- * after a code verifies. Password sign-ins are then challenged; provider
- * (OIDC) sign-ins are not covered by the plugin and rely on the provider's
- * own login, which the hint text states plainly. Accounts without a
- * credential password manage 2FA passwordlessly (allowPasswordless).
- */
-
+import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
-import QRCode from "qrcode";
-import { type FormEvent, useState, useTransition } from "react";
-import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
-
+import { copyText } from "@/lib/clipboard";
+import { ProfileSection, ProfileFeedback, useProfileTask } from "./profile-ui";
 export function TwoFactorSection({
-  enabled: initiallyEnabled,
+  enabled,
   hasPassword,
+  onChange,
 }: {
   enabled: boolean;
   hasPassword: boolean;
+  onChange: (enabled: boolean) => void;
 }) {
-  const t = useTranslations();
-  const router = useRouter();
-  const [enabled, setEnabled] = useState(initiallyEnabled);
+  const t = useTranslations("suiteProfile");
+  const task = useProfileTask();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [totpUri, setTotpUri] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [uri, setUri] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [codes, setCodes] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState(false);
-  const [pending, startTransition] = useTransition();
-
-  const secret = totpUri ? new URL(totpUri).searchParams.get("secret") : null;
-
-  function fail() {
-    setError(true);
-  }
-
-  function onEnable(event: FormEvent) {
+  const secret = uri ? new URL(uri).searchParams.get("secret") : null;
+  const passwordField = hasPassword && (
+    <label className="flex flex-col gap-1.5 text-sm">
+      <span className="font-medium">{t("currentPassword")}</span>
+      <input
+        type="password"
+        autoComplete="current-password"
+        className="input w-full sm:max-w-xs"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        disabled={task.pending}
+      />
+    </label>
+  );
+  function enable(event: FormEvent) {
     event.preventDefault();
-    setError(false);
-    startTransition(async () => {
+    void task.run(async () => {
       const result = await authClient.twoFactor.enable(hasPassword ? { password } : {});
-      const data = result.data;
-      if (result.error || !data || data.method !== "totp") {
-        fail();
-        return;
+      if (result.error || !result.data || result.data.method !== "totp")
+        throw new Error(t("twoFactorFailed"));
+      setUri(result.data.totpURI);
+      setCodes(result.data.backupCodes ?? []);
+      setCopied(false);
+      try {
+        const QRCode = (await import("qrcode")).default;
+        setQr(await QRCode.toDataURL(result.data.totpURI, { margin: 1, width: 220 }));
+      } catch {
+        setQr(null);
       }
-      const uri = data.totpURI;
-      setTotpUri(uri);
-      setBackupCodes(data.backupCodes ?? []);
-      setQrDataUrl(await QRCode.toDataURL(uri, { margin: 1, width: 220 }));
     });
   }
-
-  function onVerify(event: FormEvent) {
+  function verify(event: FormEvent) {
     event.preventDefault();
-    setError(false);
-    startTransition(async () => {
+    void task.run(async () => {
       const result = await authClient.twoFactor.verifyTotp({ code });
-      if (result.error) {
-        fail();
-        return;
-      }
-      setEnabled(true);
-      setTotpUri(null);
-      setQrDataUrl(null);
+      if (result.error) throw new Error(t("twoFactorFailed"));
+      setUri(null);
+      setQr(null);
       setCode("");
       setPassword("");
-      router.refresh();
-    });
+      onChange(true);
+    }, t("saved"));
   }
-
-  function onDisable() {
-    setError(false);
-    startTransition(async () => {
+  function disable() {
+    void task.run(async () => {
       const result = await authClient.twoFactor.disable(hasPassword ? { password } : {});
-      if (result.error) {
-        fail();
-        return;
-      }
-      setEnabled(false);
+      if (result.error) throw new Error(t("twoFactorFailed"));
       setPassword("");
-      router.refresh();
-    });
+      setCodes([]);
+      setCopied(false);
+      onChange(false);
+    }, t("saved"));
   }
-
-  function onRegenerate() {
-    setError(false);
-    startTransition(async () => {
+  function regenerate() {
+    void task.run(async () => {
       const result = await authClient.twoFactor.generateBackupCodes(
         hasPassword ? { password } : {},
       );
-      if (result.error) {
-        fail();
-        return;
-      }
-      setBackupCodes(result.data?.backupCodes ?? []);
+      if (result.error) throw new Error(t("twoFactorFailed"));
+      setCodes(result.data?.backupCodes ?? []);
+      setCopied(false);
     });
   }
-
-  async function onCopyCodes() {
-    await navigator.clipboard.writeText(backupCodes.join("\n"));
-    setCopied(true);
-  }
-
-  const backupList = backupCodes.length > 0 && (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-base-content/70">{t("profile.backupCodesHint")}</p>
-      <ul className="grid grid-cols-2 gap-1 font-mono text-sm">
-        {backupCodes.map((backupCode) => (
-          <li key={backupCode} className="rounded bg-base-200 px-2 py-1">
-            {backupCode}
+  const backup = codes.length > 0 && (
+    <div className="flex flex-col gap-3">
+      <p className="text-base-content/60 text-sm">{t("backupHint")}</p>
+      <ul className="grid gap-1 font-mono text-sm sm:grid-cols-2">
+        {codes.map((value) => (
+          <li key={value} className="rounded-field bg-base-200 px-2 py-1">
+            {value}
           </li>
         ))}
       </ul>
-      <button type="button" className="btn btn-ghost btn-sm self-start" onClick={onCopyCodes}>
-        {copied ? t("profile.copied") : t("invites.copy")}
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm self-start"
+        disabled={task.pending}
+        onClick={() =>
+          void task.run(async () => {
+            await copyText(codes.join("\n"));
+            setCopied(true);
+          })
+        }
+      >
+        {t(copied ? "copied" : "copy")}
       </button>
     </div>
   );
-
   return (
-    <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
-      <h2 className="font-semibold font-serif text-lg">{t("profile.twoFactor")}</h2>
-      <p className="text-sm text-base-content/70">{t("profile.twoFactorHint")}</p>
-
+    <ProfileSection title={t("twoFactor")} hint={t("twoFactorHint")}>
       {enabled ? (
         <>
-          <p className="text-sm text-success">{t("profile.twoFactorEnabled")}</p>
-          {backupList}
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
-            {hasPassword && (
-              <label className="flex flex-col gap-1 text-sm">
-                <span className="text-base-content/60">{t("profile.twoFactorPassword")}</span>
-                <input
-                  type="password"
-                  className="input input-sm w-full max-w-xs"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </label>
-            )}
+          <p className="text-success text-sm">{t("twoFactorEnabled")}</p>
+          {backup}
+          {passwordField}
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={task.pending}
               className="btn btn-outline btn-sm"
-              disabled={pending}
-              onClick={onRegenerate}
+              onClick={regenerate}
             >
-              {t("profile.regenerateBackupCodes")}
+              {t("regenerateCodes")}
             </button>
             <button
               type="button"
+              disabled={task.pending}
               className="btn btn-outline btn-error btn-sm"
-              disabled={pending}
-              onClick={onDisable}
+              onClick={disable}
             >
-              {t("profile.disableTwoFactor")}
+              {t("disableTwoFactor")}
             </button>
-          </form>
+          </div>
         </>
-      ) : totpUri ? (
+      ) : uri ? (
         <>
-          <p className="text-sm text-base-content/70">{t("profile.scanQr")}</p>
-          {qrDataUrl && (
-            // biome-ignore lint/performance/noImgElement: locally generated QR data URL
+          <p className="text-base-content/60 text-sm">{t("scanQr")}</p>
+          {qr && (
+            // biome-ignore lint/performance/noImgElement: generated authenticator QR data URL
             <img
-              src={qrDataUrl}
-              alt="otpauth QR"
-              className="size-44 self-start rounded bg-white p-1"
+              src={qr}
+              alt={t("qrAlt")}
+              className="size-44 self-start rounded-field bg-white p-1"
             />
           )}
           {secret && <code className="break-all font-mono text-sm">{secret}</code>}
-          {backupList}
-          <form className="flex flex-wrap items-end gap-2" onSubmit={onVerify}>
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-base-content/60">{t("profile.verifyCode")}</span>
+          {backup}
+          <form onSubmit={verify} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-sm">
+              <span className="font-medium">{t("verificationCode")}</span>
               <input
-                className="input input-sm w-full max-w-40"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
+                className="input w-full sm:max-w-xs"
+                disabled={task.pending}
               />
             </label>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={pending}>
-              {t("profile.verifyAndEnable")}
+            <button type="submit" className="btn btn-primary self-start" disabled={task.pending}>
+              {t("verifyAndEnable")}
             </button>
           </form>
         </>
       ) : (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={onEnable}>
-          {hasPassword && (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="text-base-content/60">{t("profile.twoFactorPassword")}</span>
-              <input
-                type="password"
-                className="input input-sm w-full max-w-xs"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-          )}
-          <button type="submit" className="btn btn-outline btn-sm" disabled={pending}>
-            {t("profile.enableTwoFactor")}
+        <form onSubmit={enable} className="flex flex-col gap-4">
+          {passwordField}
+          <button type="submit" className="btn btn-outline self-start" disabled={task.pending}>
+            {t("enableTwoFactor")}
           </button>
         </form>
       )}
-
-      {error && (
-        <p role="alert" className="text-error text-sm">
-          {t("profile.twoFactorFailed")}
-        </p>
-      )}
-    </section>
+      <ProfileFeedback {...task} />
+    </ProfileSection>
   );
 }

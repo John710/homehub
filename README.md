@@ -359,3 +359,5 @@ The release checker shares one lookup across simultaneous requests and caches fa
 Run the shared catalogue checker with npm run test:i18n. Every catalogue in the root messages directory must contain the same nonempty text keys, including the required Russian and English catalogues.
 
 Profile identity, avatars, linked credentials, sessions and API keys share the suite transport. Optional usernames and saved language preferences can be set without changing existing email sign-in. A personal API key can read the owner's dashboard page list and counts through the versioned API.
+
+Profile and Settings use the suite’s shared account controls. Notification preferences are under Settings. Existing domain management tools remain available.
