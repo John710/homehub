@@ -1,5 +1,5 @@
-import {localeBootstrapScript} from "@/i18n/locale-bootstrap";
-import {localeCookieName,locales} from "@/i18n/catalogue-config";
+import { localeBootstrapScript } from "@/i18n/locale-bootstrap";
+import { localeCookieName, locales } from "@/i18n/catalogue-config";
 import type { Metadata } from "next";
 import { Inter, Literata } from "next/font/google";
 import { notFound } from "next/navigation";
@@ -65,9 +65,18 @@ export default async function LocaleLayout({
       className={`${inter.variable} ${literata.variable}`}
       suppressHydrationWarning
     >
-      <head><script // biome-ignore lint/security/noDangerouslySetInnerHtml: fixed bootstrap with JSON-escaped build-time configuration
- dangerouslySetInnerHTML={{__html:localeBootstrapScript({cookieName:localeCookieName,locales,serverLocale:locale})}} /></head>
-            <body className="flex min-h-dvh flex-col antialiased">
+      <head>
+        <script // biome-ignore lint/security/noDangerouslySetInnerHtml: fixed bootstrap with JSON-escaped build-time configuration
+          dangerouslySetInnerHTML={{
+            __html: localeBootstrapScript({
+              cookieName: localeCookieName,
+              locales,
+              serverLocale: locale,
+            }),
+          }}
+        />
+      </head>
+      <body className="flex min-h-dvh flex-col antialiased">
         <NextIntlClientProvider>
           <ThemeProvider>
             <ConfirmProvider>{children}</ConfirmProvider>

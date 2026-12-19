@@ -1,13 +1,20 @@
 "use client";
+import { copyText } from "@/lib/clipboard";
 /** HomeHub search sources and domain commands; the dialog lifecycle and UI live in CommandPalette. */
-import {useCallback,useMemo,type ReactNode} from "react";
-import {useTranslations} from "next-intl";
-import {useTheme} from "next-themes";
-import {CommandPalette,CommandPaletteButton,paletteLabels,type PaletteItem,type PaletteSection} from "./command-palette";
-import {useRouter} from "@/i18n/navigation";
-import {APP_COMMANDS} from "@/lib/palette";
-import {matchesQuery} from "@/lib/search";
-import type {SearchItem} from "@/app/api/search/route";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { useTheme } from "next-themes";
+import {
+  CommandPalette,
+  CommandPaletteButton,
+  paletteLabels,
+  type PaletteItem,
+  type PaletteSection,
+} from "./command-palette";
+import { useRouter } from "@/i18n/navigation";
+import { APP_COMMANDS } from "@/lib/palette";
+import { matchesQuery } from "@/lib/search";
+import type { SearchItem } from "@/app/api/search/route";
 import {
   Activity,
   ArrowLeftRight,
@@ -81,64 +88,113 @@ function itemIcon(item: PaletteItem): ReactNode {
   }
 }
 
-/** Copies text (with the textarea fallback for non-secure contexts). */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand("copy");
-      area.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
+const GROUP_LABEL_KEYS: Record<string, string> = {
+  pages: "pages",
+  links: "groupLinks",
+  widgets: "groupWidgets",
+  connections: "groupConnections",
+  homeassistant: "groupHomeAssistant",
+  finappTransactions: "groupFinApp",
+  commands: "groupCommands",
+};
+export function AppPaletteButton() {
+  return <CommandPaletteButton labels={paletteLabels(useTranslations("suitePalette"))} />;
 }
-
-
-const GROUP_LABEL_KEYS:Record<string,string>={pages:"pages",links:"groupLinks",widgets:"groupWidgets",connections:"groupConnections",homeassistant:"groupHomeAssistant",finappTransactions:"groupFinApp",commands:"groupCommands"};
-export function AppPaletteButton(){return <CommandPaletteButton labels={paletteLabels(useTranslations("suitePalette"))}/>;}
-export function AppPalette(){
- const t=useTranslations("palette");
- const labels=paletteLabels(useTranslations("suitePalette"));
- const router=useRouter();
- const {setTheme,resolvedTheme}=useTheme();
- const commands=useMemo<PaletteItem[]>(()=>[
- ...APP_COMMANDS.map(command=>({key:`cmd-${command.key}`,label:t(`commands.${command.key}`),group:"commands",action:"navigate",href:command.href})),
- {key:"cmd-addWidget",label:t("commands.addWidget"),group:"commands",action:"addWidget"},
- {key:"cmd-toggleTheme",label:t("commands.toggleTheme"),group:"commands",action:"toggleTheme"},
- {key:"cmd-newPage",label:t("commands.newPage"),group:"commands",action:"navigate",href:"/settings"},
- ],[t]);
- const load=useCallback(async(query:string,signal:AbortSignal):Promise<PaletteSection[]>=>{
-  const filtered=commands.filter(item=>!query||matchesQuery(item.label,query));
-  const sections:PaletteSection[]=filtered.length?[{key:"commands",label:t("groupCommands"),items:filtered}]:[];
-  if(query.length<2)return sections;
-  const response=await fetch(`/api/search?q=${encodeURIComponent(query)}`,{signal});
-  if(!response.ok)throw new Error("Search failed");
-  const data=await response.json() as {groups?:{key:string;items:SearchItem[]}[]};
-  for(const group of data.groups??[])sections.push({key:group.key,label:GROUP_LABEL_KEYS[group.key]?t(GROUP_LABEL_KEYS[group.key]):group.key,items:group.items.map(item=>({
-   key:item.id,label:item.label,sublabel:item.sublabel,group:group.key,action:item.action,href:item.href,copyText:item.copyText,widgetType:item.widgetType,
-  }))});
-  return sections;
- },[commands,t]);
- const activate=useCallback(async(item:PaletteItem)=>{
-  if(item.action==="navigate"){if(item.href)router.push(item.href);}
-  else if(item.action==="external"){if(item.href)window.open(item.href,"_blank","noopener,noreferrer");}
-  else if(item.action==="copy"){if(!await copyText(item.copyText??item.label))throw new Error("Copy failed");}
-  else if(item.action==="toggleTheme")setTheme(resolvedTheme==="dark"?"light":"dark");
-  else if(item.action==="addWidget"){
-   try{sessionStorage.setItem("homehub:open-picker","1");}catch{/* The live event still works. */}
-   router.push("/");window.setTimeout(()=>window.dispatchEvent(new Event("homehub:open-picker")),400);
-  }
- },[router,setTheme,resolvedTheme]);
- return <CommandPalette labels={labels} storageKey="homehub:palette-recents" load={load} activate={activate} renderIcon={itemIcon} legacyOpenEvent="homehub:open-palette"/>;
+export function AppPalette() {
+  const t = useTranslations("palette");
+  const labels = paletteLabels(useTranslations("suitePalette"));
+  const router = useRouter();
+  const { setTheme, resolvedTheme } = useTheme();
+  const commands = useMemo<PaletteItem[]>(
+    () => [
+      ...APP_COMMANDS.map((command) => ({
+        key: `cmd-${command.key}`,
+        label: t(`commands.${command.key}`),
+        group: "commands",
+        action: "navigate",
+        href: command.href,
+      })),
+      {
+        key: "cmd-addWidget",
+        label: t("commands.addWidget"),
+        group: "commands",
+        action: "addWidget",
+      },
+      {
+        key: "cmd-toggleTheme",
+        label: t("commands.toggleTheme"),
+        group: "commands",
+        action: "toggleTheme",
+      },
+      {
+        key: "cmd-newPage",
+        label: t("commands.newPage"),
+        group: "commands",
+        action: "navigate",
+        href: "/settings",
+      },
+    ],
+    [t],
+  );
+  const load = useCallback(
+    async (query: string, signal: AbortSignal): Promise<PaletteSection[]> => {
+      const filtered = commands.filter((item) => !query || matchesQuery(item.label, query));
+      const sections: PaletteSection[] = filtered.length
+        ? [{ key: "commands", label: t("groupCommands"), items: filtered }]
+        : [];
+      if (query.length < 2) return sections;
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+      if (!response.ok) throw new Error("Search failed");
+      const data = (await response.json()) as { groups?: { key: string; items: SearchItem[] }[] };
+      for (const group of data.groups ?? [])
+        sections.push({
+          key: group.key,
+          label: GROUP_LABEL_KEYS[group.key] ? t(GROUP_LABEL_KEYS[group.key]) : group.key,
+          items: group.items.map((item) => ({
+            key: item.id,
+            label: item.label,
+            sublabel: item.sublabel,
+            group: group.key,
+            action: item.action,
+            href: item.href,
+            copyText: item.copyText,
+            widgetType: item.widgetType,
+          })),
+        });
+      return sections;
+    },
+    [commands, t],
+  );
+  const activate = useCallback(
+    async (item: PaletteItem) => {
+      if (item.action === "navigate") {
+        if (item.href) router.push(item.href);
+      } else if (item.action === "external") {
+        if (item.href) window.open(item.href, "_blank", "noopener,noreferrer");
+      } else if (item.action === "copy") {
+        await copyText(item.copyText ?? item.label);
+      } else if (item.action === "toggleTheme")
+        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+      else if (item.action === "addWidget") {
+        try {
+          sessionStorage.setItem("homehub:open-picker", "1");
+        } catch {
+          /* The live event still works. */
+        }
+        router.push("/");
+        window.setTimeout(() => window.dispatchEvent(new Event("homehub:open-picker")), 400);
+      }
+    },
+    [router, setTheme, resolvedTheme],
+  );
+  return (
+    <CommandPalette
+      labels={labels}
+      storageKey="homehub:palette-recents"
+      load={load}
+      activate={activate}
+      renderIcon={itemIcon}
+      legacyOpenEvent="homehub:open-palette"
+    />
+  );
 }
-

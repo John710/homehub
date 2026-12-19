@@ -13,11 +13,13 @@ import { defaultHelpGroups, shellLabels } from "@/lib/shell-types";
 import { signOutLocalSession } from "@/lib/sign-out";
 
 function useAccountControls(names: Record<string, string> = {}) {
-  const {locale,setLocale}=useI18n();
+  const { locale, setLocale } = useI18n();
   const labels = shellLabels(useTranslations("shell"));
-  
+
   const router = useRouter();
-  async function onLocaleChange(next:string){await setLocale(next);}
+  async function onLocaleChange(next: string) {
+    await setLocale(next);
+  }
   return {
     locale,
     labels,

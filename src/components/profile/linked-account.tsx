@@ -1,117 +1,76 @@
 "use client";
-
-/**
- * HomeHub — linking the identity-provider sign-in to this account.
- *
- * An invited user whose provider email is verified is linked automatically on
- * the first provider sign-in. This section is the manual path for accounts
- * the provider did not auto-link (different or unverified email): linking
- * while already signed in proves ownership of the local account, and
- * unlinking is offered only while a password remains as a fallback.
- */
-
-import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { useConfirm } from "@/components/providers/confirm-provider";
-import { useRouter } from "@/i18n/navigation";
-import { defaultLocale } from "@/i18n/routing";
+import { useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth-client";
-
+import type { ProfileCredentials } from "@/lib/profile-contract";
+import { useConfirm } from "@/components/providers/confirm-provider";
+import { ProfileSection, ProfileFeedback, useProfileTask, profileMutation } from "./profile-ui";
 export function LinkedAccountSection({
-  providerName,
-  linkedAccountId,
-  hasPassword,
+  credentials,
+  profileHref,
+  onChange,
 }: {
-  providerName: string;
-  /** The account row id of the linked provider account, when linked. */
-  linkedAccountId?: string;
-  hasPassword: boolean;
+  credentials: ProfileCredentials;
+  profileHref: string;
+  onChange: (credentials: ProfileCredentials) => void;
 }) {
-  const t = useTranslations();
-  const locale = useLocale();
-  const router = useRouter();
+  const t = useTranslations("suiteProfile");
+  const task = useProfileTask();
   const confirm = useConfirm();
-  const [error, setError] = useState(false);
-  const [pending, startTransition] = useTransition();
-
-  function localized(path: string): string {
-    return locale === defaultLocale ? path : `/${locale}${path}`;
-  }
-
-  function onLink() {
-    setError(false);
-    startTransition(async () => {
-      const { error: linkError } = await authClient.linkSocial({
-        provider: "oidc",
-        callbackURL: localized("/profile"),
-        errorCallbackURL: localized("/profile"),
+  async function unlink() {
+    if (
+      !credentials.oidcAccountId ||
+      !(await confirm({ description: t("unlinkConfirm"), danger: true }))
+    )
+      return;
+    await task.run(async () => {
+      await profileMutation("/api/profile/credentials", "DELETE", {
+        accountId: credentials.oidcAccountId,
       });
-      if (linkError) setError(true);
-      // On success the browser is redirected away and this never runs.
-    });
+      onChange({ ...credentials, oidcLinked: false, oidcAccountId: null });
+    }, t("saved"));
   }
-
-  async function onUnlink() {
-    if (!linkedAccountId) return;
-    const ok = await confirm({
-      title: t("profile.unlinkSignInTitle"),
-      description: t("profile.unlinkSignInDescription", { provider: providerName }),
-      confirmLabel: t("profile.unlinkSignIn"),
-      danger: true,
-    });
-    if (!ok) return;
-    setError(false);
-    startTransition(async () => {
-      const { error: unlinkError } = await authClient.unlinkAccount({
-        accountId: linkedAccountId,
-      });
-      if (unlinkError) {
-        setError(true);
-        return;
-      }
-      router.refresh();
-    });
-  }
-
   return (
-    <section className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
-      <h2 className="font-semibold font-serif text-lg">{t("profile.signInMethod")}</h2>
-      {linkedAccountId ? (
-        <>
-          <p className="text-sm text-base-content/70">
-            {t("profile.signInLinked", { provider: providerName })}
-          </p>
-          {hasPassword && (
-            <button
-              type="button"
-              className="btn btn-outline btn-error self-start"
-              disabled={pending}
-              onClick={onUnlink}
-            >
-              {t("profile.unlinkSignIn")}
-            </button>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="text-sm text-base-content/70">
-            {t("profile.signInNotLinked", { provider: providerName })}
-          </p>
+    <ProfileSection title={t("linkedAccount")} hint={t("linkedAccountHint")}>
+      <p className="text-sm">
+        {credentials.providerName
+          ? t(credentials.oidcLinked ? "providerLinked" : "providerNotLinked", {
+              provider: credentials.providerName,
+            })
+          : t("providerUnavailable")}
+      </p>
+      {credentials.providerName &&
+        (credentials.oidcLinked ? (
           <button
             type="button"
-            className="btn btn-outline self-start"
-            disabled={pending}
-            onClick={onLink}
+            disabled={task.pending || !credentials.hasPassword}
+            className="btn btn-outline btn-error btn-sm self-start"
+            onClick={() => void unlink()}
           >
-            {t("profile.linkSignIn", { provider: providerName })}
+            {t("unlink")}
           </button>
-        </>
+        ) : (
+          <button
+            type="button"
+            disabled={task.pending}
+            className="btn btn-outline btn-sm self-start"
+            onClick={() =>
+              void task.run(async () => {
+                const result = await authClient.linkSocial({
+                  provider: "oidc",
+                  callbackURL: profileHref,
+                  errorCallbackURL: profileHref,
+                });
+                if (result.error) throw new Error(t("error"));
+              })
+            }
+          >
+            {t("linkProvider")}
+          </button>
+        ))}
+      {credentials.oidcLinked && !credentials.hasPassword && (
+        <p className="text-base-content/60 text-sm">{t("lastSignInMethod")}</p>
       )}
-      {error && (
-        <p role="alert" className="text-error text-sm">
-          {t("profile.saveFailed")}
-        </p>
-      )}
-    </section>
+      <ProfileFeedback {...task} />
+    </ProfileSection>
   );
 }

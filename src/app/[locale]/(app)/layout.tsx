@@ -33,5 +33,15 @@ export default async function AppLayout({
   const labels = shellLabels(await getTranslations("shell"));
   const pages = await listPages(user.id);
 
-  return <SiteFrame header={<AppHeader name={user.name} image={user.image} pages={pages} names={await localeNames()}/>} footer={<SiteFooter name={t("app.name")} labels={labels}/>} skipLabel={t("suiteAuth.skipToContent")}>{children}</SiteFrame>;
+  return (
+    <SiteFrame
+      header={
+        <AppHeader name={user.name} image={user.image} pages={pages} names={await localeNames()} />
+      }
+      footer={<SiteFooter name={t("app.name")} labels={labels} />}
+      skipLabel={t("suiteAuth.skipToContent")}
+    >
+      {children}
+    </SiteFrame>
+  );
 }

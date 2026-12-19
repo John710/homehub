@@ -1,143 +1,93 @@
 "use client";
-
-/**
- * HomeHub — the caller's active sessions, as in FinApp's profile.
- *
- * Lists every sign-in session (created, expires, the current one badged) with a terminate
- * button per other session and a "terminate all others" action, over /api/profile/sessions.
- */
-
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
-import { WidgetSkeleton } from "@/widgets/widget-skeleton";
-
-interface SessionRow {
-  id: string;
-  createdAt: number;
-  expiresAt: number;
-  isCurrent: boolean;
-}
-
-export function SessionsSection() {
-  const t = useTranslations();
+import { useConfirm } from "@/components/providers/confirm-provider";
+import type { ProfileSession } from "@/lib/profile-contract";
+import {
+  ProfileSection,
+  ProfileFeedback,
+  useProfileTask,
+  profileMutation,
+  profileDate,
+} from "./profile-ui";
+export function SessionsSection({
+  sessions,
+  onChange,
+  onCurrentRevoked,
+}: {
+  sessions: ProfileSession[];
+  onChange: (sessions: ProfileSession[]) => void;
+  onCurrentRevoked: () => void;
+}) {
   const locale = useLocale();
-  const [sessions, setSessions] = useState<SessionRow[] | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/profile/sessions");
-      const data = (await res.json()) as { sessions?: SessionRow[] };
-      setSessions(Array.isArray(data.sessions) ? data.sessions : []);
-    } catch {
-      setSessions([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  function formatDate(ms: number): string {
-    return new Intl.DateTimeFormat(locale, {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(ms));
+  const t = useTranslations("suiteProfile");
+  const task = useProfileTask();
+  const confirm = useConfirm();
+  async function revoke(session: ProfileSession) {
+    if (!(await confirm({ description: t("revokeSessionConfirm"), danger: true }))) return;
+    await task.run(async () => {
+      await profileMutation(
+        `/api/profile/session-list/${encodeURIComponent(session.id)}`,
+        "DELETE",
+      );
+      onChange(sessions.filter((one) => one.id !== session.id));
+      if (session.current) onCurrentRevoked();
+    }, t("saved"));
   }
-
-  async function terminate(id: string) {
-    setError(false);
-    setMessage(null);
-    try {
-      const res = await fetch(`/api/profile/sessions/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("terminate failed");
-      await load();
-      setMessage(t("profile.sessionsTerminated"));
-    } catch {
-      setError(true);
-    }
+  async function others() {
+    if (!(await confirm({ description: t("revokeOthersConfirm"), danger: true }))) return;
+    await task.run(async () => {
+      await profileMutation("/api/profile/session-list", "DELETE");
+      onChange(sessions.filter((session) => session.current));
+    }, t("saved"));
   }
-
-  async function terminateOthers() {
-    setError(false);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/profile/sessions/terminate-others", { method: "POST" });
-      if (!res.ok) throw new Error("terminate failed");
-      await load();
-      setMessage(t("profile.sessionsTerminated"));
-    } catch {
-      setError(true);
-    }
-  }
-
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-semibold font-serif text-lg">{t("profile.sessionsTitle")}</h2>
-          <p className="text-base-content/60 text-sm">{t("profile.sessionsDesc")}</p>
-        </div>
-        {sessions && sessions.length > 1 && (
-          <button
-            type="button"
-            className="btn btn-error btn-sm"
-            onClick={() => void terminateOthers()}
-          >
-            {t("profile.sessionsTerminateAll")}
-          </button>
-        )}
-      </div>
-
-      {sessions === null ? (
-        <WidgetSkeleton rows={2} />
-      ) : sessions.length === 0 ? (
-        <p className="text-base-content/60 text-sm">{t("profile.sessionsEmpty")}</p>
-      ) : (
-        <ul className="flex flex-col divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+    <ProfileSection title={t("sessions")} hint={t("sessionsHint")}>
+      {sessions.length ? (
+        <ul className="flex flex-col divide-y divide-base-300">
           {sessions.map((session) => (
-            <li key={session.id} className="flex items-center gap-2 px-4 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm">{formatDate(session.createdAt)}</span>
-                  {session.isCurrent && (
-                    <span className="badge badge-primary badge-sm">
-                      {t("profile.sessionsCurrent")}
-                    </span>
+            <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="break-words font-medium text-sm">
+                  {session.device || t("unknownDevice")}
+                  {session.current && (
+                    <span className="badge badge-primary badge-sm ml-2">{t("currentSession")}</span>
                   )}
                 </span>
-                <span className="block text-base-content/60 text-xs">
-                  {t("profile.sessionsExpires")}: {formatDate(session.expiresAt)}
+                {session.ipAddress && (
+                  <span className="break-all font-mono text-base-content/60 text-xs">
+                    {session.ipAddress}
+                  </span>
+                )}
+                <span className="text-base-content/60 text-xs">
+                  {t("sessionStarted", { date: profileDate(session.createdAt, locale) })}
                 </span>
-              </span>
-              {!session.isCurrent && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => void terminate(session.id)}
-                >
-                  {t("profile.sessionsTerminate")}
-                </button>
-              )}
+                <span className="text-base-content/60 text-xs">
+                  {t("sessionActive", { date: profileDate(session.lastActiveAt, locale) })}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-error btn-sm"
+                disabled={task.pending}
+                onClick={() => void revoke(session)}
+              >
+                {t(session.current ? "signOut" : "revoke")}
+              </button>
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="text-base-content/60 text-sm">{t("noSessions")}</p>
       )}
-
-      {message && (
-        <p role="status" className="text-success text-sm">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-error text-sm">
-          {t("common.genericError")}
-        </p>
-      )}
-    </section>
+      <button
+        type="button"
+        className="btn btn-outline btn-error btn-sm self-start"
+        disabled={task.pending || !sessions.some((session) => !session.current)}
+        onClick={() => void others()}
+      >
+        {t("revokeOthers")}
+      </button>
+      <ProfileFeedback {...task} />
+    </ProfileSection>
   );
 }
