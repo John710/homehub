@@ -355,3 +355,5 @@ The widget editor uses the shared suite modal frame, focus/escape/scroll behavio
 Whitespace-only file secrets are rejected before fallback generation or startup. SQL fixture child processes inherit OS settings and explicit dummy/fixture values, excluding production secret files, proxies and Node preload flags.
 
 The release checker shares one lookup across simultaneous requests and caches failed lookups for less time than successful ones.
+
+Run the shared catalogue checker with npm run test:i18n. Every catalogue in the root messages directory must contain the same nonempty text keys, including the required Russian and English catalogues.
