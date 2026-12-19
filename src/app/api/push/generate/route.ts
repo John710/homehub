@@ -1,14 +1,11 @@
-import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { generateVAPIDKeys } from "web-push";
 import { z } from "zod";
-import { db } from "@/db";
-import { pushSubscription, user } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
-import { encryptSecret } from "@/lib/crypto";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
+import { deliveryStore } from "@/lib/profile-delivery";
 
 const bodySchema = z.object({ subject: z.string().trim().max(255) });
 
@@ -26,15 +23,6 @@ export async function POST(request: Request) {
 
   const keys = generateVAPIDKeys();
   const mailtoSubject = `mailto:${parsed.data.subject}`;
-  await db
-    .update(user)
-    .set({
-      vapidPublicKey: keys.publicKey,
-      vapidPrivateKey: encryptSecret(keys.privateKey),
-      vapidSubject: mailtoSubject,
-      updatedAt: new Date(),
-    })
-    .where(eq(user.id, session.user.id));
-  await db.delete(pushSubscription).where(eq(pushSubscription.userId, session.user.id));
+  await deliveryStore.setVapid(session.user.id, { ...keys, subject: mailtoSubject });
   return NextResponse.json({ publicKey: keys.publicKey, subject: mailtoSubject });
 }

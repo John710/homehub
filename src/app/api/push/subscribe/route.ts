@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
@@ -8,7 +7,8 @@ import { pushSubscription } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
-import { assertUrlAllowed } from "@/lib/ssrf";
+import { ProfileError } from "@/lib/profile-contract";
+import { deliveryStore } from "@/lib/profile-delivery";
 
 const bodySchema = z.object({
   subscription: z.object({
@@ -56,32 +56,13 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
-  const sub = parsed.data.subscription;
+  const state = await deliveryStore.state(session.user.id, null);
+  if (!state.publicKey) return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 503 });
   try {
-    await assertUrlAllowed(sub.endpoint);
-  } catch {
-    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
-  }
-
-  const [existing] = await db
-    .select({ id: pushSubscription.id })
-    .from(pushSubscription)
-    .where(eq(pushSubscription.endpoint, sub.endpoint))
-    .limit(1);
-  if (existing) {
-    await db
-      .update(pushSubscription)
-      .set({ userId: session.user.id, p256Dh: sub.keys.p256dh, auth: sub.keys.auth })
-      .where(eq(pushSubscription.id, existing.id));
-  } else {
-    await db.insert(pushSubscription).values({
-      id: randomUUID(),
-      userId: session.user.id,
-      endpoint: sub.endpoint,
-      p256Dh: sub.keys.p256dh,
-      auth: sub.keys.auth,
-      createdAt: new Date(),
-    });
+    await deliveryStore.subscribe(session.user.id, state.publicKey, parsed.data.subscription);
+  } catch (error) {
+    if (!(error instanceof ProfileError)) throw error;
+    return NextResponse.json(await apiErrorBody("VALIDATION"), { status: error.status });
   }
   return NextResponse.json({ success: true });
 }
