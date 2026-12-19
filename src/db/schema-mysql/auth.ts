@@ -20,6 +20,9 @@ export const user = mysqlTable(
   {
     id: varchar("id", { length: 64 }).primaryKey(),
     name: text("name").notNull(),
+    locale: varchar("locale", { length: 64 }),
+    username: varchar("username", { length: 64 }),
+    displayUsername: varchar("display_username", { length: 64 }),
     email: varchar("email", { length: 191 }).notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
     twoFactorEnabled: boolean("two_factor_enabled").default(false),
@@ -42,6 +45,7 @@ export const user = mysqlTable(
   },
   (t) => [
     uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_username_unique").on(t.username),
     uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
   ],
 );

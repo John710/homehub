@@ -308,3 +308,5 @@ Set `TEST_APP` to the project name (`homehub`, `familee` or `finapp`); Familee's
 ## Shared application controls
 
 The suite header, desktop/mobile navigation, account menu, language and theme controls, help dialog, notification feed, and footer share one implementation across HomeHub, Familee and FinApp. Help lists the implemented Ctrl/Cmd+K, ?, and Escape shortcuts. Notification failures remain visible and can be retried; failed read requests keep unread counts intact. Shared React/DOM contracts cover these controls alongside the modal contracts.
+
+Profile identity, avatars, linked credentials, sessions and API keys share the suite transport. Optional usernames and saved language preferences can be set without changing existing email sign-in. A personal API key can read the owner's dashboard page list and counts through the versioned API.
