@@ -357,3 +357,5 @@ Whitespace-only file secrets are rejected before fallback generation or startup.
 The release checker shares one lookup across simultaneous requests and caches failed lookups for less time than successful ones.
 
 Run the shared catalogue checker with npm run test:i18n. Every catalogue in the root messages directory must contain the same nonempty text keys, including the required Russian and English catalogues.
+
+Profile identity, avatars, linked credentials, sessions and API keys share the suite transport. Optional usernames and saved language preferences can be set without changing existing email sign-in. A personal API key can read the owner's dashboard page list and counts through the versioned API.

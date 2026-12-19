@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { user as userTable } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { oidcEnabled, oidcProviderName } from "@/lib/env";
-import { linkedAccountInfo } from "@/lib/oidc";
+import { linkedAccountInfo } from "@/lib/oidc-profile";
 
 export default async function ProfilePage() {
   const session = await auth.api.getSession({ headers: await headers() });

@@ -15,6 +15,9 @@ export const user = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    locale: text("locale"),
+    username: text("username"),
+    displayUsername: text("display_username"),
     email: text("email").notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
     twoFactorEnabled: boolean("two_factor_enabled").default(false),
@@ -37,6 +40,7 @@ export const user = pgTable(
   },
   (t) => [
     uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_username_unique").on(t.username),
     uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
   ],
 );

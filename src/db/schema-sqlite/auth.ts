@@ -7,6 +7,9 @@ export const user = sqliteTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    locale: text("locale"),
+    username: text("username"),
+    displayUsername: text("display_username"),
     email: text("email").notNull(),
     emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
     twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(false),
@@ -29,6 +32,7 @@ export const user = sqliteTable(
   },
   (t) => [
     uniqueIndex("user_email_unique").on(t.email),
+    uniqueIndex("user_username_unique").on(t.username),
     uniqueIndex("user_bootstrap_unique").on(t.bootstrapKey),
   ],
 );

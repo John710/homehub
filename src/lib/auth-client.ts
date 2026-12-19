@@ -1,4 +1,4 @@
-import { twoFactorClient } from "better-auth/client/plugins";
+import { twoFactorClient, usernameClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 /**
@@ -8,7 +8,7 @@ import { createAuthClient } from "better-auth/react";
  * backup codes); the social/OIDC sign-in is the standard core client API in 1.7.
  */
 export const authClient = createAuthClient({
-  plugins: [twoFactorClient()],
+  plugins: [usernameClient(), twoFactorClient()],
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;

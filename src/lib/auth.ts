@@ -1,15 +1,19 @@
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { genericOAuth, twoFactor } from "better-auth/plugins";
-import { count, eq } from "drizzle-orm";
-import { db, dialect } from "@/db";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { genericOAuth, twoFactor, username } from "better-auth/plugins";
+import { and, count, eq } from "drizzle-orm";
+import { db, dialect, schema } from "@/db";
 import { invite, user as userTable } from "@/db/schema";
+import { hasPasswordCredential } from "@/lib/password-credential";
+import { NEW_PASSWORD_MIN, NEW_PASSWORD_MAX } from "@/lib/profile-contract";
 import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
 import type { InviteCreation } from "@/lib/invite-lease";
 import { inviteCreationGuard, inviteLease } from "@/lib/invite-store";
-import { canCreateAccount, oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc";
+import { canCreateAccount } from "@/lib/oidc";
+
+import { oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc-profile";
 import { proxyIpOptions } from "@/lib/proxy-ip";
 
 /** Invite leases reserve a code atomically across concurrent requests and database dialects. */
@@ -127,6 +131,8 @@ export const auth = betterAuth({
   secret: env.AUTH_SECRET,
   database: drizzleAdapter(db, { provider: dialect, usePlural: false }),
   emailAndPassword: {
+    minPasswordLength: NEW_PASSWORD_MIN,
+    maxPasswordLength: NEW_PASSWORD_MAX,
     enabled: true,
   },
   session: {
@@ -148,6 +154,7 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
+      locale: { type: "string", required: false, input: false },
       bootstrapKey: { type: "string", required: false, input: false, returned: false },
       role: {
         type: "string",
@@ -156,6 +163,27 @@ export const auth = betterAuth({
         input: false,
       },
     },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/unlink-account" && typeof ctx.body?.accountId === "string") {
+        const session = await getSessionFromCtx(ctx);
+        if (session) {
+          const userId = session.user.id;
+          const accounts = schema.account;
+          const [target] = await db.select({ provider: accounts.providerId })
+            .from(accounts)
+            .where(and(eq(accounts.id, ctx.body.accountId), eq(accounts.userId, userId)))
+            .limit(1);
+          if (target?.provider === "oidc" && !(await hasPasswordCredential(userId))) {
+            throw APIError.from("FORBIDDEN", {
+              code: "PASSWORD_CREDENTIAL_REQUIRED",
+              message: "A password credential is required before unlinking OIDC",
+            });
+          }
+        }
+      }
+    }),
   },
   databaseHooks: {
     account: {
@@ -247,6 +275,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    username(),
     registrationGate,
     // TOTP second factor for password sign-ins. The plugin challenges only
     // the credential sign-in endpoints, so OIDC sign-ins rely on the
