@@ -1,14 +1,12 @@
-/**
- * HomeHub — URLs for server redirects.
- *
- * next/navigation redirect() knows nothing about the language, so a server redirect
- * carries the prefix itself. The rule comes from routing.ts ("as-needed"): the base language
- * has no prefix, the others do.
- */
-
-import { defaultLocale, type Locale } from "./routing";
-
-export function localizedPath(locale: Locale, path: string): string {
-  if (locale === defaultLocale) return path;
-  return `/${locale}${path}`;
+/** Shared locale-aware internal paths, preserving query/hash and avoiding duplicate prefixes. */
+import {defaultLocale,localePrefix,locales} from "./catalogue-config";
+import {supportedLocale,type Locale} from "./core";
+export function localizedPath(locale:Locale,path:string):string{
+ if(!path.startsWith("/")||path.startsWith("//"))return "/";
+ const match=path.match(/^([^?#]*)(.*)$/);
+ const pathname=match?.[1]??"/";const suffix=match?.[2]??"";
+ const parts=pathname.split("/");if(supportedLocale(parts[1],locales))parts.splice(1,1);
+ const bare=parts.join("/")||"/";
+ return `${String(localePrefix)==="never"||locale===defaultLocale?"":`/${locale}`}${bare}${suffix}`;
 }
+
