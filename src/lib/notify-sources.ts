@@ -13,20 +13,28 @@
  * (service down, shape changed) is skipped silently — the next tick retries.
  */
 
-import { createInfrastructureWatchers } from "@/lib/notify-infrastructure";
-import { createIntegrationWatchers } from "@/lib/notify-integrations";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { integrationConnection, page, user, widget } from "@/db/schema";
+import { type integrationConnection, page, user, widget } from "@/db/schema";
 import { APP_VERSION, isNewer } from "@/lib/app-version";
 import type { HostMetrics } from "@/lib/host-metrics";
 import { type NewNotification, notifyUser } from "@/lib/notify";
-import { type CertStage, certStage, certStageWorsened, DISK_ALERT_PERCENT, HOST_DOWN_AFTER_FAILURES, latchStep } from "@/lib/notify-rules";
+import { createInfrastructureWatchers } from "@/lib/notify-infrastructure";
+import { createIntegrationWatchers } from "@/lib/notify-integrations";
+import {
+  type CertStage,
+  certStage,
+  certStageWorsened,
+  DISK_ALERT_PERCENT,
+  HOST_DOWN_AFTER_FAILURES,
+  latchStep,
+} from "@/lib/notify-rules";
 import { createSecurityWatchers } from "@/lib/notify-security";
 import { getNotifyState, setNotifyState } from "@/lib/notify-state";
 import { fetchLatestReleaseVersion } from "@/lib/release-check";
 import type { DiskUsage } from "@/lib/system-metrics";
 import { safeJson } from "@/lib/tenant";
+
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 
 /** Every real source delivers to all three channels (bell + web-push + shoutrrr). */
@@ -34,9 +42,20 @@ const ALL_CHANNELS: NewNotification["channels"] = ["bell", "push", "shoutrrr"];
 
 const { watchNewUsers, watchNewLogins, watchPasswordChanges, watchTwoFactor } =
   createSecurityWatchers(notifyAdmins);
-const { watchContainers, watchHomeAssistant, watchProxmox, watchOpenwrt, watchOpenwrtDown, watch3xui } =
-  createInfrastructureWatchers({ due, hostLabel, widgetHref, guard });
-const { watchFinapp, watchFamilee } = createIntegrationWatchers({ due, hostLabel, widgetHref, guard });
+const {
+  watchContainers,
+  watchHomeAssistant,
+  watchProxmox,
+  watchOpenwrt,
+  watchOpenwrtDown,
+  watch3xui,
+} = createInfrastructureWatchers({ due, hostLabel, widgetHref, guard });
+const { watchFinapp, watchFamilee } = createIntegrationWatchers({
+  due,
+  widgetHref,
+  guard,
+});
+
 export { watchFamilee };
 
 // ── Shared helpers ─────────────────────────────────────────────────────────────────────────────

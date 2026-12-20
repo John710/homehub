@@ -57,7 +57,8 @@ export async function POST(request: Request) {
     return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
   const state = await deliveryStore.state(session.user.id, null);
-  if (!state.publicKey) return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 503 });
+  if (!state.publicKey)
+    return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 503 });
   try {
     await deliveryStore.subscribe(session.user.id, state.publicKey, parsed.data.subscription);
   } catch (error) {

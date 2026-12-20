@@ -15,17 +15,28 @@ export interface CityPlace {
 function normalizePlaces(value: unknown): CityPlace[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
-    if (!item || typeof item !== "object" || typeof item.name !== "string" ||
-      !Number.isFinite(item.lat) || !Number.isFinite(item.lon) ||
-      item.lat < -90 || item.lat > 90 || item.lon < -180 || item.lon > 180) return [];
-    return [{
-      name: item.name,
-      region: typeof item.region === "string" ? item.region : "",
-      country: typeof item.country === "string" ? item.country : "",
-      lat: item.lat,
-      lon: item.lon,
-      ...(typeof item.timezone === "string" ? { timezone: item.timezone } : {}),
-    }];
+    if (
+      !item ||
+      typeof item !== "object" ||
+      typeof item.name !== "string" ||
+      !Number.isFinite(item.lat) ||
+      !Number.isFinite(item.lon) ||
+      item.lat < -90 ||
+      item.lat > 90 ||
+      item.lon < -180 ||
+      item.lon > 180
+    )
+      return [];
+    return [
+      {
+        name: item.name,
+        region: typeof item.region === "string" ? item.region : "",
+        country: typeof item.country === "string" ? item.country : "",
+        lat: item.lat,
+        lon: item.lon,
+        ...(typeof item.timezone === "string" ? { timezone: item.timezone } : {}),
+      },
+    ];
   });
 }
 
@@ -41,10 +52,13 @@ export function useCitySearch(initialLabel: string, locale: string, enabled = tr
     setPlaces([]);
     setSearching(false);
   }, []);
-  const chooseLabel = useCallback((value: string) => {
-    setQuery(value);
-    setChosen(value);
-  }, [setQuery]);
+  const chooseLabel = useCallback(
+    (value: string) => {
+      setQuery(value);
+      setChosen(value);
+    },
+    [setQuery],
+  );
 
   useEffect(() => {
     const current = ++generation.current;
@@ -57,11 +71,18 @@ export function useCitySearch(initialLabel: string, locale: string, enabled = tr
       setSearching(true);
       void (async () => {
         try {
-          const response = await fetch(`/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${encodeURIComponent(locale)}`, { signal: controller.signal });
+          const response = await fetch(
+            `/api/weather/geocode?q=${encodeURIComponent(term)}&lang=${encodeURIComponent(locale)}`,
+            { signal: controller.signal },
+          );
           if (!response.ok) throw new Error("Geocoding request failed");
           const data: unknown = await response.json();
           if (current !== generation.current) return;
-          setPlaces(normalizePlaces(data && typeof data === "object" && "places" in data ? data.places : undefined));
+          setPlaces(
+            normalizePlaces(
+              data && typeof data === "object" && "places" in data ? data.places : undefined,
+            ),
+          );
         } catch {
           if (current === generation.current) setPlaces([]);
         } finally {

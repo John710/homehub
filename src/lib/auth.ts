@@ -5,15 +5,14 @@ import { genericOAuth, twoFactor, username } from "better-auth/plugins";
 import { and, count, eq } from "drizzle-orm";
 import { db, dialect, schema } from "@/db";
 import { invite, user as userTable } from "@/db/schema";
-import { hasPasswordCredential } from "@/lib/password-credential";
-import { NEW_PASSWORD_MIN, NEW_PASSWORD_MAX } from "@/lib/profile-contract";
 import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
 import type { InviteCreation } from "@/lib/invite-lease";
 import { inviteCreationGuard, inviteLease } from "@/lib/invite-store";
 import { canCreateAccount } from "@/lib/oidc";
-
 import { oidcDiscoveryUrl, oidcProfileName } from "@/lib/oidc-profile";
+import { hasPasswordCredential } from "@/lib/password-credential";
+import { NEW_PASSWORD_MAX, NEW_PASSWORD_MIN } from "@/lib/profile-contract";
 import { proxyIpOptions } from "@/lib/proxy-ip";
 
 /** Invite leases reserve a code atomically across concurrent requests and database dialects. */
@@ -171,7 +170,8 @@ export const auth = betterAuth({
         if (session) {
           const userId = session.user.id;
           const accounts = schema.account;
-          const [target] = await db.select({ provider: accounts.providerId })
+          const [target] = await db
+            .select({ provider: accounts.providerId })
             .from(accounts)
             .where(and(eq(accounts.id, ctx.body.accountId), eq(accounts.userId, userId)))
             .limit(1);

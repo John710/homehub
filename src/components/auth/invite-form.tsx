@@ -1,9 +1,9 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { AccountForm } from "@/components/auth/account-form";
+import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { useRouter } from "@/i18n/navigation";
 export function InviteForm({ code }: { code: string }) {
   const t = useTranslations("suiteAuth");
   const tr = useTranslations();

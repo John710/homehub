@@ -6,8 +6,8 @@
  * of the household (familee, finapp): a tag nobody can read is never an update.
  */
 
-import pkg from "../../package.json";
 import { compareVersions } from "@/lib/release-version";
+import pkg from "../../package.json";
 
 /**
  * The version of this build, shown in the footer. Normally package.json's; CI passes the git

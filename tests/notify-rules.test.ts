@@ -1,7 +1,6 @@
-import { splitShoutrrrTargets } from "@/lib/notification-targets";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectShoutrrrProvider, SHOUTRRR_PROVIDERS } from "../src/lib/delivery-providers";
+import { splitShoutrrrTargets } from "@/lib/notification-targets";
 import {
   budgetLevel,
   certStage,
@@ -29,6 +28,7 @@ import {
   shoutrrrUrlProblem,
 } from "@/lib/notify-types";
 import { stateKey } from "@/lib/state-key";
+import { detectShoutrrrProvider, SHOUTRRR_PROVIDERS } from "../src/lib/delivery-providers";
 
 /**
  * The notification watchers' decision rules: thresholds, latches and the preferences

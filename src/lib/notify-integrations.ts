@@ -11,11 +11,18 @@ type ConnectionRow = typeof integrationConnection.$inferSelect;
 const ALL_CHANNELS: NewNotification["channels"] = ["bell", "push", "shoutrrr"];
 const FINAPP_POLL_MS = 15 * 60_000;
 const FAMILEE_POLL_MS = 6 * 60 * 60_000;
-export function createIntegrationWatchers({ due, hostLabel, widgetHref, guard }: {
+export function createIntegrationWatchers({
+  due,
+  widgetHref,
+  guard,
+}: {
   due: (key: string, intervalMs: number) => Promise<boolean>;
   guard: (operation: () => Promise<void>) => Promise<void>;
-  hostLabel: (connection: ConnectionRow) => string;
-  widgetHref: (userId: string, types: string[], match?: (config: Record<string, unknown>) => boolean) => Promise<string | null>;
+  widgetHref: (
+    userId: string,
+    types: string[],
+    match?: (config: Record<string, unknown>) => boolean,
+  ) => Promise<string | null>;
 }) {
   /** Formats a money amount the way the finapp widgets do, for notification params. */
   function formatMoney(value: number, currency: string): string {
@@ -51,7 +58,11 @@ export function createIntegrationWatchers({ due, hostLabel, widgetHref, guard }:
       1024 * 1024,
     );
     if (!summary || typeof summary !== "object") return;
-    const href = await widgetHref(conn.userId, ["finapp-budgets", "finapp-balance", "finapp-debts"]);
+    const href = await widgetHref(conn.userId, [
+      "finapp-budgets",
+      "finapp-balance",
+      "finapp-debts",
+    ]);
 
     for (const budget of summary.budgets ?? []) {
       const level = budgetLevel(budget.percent);

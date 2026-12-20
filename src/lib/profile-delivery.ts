@@ -20,38 +20,56 @@ const owned = (id: string, endpoint: string) =>
 
 export const deliveryStore = createDeliveryStore<string>({
   async settings(id) {
-    const [row] = await db.select({
-      publicKey: user.vapidPublicKey,
-      privateKey: user.vapidPrivateKey,
-      subject: user.vapidSubject,
-      targets: user.shoutrrrUrl,
-    }).from(user).where(eq(user.id, id)).limit(1);
+    const [row] = await db
+      .select({
+        publicKey: user.vapidPublicKey,
+        privateKey: user.vapidPrivateKey,
+        subject: user.vapidSubject,
+        targets: user.shoutrrrUrl,
+      })
+      .from(user)
+      .where(eq(user.id, id))
+      .limit(1);
     return row;
   },
   async subscribed(id, endpoint) {
-    const [row] = await db.select({ id: pushSubscription.id })
-      .from(pushSubscription).where(owned(id, endpoint)).limit(1);
+    const [row] = await db
+      .select({ id: pushSubscription.id })
+      .from(pushSubscription)
+      .where(owned(id, endpoint))
+      .limit(1);
     return Boolean(row);
   },
-  rotate: (id, keys) => writeBatch([
-    db.update(user).set({
-      vapidPublicKey: keys.publicKey,
-      vapidPrivateKey: keys.privateKey,
-      vapidSubject: keys.subject,
-      updatedAt: new Date(),
-    }).where(eq(user.id, id)),
-    db.delete(pushSubscription).where(eq(pushSubscription.userId, id)),
-  ]),
+  rotate: (id, keys) =>
+    writeBatch([
+      db
+        .update(user)
+        .set({
+          vapidPublicKey: keys.publicKey,
+          vapidPrivateKey: keys.privateKey,
+          vapidSubject: keys.subject,
+          updatedAt: new Date(),
+        })
+        .where(eq(user.id, id)),
+      db.delete(pushSubscription).where(eq(pushSubscription.userId, id)),
+    ]),
   async putSubscription(owner, { endpoint, keys }) {
     const values = { p256Dh: keys.p256dh, auth: keys.auth };
-    const [row] = await db.select({ userId: pushSubscription.userId }).from(pushSubscription)
-      .where(eq(pushSubscription.endpoint, endpoint)).limit(1);
+    const [row] = await db
+      .select({ userId: pushSubscription.userId })
+      .from(pushSubscription)
+      .where(eq(pushSubscription.endpoint, endpoint))
+      .limit(1);
     if (row && row.userId !== owner) throw new ProfileError(409);
     if (row) {
       await db.update(pushSubscription).set(values).where(owned(owner, endpoint));
     } else {
       await db.insert(pushSubscription).values({
-        ...values, endpoint, userId: owner, id: randomUUID(), createdAt: new Date(),
+        ...values,
+        endpoint,
+        userId: owner,
+        id: randomUUID(),
+        createdAt: new Date(),
       });
     }
   },
@@ -59,7 +77,10 @@ export const deliveryStore = createDeliveryStore<string>({
     await db.delete(pushSubscription).where(owned(id, endpoint));
   },
   async setTargets(id, encrypted) {
-    await db.update(user).set({ shoutrrrUrl: encrypted, updatedAt: new Date() }).where(eq(user.id, id));
+    await db
+      .update(user)
+      .set({ shoutrrrUrl: encrypted, updatedAt: new Date() })
+      .where(eq(user.id, id));
   },
   encrypt: encryptSecret,
   checkEndpoint: assertUrlAllowed,
@@ -74,12 +95,15 @@ export const deliveryStore = createDeliveryStore<string>({
     });
   },
   async testPush(id) {
-    return sendPushToAll(id, JSON.stringify({
-      title: await translateServerMessage("suiteDeliveryTest.title"),
-      body: await translateServerMessage("suiteDeliveryTest.push"),
-      tag: "test",
-      data: { url: "/" },
-    }));
+    return sendPushToAll(
+      id,
+      JSON.stringify({
+        title: await translateServerMessage("suiteDeliveryTest.title"),
+        body: await translateServerMessage("suiteDeliveryTest.push"),
+        tag: "test",
+        data: { url: "/" },
+      }),
+    );
   },
   async testTargets(value) {
     await sendShoutrrr(value, {
@@ -89,4 +113,8 @@ export const deliveryStore = createDeliveryStore<string>({
   },
 });
 
-export const profileDeliveryApi = createProfileDeliveryApi<string>({ profile: profileApi, owner: String, ...deliveryStore });
+export const profileDeliveryApi = createProfileDeliveryApi<string>({
+  profile: profileApi,
+  owner: String,
+  ...deliveryStore,
+});

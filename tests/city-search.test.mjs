@@ -8,7 +8,10 @@ import { h, mount } from "./dom-fixture.mjs";
 const localeHook = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "next-intl" && context.parentURL?.endsWith("/location-fields.tsx")) {
-      return { url: "data:text/javascript,export const useLocale=()=> 'ru'; export const useTranslations=()=>key=>key;", shortCircuit: true };
+      return {
+        url: "data:text/javascript,export const useLocale=()=> 'ru'; export const useTranslations=()=>key=>key;",
+        shortCircuit: true,
+      };
     }
     return next(specifier, context);
   },
@@ -30,7 +33,8 @@ async function query(value) {
 }
 function pendingFetches() {
   const pending = [];
-  globalThis.fetch = (url, options) => new Promise((resolve) => pending.push({ url, options, resolve }));
+  globalThis.fetch = (url, options) =>
+    new Promise((resolve) => pending.push({ url, options, resolve }));
   return pending;
 }
 
@@ -96,41 +100,79 @@ describe("shared city search", () => {
     assert.deepEqual(state.places, []);
     assert.equal(state.searching, false);
     await query("Valid");
-    await act(async () => pending[1].resolve(response([null, { name: "bad", lat: 999, lon: 0 }, place("Valid")])));
-    assert.deepEqual(state.places.map((item) => item.name), ["Valid"]);
+    await act(async () =>
+      pending[1].resolve(response([null, { name: "bad", lat: 999, lon: 0 }, place("Valid")])),
+    );
+    assert.deepEqual(
+      state.places.map((item) => item.name),
+      ["Valid"],
+    );
   });
 
   it("accepts a semantic click on a clock suggestion without depending on mousedown", async () => {
     globalThis.fetch = async () => response([place("London")]);
     const writes = [];
-    const mounted = await mount(h(ClockFields, {
-      form: { place: "", tz: "UTC", view: "digital", format: "24", title: "", showTitle: "true" },
-      set: (key, value) => writes.push([key, value]),
-    }));
-    const input = Array.from(mounted.container.querySelectorAll("label")).find((label) => label.textContent.includes("weather.city"))?.querySelector("input");
+    const mounted = await mount(
+      h(ClockFields, {
+        form: { place: "", tz: "UTC", view: "digital", format: "24", title: "", showTitle: "true" },
+        set: (key, value) => writes.push([key, value]),
+      }),
+    );
+    const input = Array.from(mounted.container.querySelectorAll("label"))
+      .find((label) => label.textContent.includes("weather.city"))
+      ?.querySelector("input");
     assert.ok(input);
     await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, "London");
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(
+        input,
+        "London",
+      );
       input.dispatchEvent(new window.Event("input", { bubbles: true }));
     });
     await act(wait);
-    const suggestion = Array.from(mounted.container.querySelectorAll("button")).find((button) => button.textContent.includes("London"));
+    const suggestion = Array.from(mounted.container.querySelectorAll("button")).find((button) =>
+      button.textContent.includes("London"),
+    );
     assert.ok(suggestion);
     await act(async () => suggestion.click());
-    assert.deepEqual(writes, [["place", "London"], ["tz", "UTC"]]);
+    assert.deepEqual(writes, [
+      ["place", "London"],
+      ["tz", "UTC"],
+    ]);
   });
   it("clears weather entity loading and ignores old results after the connection is cleared", async () => {
     const pending = pendingFetches();
-    const form = { source: "homeassistant", connectionId: "one", place: "", unit: "c", view: "large", title: "" };
-    const props = { form, set: () => {}, connections: [{ id: "one", name: "Fixture", providerId: "homeassistant", baseUrl: "https://ha.example" }] };
+    const form = {
+      source: "homeassistant",
+      connectionId: "one",
+      place: "",
+      unit: "c",
+      view: "large",
+      title: "",
+    };
+    const props = {
+      form,
+      set: () => {},
+      connections: [
+        { id: "one", name: "Fixture", providerId: "homeassistant", baseUrl: "https://ha.example" },
+      ],
+    };
     const mounted = await mount(h(WeatherFields, props));
     assert.equal(pending.length, 1);
     assert.match(mounted.container.textContent, /common.loading/);
     await mounted.render(h(WeatherFields, { ...props, form: { ...form, connectionId: "" } }));
     assert.doesNotMatch(mounted.container.textContent, /common.loading/);
     assert.equal(pending[0].options.signal.aborted, true);
-    await act(async () => pending[0].resolve(new Response(JSON.stringify({ entities: [{ entityId: "weather.old", name: "Old fixture", domain: "weather" }] }), { status: 200 })));
+    await act(async () =>
+      pending[0].resolve(
+        new Response(
+          JSON.stringify({
+            entities: [{ entityId: "weather.old", name: "Old fixture", domain: "weather" }],
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
     assert.doesNotMatch(mounted.container.textContent, /Old fixture/);
   });
-
 });

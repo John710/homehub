@@ -1,5 +1,3 @@
-import { localeBootstrapScript } from "@/i18n/locale-bootstrap";
-import { localeCookieName, locales } from "@/i18n/catalogue-config";
 import type { Metadata } from "next";
 import { Inter, Literata } from "next/font/google";
 import { notFound } from "next/navigation";
@@ -8,6 +6,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { ConfirmProvider } from "@/components/providers/confirm-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { localeCookieName, locales } from "@/i18n/catalogue-config";
+import { localeBootstrapScript } from "@/i18n/locale-bootstrap";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 

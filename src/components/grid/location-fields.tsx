@@ -11,14 +11,24 @@ import type { HaListItem } from "./homeassistant-fields";
 const inputClass = "input w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
 
-function CitySuggestions({ places, onChoose }: { places: CityPlace[]; onChoose: (place: CityPlace) => void }) {
+function CitySuggestions({
+  places,
+  onChoose,
+}: {
+  places: CityPlace[];
+  onChoose: (place: CityPlace) => void;
+}) {
   if (!places.length) return null;
   return (
     <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
       {places.map((place) => (
         <li key={`${place.name}-${place.lat}-${place.lon}`}>
-          <button type="button" className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
-            onMouseDown={(event) => event.preventDefault()} onClick={() => onChoose(place)}>
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-field px-1 py-1 text-left hover:bg-base-200"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onChoose(place)}
+          >
             <span className="min-w-0 flex-1 truncate text-sm">{place.name}</span>
             <span className="shrink-0 text-base-content/50 text-xs">
               {[place.region, place.country].filter(Boolean).join(", ")}
@@ -30,7 +40,13 @@ function CitySuggestions({ places, onChoose }: { places: CityPlace[]; onChoose: 
   );
 }
 
-export function ClockFields({ form, set }: { form: Record<string, string>; set: (key: string, value: string) => void }) {
+export function ClockFields({
+  form,
+  set,
+}: {
+  form: Record<string, string>;
+  set: (key: string, value: string) => void;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const [zones, setZones] = useState<string[]>([]);
@@ -39,7 +55,13 @@ export function ClockFields({ form, set }: { form: Record<string, string>; set: 
     if (intl.supportedValuesOf) setZones(intl.supportedValuesOf("timeZone"));
   }, []);
 
-  const { query: cityQuery, setQuery: setCityQuery, places: cityPlaces, searching: citySearching, chooseLabel } = useCitySearch(form.place || "", locale);
+  const {
+    query: cityQuery,
+    setQuery: setCityQuery,
+    places: cityPlaces,
+    searching: citySearching,
+    chooseLabel,
+  } = useCitySearch(form.place || "", locale);
   function chooseCity(place: CityPlace) {
     const label = [place.name, place.region, place.country].filter(Boolean).join(", ");
     set("place", label);
@@ -84,9 +106,7 @@ export function ClockFields({ form, set }: { form: Record<string, string>; set: 
           placeholder={t("weather.cityPlaceholder")}
         />
       </label>
-      {citySearching && (
-        <span className="text-base-content/60 text-xs">{t("common.loading")}</span>
-      )}
+      {citySearching && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
       <CitySuggestions places={cityPlaces} onChoose={chooseCity} />
       <label className={labelClass}>
         <span className="text-base-content/60">{t("field.tz")}</span>
@@ -156,7 +176,11 @@ export function WeatherFields({
   const t = useTranslations();
   const locale = useLocale();
   const haConnections = connections.filter((c) => c.providerId === "homeassistant");
-  const { query, setQuery, places, searching, chooseLabel } = useCitySearch(form.place || "", locale, form.source !== "homeassistant");
+  const { query, setQuery, places, searching, chooseLabel } = useCitySearch(
+    form.place || "",
+    locale,
+    form.source !== "homeassistant",
+  );
   const [entities, setEntities] = useState<HaListItem[]>([]);
   const [loadingEntities, setLoadingEntities] = useState(false);
 
@@ -318,4 +342,3 @@ export function WeatherFields({
     </div>
   );
 }
-

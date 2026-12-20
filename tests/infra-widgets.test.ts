@@ -180,7 +180,7 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
       { name: "same@docker", status: "enabled" },
       { name: "same@file", status: "disabled" },
     ]);
-    assert.equal(new Set(collision.map(router => router.name)).size, 2);
+    assert.equal(new Set(collision.map((router) => router.name)).size, 2);
     const services = normalizeTraefikServices([
       {
         name: "api@docker",
@@ -242,7 +242,10 @@ describe("service normalizers (traefik, crowdsec, databasus, zerobyte)", () => {
     assert.equal(buildCrowdsecSecret("bkey|old:oldpw", "homehub", "pw"), "bkey|homehub:pw");
     assert.equal(buildCrowdsecSecret("bkey", "", ""), "bkey");
     // crowdsec-password-delimiter: the password delimiter is data, not a second machine.
-    assert.equal(parseCrowdsecSecret(buildCrowdsecSecret("key", "machine", "pass|suffix")).machinePassword, "pass|suffix");
+    assert.equal(
+      parseCrowdsecSecret(buildCrowdsecSecret("key", "machine", "pass|suffix")).machinePassword,
+      "pass|suffix",
+    );
   });
 
   it("reads databasus workspaces, databases and backups newest first", () => {

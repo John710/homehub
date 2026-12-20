@@ -2,9 +2,9 @@
 import { useTranslations } from "next-intl";
 import { AccountForm } from "@/components/auth/account-form";
 import { useOidcAction } from "@/components/auth/oidc-adapter";
+import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { useRouter } from "@/i18n/navigation";
 export function SetupForm({
   oidcProviderName,
   oidcFailed = false,

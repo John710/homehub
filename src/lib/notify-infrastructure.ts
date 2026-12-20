@@ -6,7 +6,16 @@ import { connectionJson } from "@/lib/connection-http";
 import { listContainers } from "@/lib/docker-api";
 import { AGENT_PROVIDER_ID } from "@/lib/infra";
 import { type NewNotification, notifyUser } from "@/lib/notify";
-import { HA_UNAVAILABLE_AFTER_MS, type HaWatchEntity, HOST_DOWN_AFTER_FAILURES, haBatteryLevel, isHaBatteryLow, isHaCritical, isHaUnavailable, latchStep } from "@/lib/notify-rules";
+import {
+  HA_UNAVAILABLE_AFTER_MS,
+  type HaWatchEntity,
+  HOST_DOWN_AFTER_FAILURES,
+  haBatteryLevel,
+  isHaBatteryLow,
+  isHaCritical,
+  isHaUnavailable,
+  latchStep,
+} from "@/lib/notify-rules";
 import { getNotifyState, setNotifyState } from "@/lib/notify-state";
 import { HA_UNAVAILABLE_ALL_KEY, parseNotificationPrefs } from "@/lib/notify-types";
 import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
@@ -17,11 +26,20 @@ type ConnectionRow = typeof integrationConnection.$inferSelect;
 const ALL_CHANNELS: NewNotification["channels"] = ["bell", "push", "shoutrrr"];
 const PROXMOX_POLL_MS = 5 * 60_000;
 const OPENWRT_POLL_MS = 15 * 60_000;
-export function createInfrastructureWatchers({ due, hostLabel, widgetHref, guard }: {
+export function createInfrastructureWatchers({
+  due,
+  hostLabel,
+  widgetHref,
+  guard,
+}: {
   due: (key: string, intervalMs: number) => Promise<boolean>;
   guard: (operation: () => Promise<void>) => Promise<void>;
   hostLabel: (connection: ConnectionRow) => string;
-  widgetHref: (userId: string, types: string[], match?: (config: Record<string, unknown>) => boolean) => Promise<string | null>;
+  widgetHref: (
+    userId: string,
+    types: string[],
+    match?: (config: Record<string, unknown>) => boolean,
+  ) => Promise<string | null>;
 }) {
   // ── Containers that stopped ──────────────────────────────────────────────────────────────────
 
@@ -611,5 +629,12 @@ export function createInfrastructureWatchers({ due, hostLabel, widgetHref, guard
       }
     }
   }
-  return { watchContainers, watchHomeAssistant, watchProxmox, watchOpenwrt, watchOpenwrtDown, watch3xui };
+  return {
+    watchContainers,
+    watchHomeAssistant,
+    watchProxmox,
+    watchOpenwrt,
+    watchOpenwrtDown,
+    watch3xui,
+  };
 }

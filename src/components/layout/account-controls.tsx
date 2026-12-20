@@ -4,9 +4,9 @@
 import { useTranslations } from "next-intl";
 import { ProfileMenu } from "@/components/layout/profile-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { useI18n } from "@/i18n/client";
 import { useRouter } from "@/i18n/navigation";
 import { localizedPath } from "@/i18n/paths";
-import { useI18n } from "@/i18n/client";
 import { routing } from "@/i18n/routing";
 import { ISSUES_URL, REPOSITORY_URL } from "@/lib/app-version";
 import { defaultHelpGroups, shellLabels } from "@/lib/shell-types";

@@ -71,12 +71,16 @@ export async function sendPushToAll(
       return response.status;
     },
     async retire(sub) {
-      await db.delete(pushSubscription).where(and(
-        eq(pushSubscription.endpoint, sub.endpoint),
-        eq(pushSubscription.userId, userId),
-        eq(pushSubscription.p256Dh, sub.p256dh),
-        eq(pushSubscription.auth, sub.auth),
-      ));
+      await db
+        .delete(pushSubscription)
+        .where(
+          and(
+            eq(pushSubscription.endpoint, sub.endpoint),
+            eq(pushSubscription.userId, userId),
+            eq(pushSubscription.p256Dh, sub.p256dh),
+            eq(pushSubscription.auth, sub.auth),
+          ),
+        );
     },
   });
 }

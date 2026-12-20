@@ -1,20 +1,4 @@
 "use client";
-import { copyText } from "@/lib/clipboard";
-/** HomeHub search sources and domain commands; the dialog lifecycle and UI live in CommandPalette. */
-import { useCallback, useMemo, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
-import { useTheme } from "next-themes";
-import {
-  CommandPalette,
-  CommandPaletteButton,
-  paletteLabels,
-  type PaletteItem,
-  type PaletteSection,
-} from "./command-palette";
-import { useRouter } from "@/i18n/navigation";
-import { APP_COMMANDS } from "@/lib/palette";
-import { matchesQuery } from "@/lib/search";
-import type { SearchItem } from "@/app/api/search/route";
 import {
   Activity,
   ArrowLeftRight,
@@ -39,6 +23,22 @@ import {
   User,
   Wallet,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useTheme } from "next-themes";
+/** HomeHub search sources and domain commands; the dialog lifecycle and UI live in CommandPalette. */
+import { type ReactNode, useCallback, useMemo } from "react";
+import type { SearchItem } from "@/app/api/search/route";
+import { useRouter } from "@/i18n/navigation";
+import { copyText } from "@/lib/clipboard";
+import { APP_COMMANDS } from "@/lib/palette";
+import { matchesQuery } from "@/lib/search";
+import {
+  CommandPalette,
+  CommandPaletteButton,
+  type PaletteItem,
+  type PaletteSection,
+  paletteLabels,
+} from "./command-palette";
 
 function WidgetTypeIcon({ type }: { type?: string }) {
   const className = "size-4";

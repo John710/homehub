@@ -107,7 +107,11 @@ export function WidgetEditor({
   }
 
   return (
-    <Modal title={t("builder.edit")} size={effectiveType === "note" ? "lg" : "md"} onClose={() => void requestClose()}>
+    <Modal
+      title={t("builder.edit")}
+      size={effectiveType === "note" ? "lg" : "md"}
+      onClose={() => void requestClose()}
+    >
       <form onSubmit={save} className="flex flex-col gap-3">
         <Fields type={effectiveType} form={form} set={set} connections={connections} />
         {error && <p className="text-error text-sm">{error}</p>}
