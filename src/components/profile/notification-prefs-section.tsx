@@ -1,149 +1,117 @@
 "use client";
 
-/**
- * HomeHub — the per-source notification switches of the profile.
- *
- * Every source the watchers can raise (lib/notify-types.ts) gets a switch, grouped by area;
- * flipping one saves immediately (a single-type PATCH that merges server-side) and the
- * server drops the muted sources in notifyUser, across all channels. Absent means on, so a
- * source added later rings until the owner turns it off here.
- */
-
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { useT } from "@/i18n/client";
 import {
-  HA_UNAVAILABLE_ALL_KEY,
-  NOTIFICATION_GROUPS,
-  NOTIFICATION_SOURCES,
-  type NotificationPrefs,
-} from "@/lib/notify-types";
+  loadNotificationPreferences,
+  notificationGroups,
+  notificationSources,
+  saveNotificationPreference,
+} from "@/lib/notification-preferences-client";
+import { ProfileFeedback, ProfileSection, useProfileTask } from "./profile-ui";
 
 export function NotificationPrefsSection() {
-  const t = useTranslations();
-  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
-  const [error, setError] = useState(false);
-  // Groups start collapsed — except account security, which stays open until folded.
-  const [closed, setClosed] = useState<Record<string, boolean>>({
-    services: true,
-    homeassistant: true,
-    finances: true,
-    family: true,
-    network: true,
-  });
+  const t = useTranslations("suiteProfile");
+  const tr = useT();
+  const task = useProfileTask();
+  const [prefs, setPrefs] = useState<Record<string, boolean> | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a retry loads a fresh copy.
   useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const res = await fetch("/api/profile/notifications");
-        const data = (await res.json()) as { notificationPrefs?: NotificationPrefs };
-        if (active) setPrefs(data.notificationPrefs ?? {});
-      } catch {
-        if (active) setError(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+    const controller = new AbortController();
+    void loadNotificationPreferences(controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) setPrefs(value);
+      },
+      () => {
+        if (!controller.signal.aborted) setLoadError(true);
+      },
+    );
+    return () => controller.abort();
+  }, [attempt]);
 
-  async function toggle(type: string, enabled: boolean) {
-    const previous = prefs;
-    setError(false);
-    setPrefs((current) => ({ ...(current ?? {}), [type]: enabled }));
-    try {
-      const res = await fetch("/api/profile/notifications", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notificationPrefs: { [type]: enabled } }),
-      });
-      if (!res.ok) throw new Error("save failed");
-    } catch {
-      setPrefs(previous);
-      setError(true);
-    }
+  function toggle(type: string, enabled: boolean) {
+    void task.run(async () => {
+      await saveNotificationPreference(type, enabled);
+      setPrefs((current) => ({ ...current, [type]: enabled }));
+    });
   }
 
-  if (prefs === null && !error) return null;
-
   return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold font-serif text-lg">{t("profile.notificationsPrefsTitle")}</h2>
-        <p className="text-base-content/60 text-sm">{t("profile.notificationsPrefsHint")}</p>
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">
-        {NOTIFICATION_GROUPS.map((group) => {
-          const isClosed = closed[group.id] === true;
-          return (
-            <div key={group.id} className="flex flex-col gap-1">
-              <button
-                type="button"
-                className="flex w-full items-center gap-1.5 text-left"
-                aria-expanded={!isClosed}
-                onClick={() => setClosed((current) => ({ ...current, [group.id]: !isClosed }))}
-              >
-                <ChevronDown
-                  className={`size-4 shrink-0 text-base-content/50 transition-transform ${isClosed ? "-rotate-90" : ""}`}
-                  aria-hidden
-                />
-                <span className="font-medium text-base-content/60 text-xs uppercase tracking-wide">
-                  {t(group.labelKey)}
-                </span>
-              </button>
-              {!isClosed && (
-                <ul className="flex flex-col">
-                  {NOTIFICATION_SOURCES.filter((entry) => entry.group === group.id).map((entry) => (
-                    <li
-                      key={entry.type}
-                      className="flex items-center gap-3 rounded-field px-1 py-1.5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm">{t(entry.labelKey)}</p>
-                        <p className="text-base-content/55 text-xs">{t(entry.hintKey)}</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="toggle toggle-primary toggle-sm shrink-0"
-                        checked={prefs?.[entry.type] !== false}
-                        onChange={(event) => void toggle(entry.type, event.target.checked)}
-                        aria-label={t(entry.labelKey)}
-                      />
-                    </li>
-                  ))}
-                  {group.id === "homeassistant" && (
-                    <li className="flex items-center gap-3 rounded-field px-1 py-1.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm">{t("profile.haUnavailableAll")}</p>
-                        <p className="text-base-content/55 text-xs">
-                          {t("profile.haUnavailableAllHint")}
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="toggle toggle-primary toggle-sm shrink-0"
-                        checked={prefs?.[HA_UNAVAILABLE_ALL_KEY] === true}
-                        onChange={(event) =>
-                          void toggle(HA_UNAVAILABLE_ALL_KEY, event.target.checked)
-                        }
-                        aria-label={t("profile.haUnavailableAll")}
-                      />
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {error && (
-        <p role="alert" className="text-error text-sm">
-          {t("common.genericError")}
-        </p>
+    <ProfileSection title={t("notificationSources")} hint={t("notificationSourcesHint")}>
+      {prefs ? (
+        <div className="flex flex-col gap-3">
+          {notificationGroups.map((group) => {
+            const open = expanded[group.id] === true;
+            return (
+              <div key={group.id} className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-1.5 text-left"
+                  aria-expanded={open}
+                  onClick={() => setExpanded((current) => ({ ...current, [group.id]: !open }))}
+                >
+                  <ChevronDown
+                    className={`size-4 shrink-0 text-base-content/50 transition-transform ${open ? "" : "-rotate-90"}`}
+                    aria-hidden
+                  />
+                  <span className="font-medium text-base-content/60 text-xs uppercase tracking-wide">
+                    {tr(group.labelKey)}
+                  </span>
+                </button>
+                {open && (
+                  <ul className="flex flex-col">
+                    {notificationSources
+                      .filter((entry) => entry.group === group.id)
+                      .map((entry) => (
+                        <li key={entry.type}>
+                          <label className="flex items-center gap-3 rounded-field px-1 py-1.5">
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm">{tr(entry.labelKey)}</span>
+                              <span className="block text-base-content/55 text-xs">
+                                {tr(entry.hintKey)}
+                              </span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              className="toggle toggle-primary toggle-sm shrink-0"
+                              checked={prefs[entry.type] ?? entry.defaultEnabled !== false}
+                              disabled={task.pending}
+                              onChange={(event) => toggle(entry.type, event.target.checked)}
+                              aria-label={tr(entry.labelKey)}
+                            />
+                          </label>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+          <ProfileFeedback error={task.error} message={task.message} />
+        </div>
+      ) : loadError ? (
+        <div className="flex items-center justify-between gap-3">
+          <ProfileFeedback error={t("error")} message={null} />
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              setLoadError(false);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {t("retry")}
+          </button>
+        </div>
+      ) : (
+        <div role="status" aria-label={t("loading")} className="skeleton h-16 w-full" />
       )}
-    </section>
+    </ProfileSection>
   );
 }

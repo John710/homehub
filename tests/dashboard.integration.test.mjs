@@ -147,7 +147,7 @@ async function scenario(name, operation) {
     sql.exec("SAVEPOINT regression_case");
     try {
       const rejected = {
-        "3xui-html-treated-as-status": /Invalid 3x-ui status response/,
+        "3xui-html-treated-as-status": /3x-ui HTTP 401/,
         "agent-invalid-response": /Invalid agent metrics response/,
       };
       if (rejected[name]) {

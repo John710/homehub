@@ -4,8 +4,6 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { InvitesManager } from "@/components/admin/invites-manager";
 import { ConnectionsManager } from "@/components/connections/connections-manager";
 import { PagesManager } from "@/components/pages/pages-manager";
-import { NotificationPrefsSection } from "@/components/profile/notification-prefs-section";
-import { DeliverySettings } from "@/components/settings/delivery-settings";
 import { IconsManager } from "@/components/settings/icons-manager";
 import { SettingsFrame } from "@/components/settings/settings-frame";
 import { db } from "@/db";
@@ -57,14 +55,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ local
   }));
 
   return (
-    <SettingsFrame
-      delivery={
-        <>
-          <DeliverySettings />
-          <NotificationPrefsSection />
-        </>
-      }
-    >
+    <SettingsFrame>
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold font-serif text-lg">{t("pages.title")}</h2>
         <PagesManager initialPages={pages} />

@@ -44,12 +44,12 @@ const db = new Proxy(raw, {
     };
   },
 });
-globalThis.hhBootstrapDb = db;
+globalThis.hhBootstrapDb = { db, schema };
 const hook = registerHooks({
   resolve(s, c, next) {
     let source;
     if (s === "@/db" || (s === "./index" && c.parentURL?.endsWith("/db/helpers.ts")))
-      source = 'export const db=globalThis.hhBootstrapDb;export const dialect="sqlite";';
+      source = 'export const {db,schema}=globalThis.hhBootstrapDb;export const dialect="sqlite";';
     if (s === "next/headers")
       source =
         "export async function headers(){return new Headers()} export async function cookies(){return {get(){}}}";

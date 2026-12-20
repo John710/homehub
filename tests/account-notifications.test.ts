@@ -16,6 +16,7 @@ it("revokes cached sessions immediately and delivers tomorrow and today birthday
   for (const { tag } of journal.entries) sqlite.exec(readFileSync(`drizzle/${tag}.sql`, "utf8"));
   const fixture = {
     db: drizzle(sqlite, { schema }),
+    schema,
     inDays: 1,
     headers: new Headers(),
   };
@@ -32,7 +33,7 @@ it("revokes cached sessions immediately and delivers tomorrow and today birthday
         specifier === "@/db" ||
         (specifier === "./index" && context.parentURL?.endsWith("/db/helpers.ts"))
       )
-        source = `${fixtureSource} export const db = fixture.db; export const dialect = "sqlite";`;
+        source = `${fixtureSource} export const { db, schema } = fixture; export const dialect = "sqlite";`;
       if (specifier === "next/headers")
         source = `${fixtureSource} export async function headers() { return fixture.headers; } export async function cookies() { return { get() {} }; }`;
       if (
