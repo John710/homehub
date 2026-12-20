@@ -21,6 +21,7 @@ import { HA_UNAVAILABLE_ALL_KEY, parseNotificationPrefs } from "@/lib/notify-typ
 import { fetchOpenwrtLeases } from "@/lib/openwrt-api";
 import { fetchHa, fetchProxmoxResources, fetchReplication, fetchTasks } from "@/lib/proxmox-api";
 import { ownedContainerWidgets, safeJson } from "@/lib/tenant";
+import { fetchXuiStatus } from "@/lib/three-x-ui";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
 const ALL_CHANNELS: NewNotification["channels"] = ["bell", "push", "shoutrrr"];

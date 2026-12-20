@@ -32,12 +32,13 @@ export function InviteForm({ code }: { code: string }) {
         },
       ]}
       onSubmit={async (values) => {
-        const result = await authClient.signUp.email({
+        const registration = {
           name: values.name,
           email: values.email,
           password: values.password,
           inviteCode: code,
-        });
+        };
+        const result = await authClient.signUp.email(registration);
         if (result.error) throw new Error(authErrorMessage(result.error, tr));
         router.replace("/");
         router.refresh();
