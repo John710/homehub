@@ -13,7 +13,6 @@
     "test:unit": "node scripts/test-unit.mjs",
     "test:i18n": "node scripts/check-messages.mjs",
     "test:shared": "node scripts/check-suite.mjs",
-    "test:shared": "node scripts/check-suite.mjs",
     "test": "npm run typecheck && npm run check && npm run test:unit && npm run test:shared && npm run test:i18n",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",

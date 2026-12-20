@@ -1,8 +1,8 @@
 ﻿/** Service authentication, credential cache and mutation boundaries on intercepted transport. */
 import assert from "node:assert/strict";
-import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { after, it } from "node:test";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@/db/schema-sqlite";
@@ -51,7 +51,6 @@ const h = registerHooks({
       return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
     return next(s, c);
   },
-
 });
 const { encryptSecret } = await import("@/lib/crypto");
 const conn = (id, secret, baseUrl = "https://one.example.com") => ({
@@ -67,20 +66,35 @@ const conn = (id, secret, baseUrl = "https://one.example.com") => ({
   updatedAt: new Date(),
 });
 const assertions = {
-  "databasus-switch-credentials": r => { assert.equal(r.newLogin, true); assert.equal(r.cookie, "databasus_session=bob@example.com"); },
-  "databasus-switch-host": r => { assert.equal(r.newLogin, true); assert.equal(r.cookieForwarded, undefined); },
-  "traefik-auth-ignored": r => assert.equal(r.credentialHeaders, 3),
-  "crowdsec-switch-host-token": r => { assert.equal(r.requests[0].method, "POST"); assert.equal(r.requests.at(-1).authorization, "Bearer token-for-new-machine"); },
-  "mutations-untrusted-origin": r => { assert.equal(r.crowdsecStatus, 403); assert.equal(r.mockedDeletes, 0); },
+  "databasus-switch-credentials": (r) => {
+    assert.equal(r.newLogin, true);
+    assert.equal(r.cookie, "databasus_session=bob@example.com");
+  },
+  "databasus-switch-host": (r) => {
+    assert.equal(r.newLogin, true);
+    assert.equal(r.cookieForwarded, undefined);
+  },
+  "traefik-auth-ignored": (r) => assert.equal(r.credentialHeaders, 3),
+  "crowdsec-switch-host-token": (r) => {
+    assert.equal(r.requests[0].method, "POST");
+    assert.equal(r.requests.at(-1).authorization, "Bearer token-for-new-machine");
+  },
+  "mutations-untrusted-origin": (r) => {
+    assert.equal(r.crowdsecStatus, 403);
+    assert.equal(r.mockedDeletes, 0);
+  },
 };
 async function check(name, operation) {
   await it(name, { timeout: 30_000 }, async () => {
     f.calls = [];
     sql.exec("SAVEPOINT regression_case");
     try {
-    if (name === "zerobyte-backups-forbidden") { await assert.rejects(operation, /403/); return; }
-    assert.ok(assertions[name], "Every migrated scenario must have an assertion");
-    assertions[name](await operation());
+      if (name === "zerobyte-backups-forbidden") {
+        await assert.rejects(operation, /403/);
+        return;
+      }
+      assert.ok(assertions[name], "Every migrated scenario must have an assertion");
+      assertions[name](await operation());
     } finally {
       sql.exec("ROLLBACK TO regression_case; RELEASE regression_case");
     }
@@ -183,4 +197,8 @@ await check("mutations-untrusted-origin", async () => {
     realDeletion: false,
   };
 });
-after(() => { h.deregister(); sql.close(); Reflect.deleteProperty(globalThis, "hhServiceFixture"); });
+after(() => {
+  h.deregister();
+  sql.close();
+  Reflect.deleteProperty(globalThis, "hhServiceFixture");
+});

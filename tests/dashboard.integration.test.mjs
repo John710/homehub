@@ -1,8 +1,8 @@
 /** Dashboard route, background-job and concurrency contracts on disposable data. */
 import assert from "node:assert/strict";
-import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { after, it } from "node:test";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@/db/schema-sqlite";
@@ -59,7 +59,6 @@ const hook = registerHooks({
       return { url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true };
     return next(s, c);
   },
-
 });
 const now = new Date();
 for (const id of ["owner", "other"])
@@ -109,38 +108,55 @@ function addWidget(id, config, type = "container", pageId = "page") {
     .run();
 }
 const assertions = {
-  "background-cross-owner": r => assert.deepEqual(r.calls, []),
-  "background-container-path-injection": r => assert.deepEqual(r.calls, []),
-  "cross-origin-create-page": r => assert.equal(r.status, 403),
-  "parallel-create-page": r => assert.deepEqual(r.outcomes, [201, 201]),
-  "parallel-ensure-start": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
-  "duplicate-connection-patch": r => assert.equal(r.status, 409),
-  "connection-url-too-long": r => assert.equal(r.accepted, false),
-  "parallel-notification-dedupe": r => { assert.equal(r.rows, 1); assert.equal(r.rearmedRows, 2); },
-  "failed-push-reported-success": r => assert.equal(r.delivered.push, false),
-  "parallel-stat-dedupe": r => assert.equal(r.rows, 1),
-  "3xui-credential-change-cache": r => { assert.ok(r.requests.some(q => q.url.endsWith("/login"))); assert.equal(r.requests.at(-1).cookie, "session=bob"); },
-  "response-widget-background-body": r => assert.deepEqual(r.calls, []),
-  "image-update-href-wrong-host": r => assert.equal(r.href, "/p/correct-page#w_right-widget"),
-  "docker-log-utf8-split": r => assert.equal(r.actual, r.original),
-  "docker-stream-dns-rebind-and-tls": r => assert.equal(r.calls[0].insecureTls, true),
-  "camera-html-forwarded": r => assert.equal(r.status, 502),
-  "start-slug-created-by-ordinary-post": r => assert.equal(r.slug, "home-2"),
-  "parallel-state-upsert": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
-  "parallel-image-update-upsert": r => assert.deepEqual(r.outcomes, ["ok", "ok"]),
-  "layout-over-200-widgets": r => { assert.equal(r.create201stStatus, 201); assert.deepEqual(r.batchSizes, [200, 1]); assert.equal(r.lastY, 200); },
-  "certificate-slot-reused": r => assert.deepEqual(r.alerts, ["old.example.com", "replacement.example.com"]),
+  "background-cross-owner": (r) => assert.deepEqual(r.calls, []),
+  "background-container-path-injection": (r) => assert.deepEqual(r.calls, []),
+  "cross-origin-create-page": (r) => assert.equal(r.status, 403),
+  "parallel-create-page": (r) => assert.deepEqual(r.outcomes, [201, 201]),
+  "parallel-ensure-start": (r) => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "duplicate-connection-patch": (r) => assert.equal(r.status, 409),
+  "connection-url-too-long": (r) => assert.equal(r.accepted, false),
+  "parallel-notification-dedupe": (r) => {
+    assert.equal(r.rows, 1);
+    assert.equal(r.rearmedRows, 2);
+  },
+  "failed-push-reported-success": (r) => assert.equal(r.delivered.push, false),
+  "parallel-stat-dedupe": (r) => assert.equal(r.rows, 1),
+  "3xui-credential-change-cache": (r) => {
+    assert.ok(r.requests.some((q) => q.url.endsWith("/login")));
+    assert.equal(r.requests.at(-1).cookie, "session=bob");
+  },
+  "response-widget-background-body": (r) => assert.deepEqual(r.calls, []),
+  "image-update-href-wrong-host": (r) => assert.equal(r.href, "/p/correct-page#w_right-widget"),
+  "docker-log-utf8-split": (r) => assert.equal(r.actual, r.original),
+  "docker-stream-dns-rebind-and-tls": (r) => assert.equal(r.calls[0].insecureTls, true),
+  "camera-html-forwarded": (r) => assert.equal(r.status, 502),
+  "start-slug-created-by-ordinary-post": (r) => assert.equal(r.slug, "home-2"),
+  "parallel-state-upsert": (r) => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "parallel-image-update-upsert": (r) => assert.deepEqual(r.outcomes, ["ok", "ok"]),
+  "layout-over-200-widgets": (r) => {
+    assert.equal(r.create201stStatus, 201);
+    assert.deepEqual(r.batchSizes, [200, 1]);
+    assert.equal(r.lastY, 200);
+  },
+  "certificate-slot-reused": (r) =>
+    assert.deepEqual(r.alerts, ["old.example.com", "replacement.example.com"]),
 };
 async function scenario(name, operation) {
   await it(name, { timeout: 30_000 }, async () => {
     f.calls = [];
     sql.exec("SAVEPOINT regression_case");
     try {
-    const rejected = { "3xui-html-treated-as-status": /Invalid 3x-ui status response/, "agent-invalid-response": /Invalid agent metrics response/ };
-    if (rejected[name]) { await assert.rejects(operation, rejected[name]); return; }
-    assert.ok(assertions[name], "Every migrated scenario must have an assertion");
-    const result = await operation();
-    assertions[name](result);
+      const rejected = {
+        "3xui-html-treated-as-status": /Invalid 3x-ui status response/,
+        "agent-invalid-response": /Invalid agent metrics response/,
+      };
+      if (rejected[name]) {
+        await assert.rejects(operation, rejected[name]);
+        return;
+      }
+      assert.ok(assertions[name], "Every migrated scenario must have an assertion");
+      const result = await operation();
+      assertions[name](result);
     } finally {
       sql.exec("ROLLBACK TO regression_case; RELEASE regression_case");
     }
@@ -489,4 +505,8 @@ await scenario("certificate-slot-reused", async () => {
       .map((r) => JSON.parse(r.params_json).label),
   };
 });
-after(() => { hook.deregister(); sql.close(); Reflect.deleteProperty(globalThis, "hhDashboardFixture"); });
+after(() => {
+  hook.deregister();
+  sql.close();
+  Reflect.deleteProperty(globalThis, "hhDashboardFixture");
+});

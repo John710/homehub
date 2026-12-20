@@ -1,8 +1,8 @@
 /** Force a valid interleaving: both COUNT queries finish before either account INSERT. */
 import assert from "node:assert/strict";
-import { after, it } from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { after, it } from "node:test";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "@/db/schema-sqlite";
@@ -59,19 +59,25 @@ const hook = registerHooks({
   },
 });
 const { auth } = await import("@/lib/auth");
-await it("bootstrap permits one administrator under a concurrent COUNT schedule", { timeout: 30_000 }, async () => {
-const outcomes = await Promise.all(
-  ["bootstrap-one@example.com", "bootstrap-two@example.com"].map((email) =>
-    auth.api.signUpEmail({
-      body: { email, password: "bootstrap-password-123", name: "Bootstrap" },
-      asResponse: true,
-    }),
-  ),
-);
+await it("bootstrap permits one administrator under a concurrent COUNT schedule", {
+  timeout: 30_000,
+}, async () => {
+  const outcomes = await Promise.all(
+    ["bootstrap-one@example.com", "bootstrap-two@example.com"].map((email) =>
+      auth.api.signUpEmail({
+        body: { email, password: "bootstrap-password-123", name: "Bootstrap" },
+        asResponse: true,
+      }),
+    ),
+  );
 
-  assert.deepEqual(outcomes.map(response => response.status).sort(), [200, 403]);
+  assert.deepEqual(outcomes.map((response) => response.status).sort(), [200, 403]);
   const rows = sqlite.prepare("SELECT email,role FROM user ORDER BY email").all();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].role, "admin");
 });
-after(() => { hook.deregister(); sqlite.close(); Reflect.deleteProperty(globalThis, "hhBootstrapDb"); });
+after(() => {
+  hook.deregister();
+  sqlite.close();
+  Reflect.deleteProperty(globalThis, "hhBootstrapDb");
+});
