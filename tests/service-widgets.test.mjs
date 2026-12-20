@@ -46,7 +46,11 @@ it("service-error-hidden-with-stale-data: refresh failure stays visible alongsid
   let calls = 0;
   globalThis.fetch = async () =>
     ++calls === 1
-      ? Response.json({ version: "fixture-version", routers: [], services: [] })
+      ? Response.json({
+          version: "fixture-version",
+          routers: [{ name: "fixture-router", status: "enabled", entryPoints: [] }],
+          services: [],
+        })
       : Response.json({ message: "HTTP 401 fixture" }, { status: 401 });
   const view = await mount(
     withinConfirm(h(TraefikWidget, { config: { connectionId: "fixture" } })),
