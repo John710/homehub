@@ -300,7 +300,7 @@ node scripts/migrate-secrets.mjs
 
 ### Проверка контракта БД
 
-Lease-блокировки, запись и чтение результата, ограничение ключей и классификация SQL-ошибок используют общее ядро suite. Адаптеры сохраняют схемы, ID и формат времени каждого приложения. SQLite-контракты входят в `npm test`. Реальные PostgreSQL/MySQL проверяются отдельно через `scripts/test-db-core.mjs` с явным `TEST_DB_URL` для временной БД с именем `suite_db_core_*`; непустая БД отклоняется. После применения миграций к отдельной временной БД `scripts/test-db-adapter.mjs` проверяет прикладной адаптер с `TEST_APP=homehub|familee|finapp`. Для PostgreSQL Familee нужен `TEST_PG_DRIVER=postgres-js`. Запускать через `node --import ./tests/loader.mjs`; production-БД использовать нельзя. MySQL readback сохраняет полное условие владения, но не является атомарным SQL RETURNING; захват состояния проверяется через affected rows.
+Lease-блокировки, запись и чтение результата, ограничение ключей и классификация SQL-ошибок используют общее ядро suite. Адаптеры сохраняют схемы, ID и формат времени каждого приложения. SQLite-контракты входят в `npm test`. Реальные PostgreSQL/MySQL проверяются отдельно через `scripts/test-db-core.mjs` с явным `TEST_DB_URL` для временной БД с именем `suite_db_core_*`; непустая БД отклоняется. После применения миграций к отдельной временной БД `scripts/test-db-adapter.mjs` проверяет прикладной адаптер с `TEST_APP=homehub|familee|finapp`. Для PostgreSQL Familee нужен `TEST_PG_DRIVER=postgres-js`. Запускать через `node --import ./tests/resolve.mjs --test`; production-БД использовать нельзя. MySQL readback сохраняет полное условие владения, но не является атомарным SQL RETURNING; захват состояния проверяется через affected rows.
 
 ## Общие элементы приложения
 
