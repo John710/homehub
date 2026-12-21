@@ -5,7 +5,11 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-22
+
 - Prevent vertical clipping of brand names and show hover tooltips only after positioning them.
+
+- Update shared frontend, tooling and notification dependencies and align the GitHub Actions workflow.
 
 ## [0.7.1] - 2026-12-21
 
