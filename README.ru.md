@@ -36,6 +36,12 @@
 - Подключайте Docker, Proxmox, AdGuard Home, CrowdSec и другие сервисы.
 - Выводите заметки Anchor, результаты Speedtest, сводки FinApp и дни рождения Familee.
 
+## Связанные проекты
+
+- [HomeBro](https://github.com/John710/homebro) — агент для мониторинга удалённых Linux-хостов и Docker.
+- [FinApp](https://github.com/John710/finapp) — учёт финансов, бюджеты и цели. В HomeHub есть виджеты финансовых сводок и добавления операций.
+- [Familee](https://github.com/John710/familee) — семейное древо и архив. В HomeHub есть виджет дней рождения.
+
 ## Быстрый старт
 
 Понадобятся Docker и Docker Compose.

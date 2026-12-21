@@ -36,6 +36,12 @@
 - Connect Docker, Proxmox, AdGuard Home, CrowdSec and other services.
 - Display Anchor notes, Speedtest results, FinApp summaries and Familee birthdays.
 
+## Related projects
+
+- [HomeBro](https://github.com/John710/homebro) — an agent for monitoring remote Linux hosts and Docker.
+- [FinApp](https://github.com/John710/finapp) — personal finances, budgets and savings goals. HomeHub has widgets for financial summaries and adding transactions.
+- [Familee](https://github.com/John710/familee) — a family tree and archive. HomeHub has a birthday widget.
+
 ## Quick start
 
 You need Docker and Docker Compose.
