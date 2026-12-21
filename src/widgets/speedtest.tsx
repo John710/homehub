@@ -9,6 +9,7 @@
 import { Gauge } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Tooltip } from "@/components/tooltip";
 import { smoothChartPath } from "@/lib/chart-path";
 import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
@@ -35,6 +36,7 @@ function HistoryChart({
   labels: { download: string; upload: string; ping: string };
 }) {
   const locale = useLocale();
+  const t = useTranslations("speedtest");
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const width = 100;
   const height = 30;
@@ -88,21 +90,28 @@ function HistoryChart({
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   const measuredAt = hovered?.at ? new Date(hovered.at) : null;
   const hasHistory = results.length > 1;
+  const legend = (
+    <div className="flex shrink-0 items-center justify-between gap-1 px-2 py-1 text-[10px] text-base-content/60">
+      {series.map((s) => (
+        <span key={s.key} className="flex min-w-0 items-center gap-0.5">
+          <span className={`size-1.5 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
+          <span className="truncate">{s.label}</span>
+          <span className="shrink-0 whitespace-nowrap font-medium text-base-content/80 tabular-nums">
+            {s.latest}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
   return (
     <div
       className={`flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50 ${hasHistory ? "flex-1" : "shrink-0"}`}
     >
-      <div className="flex shrink-0 items-center justify-between gap-1 px-2 py-1 text-[10px] text-base-content/60">
-        {series.map((s) => (
-          <span key={s.key} className="flex min-w-0 items-center gap-0.5">
-            <span className={`size-1.5 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
-            <span className="truncate">{s.label}</span>
-            <span className="shrink-0 whitespace-nowrap font-medium text-base-content/80 tabular-nums">
-              {s.latest}
-            </span>
-          </span>
-        ))}
-      </div>
+      {!hasHistory && lastPoint?.serverName ? (
+        <Tooltip label={`${t("server")}: ${lastPoint.serverName}`}>{legend}</Tooltip>
+      ) : (
+        legend
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
       <div
         className={hasHistory ? "relative min-h-20 flex-1" : "hidden"}
@@ -202,7 +211,7 @@ function HistoryChart({
           <div
             className={`pointer-events-none absolute inset-x-1 top-1 z-20 flex ${hoverIndex > (results.length - 1) / 2 ? "justify-start" : "justify-end"}`}
           >
-            <span className="flex min-w-0 max-w-full flex-col gap-0.5 rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] shadow">
+            <span className="flex min-w-0 max-w-full flex-col gap-px rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] leading-3 shadow">
               {measuredAt && Number.isFinite(measuredAt.getTime()) && (
                 <time
                   className="truncate font-medium text-base-content/80 tabular-nums"
@@ -213,6 +222,11 @@ function HistoryChart({
                     timeStyle: "medium",
                   }).format(measuredAt)}
                 </time>
+              )}
+              {hovered.serverName && (
+                <span className="truncate text-base-content/70">
+                  {t("server")}: {hovered.serverName}
+                </span>
               )}
               {series.map((s) => (
                 <span key={s.key} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
@@ -306,7 +320,6 @@ export function SpeedtestWidget({ config }: { config: Record<string, unknown> })
     }
   }
 
-  const latest = results[0] ?? null;
   const chronological = [...results].reverse();
   const fmtMbps = (v: number | null) =>
     v === null ? "—" : v >= 100 ? String(Math.round(v)) : v.toFixed(1);
@@ -347,11 +360,6 @@ export function SpeedtestWidget({ config }: { config: Record<string, unknown> })
         showTitle={showTitle}
         onRefresh={() => void load()}
       />
-      {latest && (
-        <p className="px-1 text-[10px] text-base-content/60">
-          {latest.serverName || "Speedtest Tracker"}
-        </p>
-      )}
       {results.length > 0 && (
         <HistoryChart
           results={chronological}

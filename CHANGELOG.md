@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Show the server for the selected Speedtest Tracker measurement in the chart tooltip.
+
 - Float the Anchor note edit button over the widget so it takes no space in reading mode.
 
 - Keep a single scrollbar in the Anchor note editor while the formatting toolbar stays visible.

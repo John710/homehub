@@ -1127,6 +1127,7 @@
     "clashPort": "Порт Clash API"
   },
   "speedtest": {
+    "server": "Сервер",
     "ping": "Пинг",
     "download": "Скачивание",
     "upload": "Отправка",

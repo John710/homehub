@@ -56,7 +56,7 @@ The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migrati
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), traefik
   (routers and services), crowdsec (current decisions), databasus and zerobyte (backups),
   speedtest (a Speedtest Tracker connection: latest measurements, history chart and
-  manual runs), adguard (DNS filtering status, stats and the recent query log),
+  manual runs, with the measurement server shown on hover), adguard (DNS filtering status, stats and the recent query log),
   immich
   (one rotating photo from an album or a person).
 - The “System” widget reads host metrics (the compose mounts the host root read-only so every disk is listed); metrics are chosen per widget.

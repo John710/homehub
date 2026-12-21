@@ -299,14 +299,21 @@ describe("Anchor editing", () => {
 });
 
 describe("Speedtest polling", () => {
-  it("labels the averages and shows the selected measurement time on hover", async () => {
+  it("labels the averages and shows the selected measurement time and server on hover", async () => {
     const earlier = Date.parse("2026-12-12T08:00:00Z");
     const later = Date.parse("2026-12-12T09:00:00Z");
     globalThis.fetch = async () =>
       Response.json({
         results: [
-          { id: 2, at: later, pingMs: 20, downMbps: 60, upMbps: 10 },
-          { id: 1, at: earlier, pingMs: 10, downMbps: 40, upMbps: 20 },
+          { id: 2, at: later, pingMs: 20, downMbps: 60, upMbps: 10, serverName: "Recent server" },
+          {
+            id: 1,
+            at: earlier,
+            pingMs: 10,
+            downMbps: 40,
+            upMbps: 20,
+            serverName: "Earlier server",
+          },
         ],
       });
     await mounted(
@@ -318,6 +325,7 @@ describe("Speedtest polling", () => {
         const chart = document.querySelector('svg[viewBox="0 0 100 30"]')?.parentElement;
         assert.ok(chart);
         assert.equal(document.querySelector("time"), null);
+        assert.doesNotMatch(document.body.textContent ?? "", /Recent server|Earlier server/);
         chart.getBoundingClientRect = () => new dom.window.DOMRect(0, 0, 100, 50);
         await act(async () =>
           chart.dispatchEvent(
@@ -328,6 +336,20 @@ describe("Speedtest polling", () => {
           ),
         );
         assert.equal(chart.querySelector("time")?.dateTime, new Date(earlier).toISOString());
+        assert.match(
+          chart.querySelector("time")?.parentElement?.textContent ?? "",
+          /Earlier server/,
+        );
+        assert.doesNotMatch(chart.textContent ?? "", /Recent server/);
+        await act(async () =>
+          chart.dispatchEvent(new MouseEvent("mousemove", { clientX: 99, bubbles: true })),
+        );
+        assert.equal(chart.querySelector("time")?.dateTime, new Date(later).toISOString());
+        assert.match(
+          chart.querySelector("time")?.parentElement?.textContent ?? "",
+          /Recent server/,
+        );
+        assert.doesNotMatch(chart.textContent ?? "", /Earlier server/);
       },
     );
   });
