@@ -29,7 +29,6 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
-  useEffect,
   useId,
   useMemo,
   useState,
@@ -37,7 +36,7 @@ import {
 import { Tooltip } from "@/components/tooltip";
 import { matchServiceIcon } from "@/lib/service-icons";
 import { readProxyJson, useServiceData } from "@/lib/use-service-data";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 export interface FinappSummary {
@@ -646,7 +645,14 @@ export function FinappAddForm({
   onRefresh?: () => Promise<void> | void;
 }) {
   const t = useTranslations();
-  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const categoryRequest = useServiceData<CategoryOption[]>(
+    connectionId ? "/api/proxy" : null,
+    POLL_MS,
+    false,
+    JSON.stringify({ connectionId, path: "/api/v1/categories", method: "GET" }),
+    readProxyJson,
+  );
+  const categories = categoryRequest.data;
   const [formError, setFormError] = useState<string | null>(null);
 
   const [kind, setKind] = useState<"expense" | "income">("expense");
@@ -657,25 +663,9 @@ export function FinappAddForm({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  // The form needs the category list, which the summary does not carry.
-  useEffect(() => {
-    if (!connectionId) return;
-    let active = true;
-    void (async () => {
-      try {
-        const list = await throughProxy<CategoryOption[]>(connectionId, "/api/v1/categories");
-        if (active) setCategories(Array.isArray(list) ? list : []);
-      } catch {
-        if (active) setCategories([]);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [connectionId]);
-
   const options = useMemo(
-    () => categories.filter((category) => category.type === kind),
+    () =>
+      (Array.isArray(categories) ? categories : []).filter((category) => category.type === kind),
     [categories, kind],
   );
 
@@ -708,7 +698,15 @@ export function FinappAddForm({
 
   return (
     <form onSubmit={submit} className="flex h-full flex-col gap-2 overflow-auto p-2">
-      {showTitle && <BrandHeader title={title || t("finapp.addTitle")} onRefresh={onRefresh} />}
+      {showTitle && (
+        <BrandHeader
+          title={title || t("finapp.addTitle")}
+          onRefresh={async () => {
+            await Promise.all([onRefresh?.(), categoryRequest.load()]);
+          }}
+        />
+      )}
+      <WidgetFreshness stale={Boolean(categoryRequest.error)} />
 
       {/* A segmented expense/income switch instead of a select: the two kinds are the whole form. */}
       <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-box bg-base-200 p-1">

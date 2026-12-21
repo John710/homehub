@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { formatBytes } from "@/lib/format";
 import { useServiceData } from "@/lib/use-service-data";
 import { Sparkline } from "@/widgets/sparkline";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 interface XuiStatus {
@@ -116,6 +116,7 @@ function ThreeXuiHistory({
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
       {caption}
+      <WidgetFreshness stale={Boolean(error)} />
       <Sparkline
         label={t("xui.trafficTitle")}
         value={hasTraffic ? rate((status.netUp ?? 0) + (status.netDown ?? 0)) : "—"}

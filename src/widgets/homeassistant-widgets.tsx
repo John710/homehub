@@ -809,8 +809,11 @@ export function HaSensorWidget({ config }: { config: Record<string, unknown> }) 
       <HaCaption
         title={title || t("widgetType.homeassistant-sensor")}
         showTitle={showTitle}
-        onRefresh={load}
+        onRefresh={async () => {
+          await Promise.all([load(), trend.load()]);
+        }}
       />
+      <WidgetFreshness stale={Boolean(error || trend.error)} />
       <Tooltip label={entity.entityId}>
         <span className="max-w-full shrink-0 truncate text-center text-base-content/60 text-sm">
           {entity.name}

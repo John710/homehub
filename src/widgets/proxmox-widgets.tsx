@@ -363,7 +363,15 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
               className={`size-2 shrink-0 rounded-full ${running ? "bg-success" : "bg-error"}`}
               aria-hidden
             />
-            <span className="font-medium text-sm">{status.status || "—"}</span>
+            <span className="font-medium text-sm">
+              {t(
+                status.status === "running"
+                  ? "proxmox.status.running"
+                  : status.status === "stopped"
+                    ? "proxmox.status.stopped"
+                    : "proxmox.status.unknown",
+              )}
+            </span>
             <span className="text-base-content/60">
               {cfg.node} · {cfg.guestKind === "lxc" ? "CT" : "VM"} {cfg.vmid}
               {status.name ? ` · ${status.name}` : ""}

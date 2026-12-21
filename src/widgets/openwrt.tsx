@@ -10,7 +10,7 @@
 import { Router } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useServiceData } from "@/lib/use-service-data";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 interface Lease {
@@ -97,6 +97,7 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
+      <WidgetFreshness stale={Boolean(error)} />
       {subtitle && <p className="truncate px-1 text-[11px] text-base-content/50">{subtitle}</p>}
       {leases.length === 0 ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">

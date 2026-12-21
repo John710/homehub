@@ -13,7 +13,7 @@ import { Globe } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatBytes } from "@/lib/format";
 import { useServiceData } from "@/lib/use-service-data";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 interface XuiStatus {
@@ -143,6 +143,7 @@ export function ThreeXuiWidget({ config }: { config: Record<string, unknown> }) 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
       {caption}
+      <WidgetFreshness stale={Boolean(error)} />
       <div className="flex shrink-0 flex-col gap-1 px-1">
         <p className="flex items-center gap-2 text-xs">
           <span
