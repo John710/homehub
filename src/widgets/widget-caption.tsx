@@ -49,7 +49,7 @@ export function WidgetCaption({
           <button
             type="button"
             aria-label={t("common.refresh")}
-            className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
+            className="widget-no-drag flex size-6 items-center justify-center rounded-full opacity-75 transition-opacity hover:bg-base-200 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover:pointer-events-auto pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:pointer-events-auto pointer-fine:focus-visible:opacity-100"
             onClick={() => void refresh()}
           >
             <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
@@ -58,4 +58,14 @@ export function WidgetCaption({
       )}
     </p>
   );
+}
+
+/** The material remains visible when a later refresh fails. */
+export function WidgetFreshness({ stale }: { stale: boolean }) {
+  const t = useTranslations("common");
+  return stale ? (
+    <p role="status" className="shrink-0 px-1 text-warning text-xs">
+      {t("staleData")}
+    </p>
+  ) : null;
 }

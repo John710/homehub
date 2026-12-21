@@ -10,7 +10,7 @@ import { Gauge } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { smoothChartPath } from "@/lib/chart-path";
+import { chartArea, projectChartSeries, smoothChartPath } from "@/lib/chart-path";
 import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
@@ -50,7 +50,7 @@ function HistoryChart({
       strokeClass: "stroke-success",
       fillClass: "fill-success/10",
       label: labels.download,
-      values: results.map((r) => r.downMbps ?? 0),
+      values: results.map((r) => r.downMbps),
       format: (r: SpeedResult) => fmtMbps(r.downMbps),
       latest: lastPoint ? fmtMbps(lastPoint.downMbps) : "—",
     },
@@ -60,7 +60,7 @@ function HistoryChart({
       strokeClass: "stroke-info",
       fillClass: "fill-info/10",
       label: labels.upload,
-      values: results.map((r) => r.upMbps ?? 0),
+      values: results.map((r) => r.upMbps),
       format: (r: SpeedResult) => fmtMbps(r.upMbps),
       latest: lastPoint ? fmtMbps(lastPoint.upMbps) : "—",
     },
@@ -70,23 +70,23 @@ function HistoryChart({
       strokeClass: "stroke-warning",
       fillClass: "",
       label: labels.ping,
-      values: results.map((r) => r.pingMs ?? 0),
+      values: results.map((r) => r.pingMs),
       format: (r: SpeedResult) => (r.pingMs !== null ? `${Math.round(r.pingMs)} ms` : "—"),
       latest: lastPoint && lastPoint.pingMs !== null ? `${Math.round(lastPoint.pingMs)} ms` : "—",
     },
-  ];
-  const pointsOf = (values: number[]) => {
-    if (values.length < 2) return [];
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const lo = max === min ? min - (Math.abs(min) || 1) : min;
-    const hi = max === min ? max + (Math.abs(max) || 1) : max;
-    return values.map((value, index) => ({
-      x: (index / (values.length - 1)) * width,
-      y: height - ((value - lo) / (hi - lo)) * height,
-    }));
-  };
-  const pathOf = (values: number[]) => smoothChartPath(pointsOf(values));
+  ].map((metric) => {
+    const { points, segments } = projectChartSeries(metric.values, width, height);
+    const lines = segments.map((segment) => {
+      const path = smoothChartPath(segment);
+      return { path, area: chartArea(path, segment, height) };
+    });
+    return {
+      ...metric,
+      points,
+      path: lines.map((line) => line.path).join(" "),
+      area: lines.map((line) => line.area).join(" "),
+    };
+  });
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   const measuredAt = hovered?.at ? new Date(hovered.at) : null;
   const hasHistory = results.length > 1;
@@ -143,20 +143,13 @@ function HistoryChart({
             />
           ))}
           {series.map((s) => {
-            if (!s.fillClass || pointsOf(s.values).length < 2) return null;
-            return (
-              <path
-                key={`${s.key}-area`}
-                d={`${pathOf(s.values)} L${width},${height} L0,${height} Z`}
-                stroke="none"
-                className={s.fillClass}
-              />
-            );
+            if (!s.fillClass || !s.area) return null;
+            return <path key={`${s.key}-area`} d={s.area} stroke="none" className={s.fillClass} />;
           })}
           {series.map((s) => (
             <path
               key={s.key}
-              d={pathOf(s.values)}
+              d={s.path}
               fill="none"
               strokeWidth="1.5"
               strokeLinecap="round"
@@ -168,8 +161,7 @@ function HistoryChart({
         </svg>
         {hoverIndex === null &&
           series.map((s) => {
-            const points = pointsOf(s.values);
-            const point = points[points.length - 1];
+            const point = s.points.at(-1);
             if (!point) return null;
             return (
               <span
@@ -191,7 +183,7 @@ function HistoryChart({
               style={{ left: `${(hoverIndex / (results.length - 1)) * 100}%` }}
             />
             {series.map((s) => {
-              const point = pointsOf(s.values)[hoverIndex];
+              const point = s.points[hoverIndex];
               if (!point) return null;
               return (
                 <span

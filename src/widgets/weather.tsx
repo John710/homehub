@@ -21,8 +21,8 @@ import {
   Wind,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { useServiceData } from "@/lib/use-service-data";
 import { WEATHER_CONDITION_KEYS, type WeatherCondition, type WeatherNow } from "@/lib/weather";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
@@ -74,42 +74,18 @@ export function WeatherWidget({ config }: { config: Record<string, unknown> }) {
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
 
-  const [data, setData] = useState<WeatherNow | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   const ready =
     source === "homeassistant"
       ? Boolean(connectionId && entityId)
       : latitude !== null && longitude !== null;
-
-  const load = useCallback(async () => {
-    if (!ready) {
-      setData(null);
-      return;
-    }
-    const query =
-      source === "homeassistant"
-        ? `source=homeassistant&connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}`
-        : `source=openmeteo&lat=${latitude}&lon=${longitude}&place=${encodeURIComponent(place)}`;
-    try {
-      const res = await fetch(`/api/weather?${query}`);
-      const answer = (await res.json()) as WeatherNow & { error?: string };
-      if (!res.ok) {
-        setError(answer.error ?? "error");
-        return;
-      }
-      setError(null);
-      setData(answer);
-    } catch {
-      setError("error");
-    }
-  }, [ready, source, connectionId, entityId, latitude, longitude, place]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+  const query =
+    source === "homeassistant"
+      ? `source=homeassistant&connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}`
+      : `source=openmeteo&lat=${latitude}&lon=${longitude}&place=${encodeURIComponent(place)}`;
+  const { data, error, load } = useServiceData<WeatherNow>(
+    ready ? `/api/weather?${query}` : null,
+    POLL_MS,
+  );
 
   /** "21°" in the chosen unit, or "—" when the source does not say. */
   const temperature = (value: number | null): string =>
@@ -170,6 +146,11 @@ export function WeatherWidget({ config }: { config: Record<string, unknown> }) {
     return (
       <div className="flex h-full flex-col gap-1 rounded-box bg-gradient-to-br from-primary/10 via-base-200/40 to-transparent p-2">
         {captionFor(data.condition)}
+        {error && (
+          <p role="status" className="text-warning text-xs">
+            {t("common.staleData")}
+          </p>
+        )}
         <div className="flex flex-1 items-center justify-center gap-3">
           <ConditionIcon condition={data.condition} className="size-10 shrink-0 text-primary" />
           <div className="flex min-w-0 flex-col">
@@ -190,6 +171,11 @@ export function WeatherWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full flex-col gap-2 overflow-auto rounded-box bg-gradient-to-br from-primary/10 via-base-200/40 to-transparent p-3">
       {captionFor(data.condition)}
+      {error && (
+        <p role="status" className="text-warning text-xs">
+          {t("common.staleData")}
+        </p>
+      )}
 
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">

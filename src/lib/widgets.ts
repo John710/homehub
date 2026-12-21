@@ -514,10 +514,16 @@ export const widgetUpdateSchema = z
   .object({
     config: z.record(z.string(), z.unknown()).optional(),
     layout: layoutSchema.partial().optional(),
+    checklistItem: z
+      .object({ index: z.number().int().nonnegative(), text: z.string(), done: z.boolean() })
+      .optional(),
   })
-  .refine((d) => d.config !== undefined || d.layout !== undefined, {
-    message: "No fields to update",
-  });
+  .refine(
+    (d) => d.config !== undefined || d.layout !== undefined || d.checklistItem !== undefined,
+    {
+      message: "No fields to update",
+    },
+  );
 
 export const layoutSaveSchema = z.object({
   items: z.array(layoutSchema.extend({ id: z.string().min(1) })).max(200),

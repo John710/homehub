@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
 import { matchServiceIcon } from "@/lib/service-icons";
+import { readProxyJson, useServiceData } from "@/lib/use-service-data";
 import { type BirthdayItem, BirthdayList } from "@/widgets/birthday-list";
+import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 /**
@@ -18,75 +19,46 @@ export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
   const showTitle = config.showTitle !== false;
   const days = typeof config.days === "number" ? config.days : 14;
 
-  const [items, setItems] = useState<BirthdayItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    if (!connectionId) {
-      setError(t("familee.noConnection"));
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          connectionId,
-          path: `/api/integrations/birthdays?days=${days}`,
-          method: "GET",
-        }),
-      });
-      const data = (await res.json()) as {
-        status?: number;
-        text?: string;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.message ?? data.error ?? t("birthdays.error"));
-        return;
-      }
-      // The proxy always answers 200; a non-2xx upstream (for example an auth proxy) is an error.
-      const upstream = typeof data.status === "number" ? data.status : 200;
-      if (upstream >= 400) {
-        setError(`${t("birthdays.error")} (HTTP ${upstream})`);
-        return;
-      }
-      const parsed = JSON.parse(String(data.text ?? "{}")) as { items?: BirthdayItem[] };
-      if (!Array.isArray(parsed.items)) {
-        setError(t("birthdays.error"));
-        return;
-      }
-      setItems(parsed.items);
-      setError(null);
-    } catch {
-      setError(t("birthdays.error"));
-    } finally {
-      setLoading(false);
-    }
-  }, [connectionId, days, t]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), 6 * 60 * 60 * 1000);
-    return () => window.clearInterval(id);
-  }, [load]);
-
-  if (error) {
-    return (
-      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        {error}
-      </div>
-    );
-  }
+  const request = JSON.stringify({
+    connectionId,
+    path: `/api/integrations/birthdays?days=${days}`,
+    method: "GET",
+  });
+  const result = useServiceData<{ items?: BirthdayItem[] }>(
+    connectionId ? "/api/proxy" : null,
+    30 * 60_000,
+    false,
+    request,
+    readProxyJson,
+  );
+  const items = Array.isArray(result.data?.items) ? result.data.items : [];
+  const error = !connectionId
+    ? t("familee.noConnection")
+    : result.error
+      ? t("birthdays.error")
+      : null;
+  const loading = Boolean(connectionId && !result.data && !error);
+  const icon = matchServiceIcon("familee");
+  const caption = (
+    <WidgetCaption
+      title={title}
+      showTitle={showTitle}
+      onRefresh={connectionId ? result.load : undefined}
+      icon={icon ? <img src={icon} alt="" className="size-4" /> : null}
+    />
+  );
 
   if (items.length === 0) {
-    if (loading) return <WidgetSkeleton rows={3} />;
     return (
-      <div className="flex h-full items-center justify-center p-2 text-center text-base-content/60 text-sm">
-        {t("birthdays.empty")}
+      <div className="flex h-full flex-col gap-1">
+        {caption}
+        {loading ? (
+          <WidgetSkeleton rows={3} />
+        ) : (
+          <p className="m-auto text-center text-base-content/60 text-sm">
+            {error || t("birthdays.empty")}
+          </p>
+        )}
       </div>
     );
   }
@@ -97,7 +69,8 @@ export function FamileeWidget({ config }: { config: Record<string, unknown> }) {
       title={title}
       showTitle={showTitle}
       icon={matchServiceIcon("familee")}
-      onRefresh={load}
+      onRefresh={result.load}
+      stale={Boolean(error)}
     />
   );
 }

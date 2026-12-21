@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, count, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { page, statusSample, widget } from "@/db/schema";
+import { withDbLock } from "@/lib/db-lock";
 import { httpRequest } from "@/lib/http";
 import { notifyUser } from "@/lib/notify";
 import { SLOW_LATENCY_MS } from "@/lib/notify-rules";
@@ -28,7 +29,11 @@ function expectOf(config: Record<string, unknown>): number | undefined {
 }
 
 /** Checks the widget's addresses and stores the results in the DB. */
-export async function checkWidget(row: WidgetRow): Promise<void> {
+export function checkWidget(row: WidgetRow): Promise<void> {
+  return withDbLock(`uptime-check:${row.id}`, () => checkWidgetLocked(row));
+}
+
+async function checkWidgetLocked(row: WidgetRow): Promise<void> {
   const config = safeJson(row.configJson);
   if (config.mode && config.mode !== "checks") return;
   const items = parseUptimeItems(config);

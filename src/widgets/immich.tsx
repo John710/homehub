@@ -11,7 +11,8 @@
 import { Image as ImageIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { useServiceData } from "@/lib/use-service-data";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 const IDS_REFRESH_MS = 5 * 60_000;
@@ -33,48 +34,34 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
     typeof config.title === "string" && config.title ? config.title : t("widgetType.immich");
   const showTitle = config.showTitle !== false;
 
-  const [assetIds, setAssetIds] = useState<string[] | null>(null);
-  const [current, setCurrent] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [current, setCurrent] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
+  const url =
+    connectionId && sourceId
+      ? `/api/immich?connectionId=${encodeURIComponent(connectionId)}&kind=assets&${sourceKind}Id=${encodeURIComponent(sourceId)}`
+      : null;
+  const { data, error, load } = useServiceData<{ assetIds?: string[] }>(url, IDS_REFRESH_MS);
+  const assetIds = data ? (data.assetIds ?? []) : null;
   const assetIdsRef = useRef<string[]>([]);
   assetIdsRef.current = assetIds ?? [];
-
-  const loadIds = useCallback(async () => {
+  const loadIds = async () => {
     setImgError(false);
-    if (!connectionId || !sourceId) return;
-    try {
-      const res = await fetch(
-        `/api/immich?connectionId=${encodeURIComponent(connectionId)}&kind=assets&${sourceKind}Id=${encodeURIComponent(sourceId)}`,
-      );
-      const data = (await res.json()) as { assetIds?: string[]; message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      const ids = Array.isArray(data.assetIds) ? data.assetIds : [];
-      setAssetIds(ids);
-      setError(null);
-      setCurrent((prev) => (ids.length === 0 ? 0 : prev < ids.length ? prev : 0));
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId, sourceId, sourceKind]);
-
-  useEffect(() => {
-    void loadIds();
-    const id = window.setInterval(() => void loadIds(), IDS_REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [loadIds]);
+    await load();
+  };
 
   const rotate = useCallback(() => {
     setImgError(false);
     setCurrent((prev) => {
-      const length = assetIdsRef.current.length;
-      return length === 0 ? 0 : randomIndex(prev, length);
+      const ids = assetIdsRef.current;
+      return ids[randomIndex(ids.indexOf(prev ?? ""), ids.length)] ?? null;
     });
   }, []);
 
   useEffect(() => {
     if (rotateMinutes <= 0) return;
-    const id = window.setInterval(() => rotate(), rotateMinutes * 60_000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) rotate();
+    }, rotateMinutes * 60_000);
     return () => window.clearInterval(id);
   }, [rotateMinutes, rotate]);
 
@@ -136,10 +123,11 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  const assetId = assetIds[Math.min(current, assetIds.length - 1)];
+  const assetId = current && assetIds.includes(current) ? current : assetIds[0];
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
+      <WidgetFreshness stale={Boolean(error)} />
       {imgError ? (
         <button
           type="button"
@@ -158,7 +146,7 @@ export function ImmichWidget({ config }: { config: Record<string, unknown> }) {
           {/* biome-ignore lint/performance/noImgElement: our own route serves the photo with the connection key */}
           <img
             key={assetId}
-            src={`/api/immich/image?connectionId=${encodeURIComponent(connectionId)}&assetId=${assetId}`}
+            src={`/api/immich/image?connectionId=${encodeURIComponent(connectionId)}&assetId=${encodeURIComponent(assetId)}`}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
             draggable={false}

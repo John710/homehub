@@ -9,9 +9,10 @@
 
 import { Server } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
 import type { ProxmoxResource } from "@/lib/proxmox";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
+import { UsageBar } from "@/widgets/widget-frame";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 const POLL_MS = 30_000;
@@ -40,14 +41,7 @@ function UsageCell({ percent }: { percent: number | null }) {
   return (
     <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">
       <span className="flex items-center justify-end gap-1.5">
-        {percent !== null && (
-          <span className="h-1 w-8 overflow-hidden rounded-full bg-base-300" aria-hidden>
-            <span
-              className={`block h-full ${percent >= 90 ? "bg-error" : percent >= 70 ? "bg-warning" : "bg-success"}`}
-              style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
-            />
-          </span>
-        )}
+        {percent !== null && <UsageBar percent={percent} compact />}
         <span className="min-w-[4ch]">{percent === null ? "—" : `${percent}%`}</span>
       </span>
     </td>
@@ -103,27 +97,13 @@ export function ProxmoxWidget({ config }: { config: Record<string, unknown> }) {
   const showTitle = config.showTitle !== false;
   const showGuests = config.showGuests !== false;
 
-  const [resources, setResources] = useState<ProxmoxResource[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!connectionId) return;
-    try {
-      const res = await fetch(`/api/proxmox?connectionId=${encodeURIComponent(connectionId)}`);
-      const data = (await res.json()) as { resources?: ProxmoxResource[]; message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      setResources(Array.isArray(data.resources) ? data.resources : []);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [load]);
+  const url = connectionId ? `/api/proxmox?connectionId=${encodeURIComponent(connectionId)}` : null;
+  const {
+    data: answer,
+    error,
+    load,
+  } = useServiceData<{ resources?: ProxmoxResource[] }>(url, POLL_MS);
+  const resources = answer ? (answer.resources ?? []) : null;
 
   const caption = (
     <WidgetCaption
@@ -171,6 +151,11 @@ export function ProxmoxWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
+      {error && (
+        <p role="status" className="px-1 text-warning text-xs">
+          {t("common.staleData")}
+        </p>
+      )}
       {nodes.length === 0 && (!showGuests || orphans.length === 0) ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
           {t("proxmox.empty")}

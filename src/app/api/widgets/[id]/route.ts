@@ -8,7 +8,7 @@ import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { withDbLock } from "@/lib/db-lock";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
-import { getOwnedWidget, ownsConfigConnections, toWidgetData } from "@/lib/tenant";
+import { getOwnedWidget, ownsConfigConnections, safeJson, toWidgetData } from "@/lib/tenant";
 import { isWidgetType, validateWidgetConfig, widgetUpdateSchema } from "@/lib/widgets";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -46,6 +46,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       if (!(await ownsConfigConnections(session.user.id, config.config)))
         return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
       patch.configJson = JSON.stringify(config.config);
+    }
+    if (parsed.data.checklistItem) {
+      const config = safeJson(row.configJson);
+      const { index, text, done } = parsed.data.checklistItem;
+      const items = Array.isArray(config.items) ? config.items : [];
+      const current = items[index];
+      if (row.type !== "checklist" || parsed.data.config || current?.text !== text) {
+        return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 409 });
+      }
+      items[index] = { ...current, done };
+      patch.configJson = JSON.stringify({ ...config, items });
     }
     if (parsed.data.layout) {
       const l = parsed.data.layout;

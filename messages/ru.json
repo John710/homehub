@@ -6,6 +6,7 @@
     "description": "Панель домашней инфраструктуры (self-hosted)"
   },
   "common": {
+    "staleData": "Данные не обновились",
     "close": "Закрыть",
     "email": "Email",
     "password": "Пароль",
@@ -453,6 +454,7 @@
     "noUploads": "Загруженных иконок нет."
   },
   "container": {
+    "logsReconnecting": "Восстанавливаем поток логов…",
     "state": {
       "running": "Работает",
       "exited": "Остановлен",
@@ -539,6 +541,8 @@
   },
   "connections": {
     "geoip": {
+      "downloads": "Страница загрузок IPinfo",
+      "attribution": "Данные об IP-адресах от IPinfo",
       "title": "Геобаза IPinfo Lite",
       "optional": "Необязательно. Без файла CrowdSec работает без страны и ASN. База сохраняется после обновления приложения.",
       "downloadBefore": "Зарегистрируйтесь на IPinfo, откройте",
@@ -611,8 +615,8 @@
     "providers": {
       "homeassistant": {
         "description": "Умный дом",
-        "secretLabel": "Long-lived access token",
-        "secretHelp": "Профиль → Security → Long-lived access tokens → Create token."
+        "secretLabel": "Долгосрочный токен доступа",
+        "secretHelp": "Профиль → Security → Долгосрочный токен доступаs → Create token."
       },
       "proxmox": {
         "description": "Виртуализация",
@@ -679,7 +683,7 @@
       "adguard": {
         "description": "DNS-фильтр и блокировка рекламы",
         "secretLabel": "Пароль",
-        "secretHelp": "Логин и пароль веб-интерфейса AdGuard Home (задаются при первой настройке). Логин указывается в поле «Имя пользователя» подключения, пароль — сюда. На Raspberry Pi адрес обычно http://<ip>:3000."
+        "secretHelp": "Логин и пароль веб-интерфейса AdGuard Home (задаются при первой настройке). Логин указывается в поле «Имя пользователя» подключения, пароль — сюда. На Raspberry Pi адрес обычно http://adguard.example:3000."
       },
       "anchor": {
         "description": "Заметки",
@@ -1017,6 +1021,7 @@
     "forkop": "OpenWrt · Forkop"
   },
   "proxmox": {
+    "snapshotsEmpty": "Снапшотов пока нет",
     "noConnection": "Добавьте подключение Proxmox в «Настройки → Подключения».",
     "addConnectionHint": "Подключения Proxmox пока нет — добавьте его в настройках подключений.",
     "empty": "Кластер не вернул узлов и гостей.",
@@ -1149,7 +1154,7 @@
   },
   "crowdsec": {
     "noConnection": "Добавьте подключение CrowdSec в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения CrowdSec пока нет — добавьте его в настройках подключений (адрес LAPI, например опубликованный порт хоста http://<хост>:8080; нужен API-ключ bouncer).",
+    "addConnectionHint": "Подключения CrowdSec пока нет — добавьте его в настройках подключений (адрес LAPI, например опубликованный порт хоста http://crowdsec.example:8080; нужен API-ключ bouncer).",
     "empty": "Активных решений нет.",
     "decisions": "Решения",
     "bans": "Баны",
@@ -1181,12 +1186,15 @@
     "page": "{current} / {total}"
   },
   "databasus": {
+    "partial": "Данные о резервных копиях получены частично.",
+    "historyUnavailable": "История недоступна",
+    "noBackup": "Копий пока нет",
     "noConnection": "Добавьте подключение Databasus в «Настройки → Подключения».",
     "addConnectionHint": "Подключения Databasus пока нет — добавьте его в настройках подключений (внутренний адрес панели, например http://databasus:4005).",
     "empty": "Бэкапов не нашлось.",
     "noBackups": "бэкапов ещё не было",
     "recent": "Последние бэкапы",
-    "total": "Бэкапов",
+    "total": "Баз данных",
     "ok": "Успешных",
     "failed": "Ошибочных",
     "statusCompleted": "Успех",
@@ -1217,7 +1225,7 @@
   },
   "adguard": {
     "noConnection": "Добавьте подключение AdGuard Home в «Настройки → Подключения».",
-    "addConnectionHint": "Подключения AdGuard Home пока нет — добавьте его в настройках подключений (адрес Raspberry Pi, например http://<ip>:3000; логин — в поле имени пользователя).",
+    "addConnectionHint": "Подключения AdGuard Home пока нет — добавьте его в настройках подключений (адрес Raspberry Pi, например http://adguard.example:3000; логин — в поле имени пользователя).",
     "protection": "Защита",
     "on": "Вкл",
     "off": "Выкл",

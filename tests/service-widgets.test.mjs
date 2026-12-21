@@ -42,6 +42,26 @@ it("service-old-request-overwrites-new: late old responses cannot replace a new 
   assert.equal(view.container.textContent, "new");
 });
 
+it("shares an in-flight read between subscribers and retains it when one leaves", async () => {
+  let complete;
+  let calls = 0;
+  let signal;
+  globalThis.fetch = (_, options) => {
+    calls++;
+    signal = options.signal;
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  };
+  const a = await mount(h(ServiceReader, { url: "/api/shared" }));
+  const b = await mount(h(ServiceReader, { url: "/api/shared" }));
+  assert.equal(calls, 1);
+  await a.render(h("div"));
+  assert.equal(signal.aborted, false);
+  await act(async () => complete(Response.json({ source: "shared" })));
+  assert.equal(b.container.textContent, "shared");
+});
+
 it("service-error-hidden-with-stale-data: refresh failure stays visible alongside last successful data", async () => {
   let calls = 0;
   globalThis.fetch = async () =>

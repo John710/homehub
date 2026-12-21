@@ -12,9 +12,10 @@
 
 import { Activity } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import type { UptimeHistoryItem, UptimeState } from "@/lib/uptime";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -60,41 +61,26 @@ function useStatusCaption(config: Record<string, unknown>, onRefresh: () => Prom
 function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: string }) {
   const t = useTranslations();
   const locale = useLocale();
-  const [items, setItems] = useState<UptimeHistoryItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
+  const url = id ? `/api/status?widgetId=${encodeURIComponent(id)}` : null;
+  const { data, error, load } = useServiceData<{ items: UptimeHistoryItem[] }>(url, POLL_MS);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const items = data?.items ?? [];
+  const loading = Boolean(id && !data && !error);
   const check = useCallback(async () => {
-    if (!id) {
-      setError("no-id");
-      setLoading(false);
-      return;
-    }
+    if (!id) return;
     try {
-      const res = await fetch("/api/status", {
+      setCheckError(null);
+      const response = await fetch("/api/status", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ widgetId: id }),
       });
-      const data = (await res.json()) as { items?: UptimeHistoryItem[]; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "error");
-        return;
-      }
-      setItems(data.items ?? []);
-      setError(null);
+      if (!response.ok) throw new Error();
+      await load();
     } catch {
-      setError("error");
-    } finally {
-      setLoading(false);
+      setCheckError(t("common.genericError"));
     }
-  }, [id]);
-
-  useEffect(() => {
-    void check();
-    const timer = window.setInterval(() => void check(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [check]);
+  }, [id, load, t]);
 
   const caption = useStatusCaption(config, check);
 
@@ -128,6 +114,11 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
   return (
     <div className="flex h-full flex-col gap-1">
       {caption}
+      {(checkError || error) && (
+        <p role="alert" className="px-1 text-error text-xs">
+          {checkError || error}
+        </p>
+      )}
       <ul className="hh-links flex min-h-0 flex-1 flex-col justify-center gap-2 overflow-auto p-1">
         {items.map((item) => {
           const last = item.samples.length > 0 ? item.samples[item.samples.length - 1] : null;
@@ -237,42 +228,29 @@ function ServiceStatus({ config }: { config: Record<string, unknown> }) {
   const label =
     typeof config.label === "string" && config.label ? config.label : t("status.service");
 
-  const [state, setState] = useState<StatusState>(connectionId ? "loading" : "fail");
-  const [detail, setDetail] = useState(connectionId ? "" : t("status.noConnection"));
-
-  const check = useCallback(async () => {
-    if (!connectionId) {
-      setState("fail");
-      setDetail(t("status.noConnection"));
-      return;
-    }
-    setState("loading");
-    try {
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ connectionId, path, method }),
-      });
-      const data = await res.json();
-      if (res.ok && data.status === expectStatus) {
-        setState("ok");
-        const version = versionOf(data.text);
-        setDetail(`HTTP ${data.status}${version ? ` · v${version}` : ""}`);
-      } else {
-        setState("fail");
-        setDetail(data.status ? `HTTP ${data.status}` : String(data.message ?? ""));
-      }
-    } catch {
-      setState("fail");
-      setDetail("");
-    }
-  }, [connectionId, path, method, expectStatus, t]);
-
-  useEffect(() => {
-    void check();
-    const id = window.setInterval(() => void check(), 30_000);
-    return () => window.clearInterval(id);
-  }, [check]);
+  const request = JSON.stringify({ connectionId, path, method });
+  const {
+    data,
+    error,
+    load: check,
+  } = useServiceData<{ status?: number; text?: string }>(
+    connectionId ? "/api/proxy" : null,
+    30_000,
+    false,
+    request,
+  );
+  const state: StatusState =
+    !connectionId || error
+      ? "fail"
+      : !data
+        ? "loading"
+        : data.status === expectStatus
+          ? "ok"
+          : "fail";
+  const version = state === "ok" ? versionOf(data?.text) : null;
+  const detail = !connectionId
+    ? t("status.noConnection")
+    : error || (data?.status ? `HTTP ${data.status}${version ? ` · v${version}` : ""}` : "");
 
   const color = state === "ok" ? "bg-success" : state === "fail" ? "bg-error" : "bg-warning";
   const caption = useStatusCaption(config, check);
@@ -304,47 +282,29 @@ function ResponseStatus({ config }: { config: Record<string, unknown> }) {
   const label = typeof config.label === "string" ? config.label : "";
   const jsonPath = typeof config.jsonPath === "string" ? config.jsonPath.trim() : "";
 
-  const [content, setContent] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
+  const request = JSON.stringify({ url, method, body, connectionId });
+  const { data, error, load } = useServiceData<{ text?: string }>(
+    url || connectionId ? "/api/proxy" : null,
+    0,
+    false,
+    request,
+    undefined,
+    method !== "POST",
+  );
+  let content = data?.text ?? "";
+  if (content) {
     try {
-      const res = await fetch("/api/proxy", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, method, body, connectionId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(String(data.message ?? data.error ?? t("status.requestError")));
-        return;
-      }
-      const text = String(data.text ?? "");
-      try {
-        const parsed = JSON.parse(text) as unknown;
-        // A JSON path turns the answer into one value; without a hit the raw answer stands.
-        const extracted = jsonPath ? valueAtPath(parsed, jsonPath) : undefined;
-        if (extracted !== undefined) {
-          setContent(
-            extracted !== null && typeof extracted === "object"
-              ? JSON.stringify(extracted, null, 2)
-              : String(extracted),
-          );
-        } else {
-          setContent(JSON.stringify(parsed, null, 2));
-        }
-      } catch {
-        setContent(text);
-      }
+      const parsed = JSON.parse(content) as unknown;
+      const extracted = jsonPath ? valueAtPath(parsed, jsonPath) : undefined;
+      const value = extracted === undefined ? parsed : extracted;
+      content =
+        value !== null && typeof value === "object"
+          ? JSON.stringify(value, null, 2)
+          : String(value);
     } catch {
-      setError(t("status.requestError"));
+      // Render the raw text when it is not JSON.
     }
-  }, [url, method, body, connectionId, jsonPath, t]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  }
 
   const caption = useStatusCaption(config, load);
 
@@ -365,6 +325,12 @@ function ResponseStatus({ config }: { config: Record<string, unknown> }) {
         <pre className="widget-no-drag min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words text-xs">
           {content}
         </pre>
+      ) : method === "POST" && !data ? (
+        <button type="button" className="btn btn-sm" onClick={() => void load()}>
+          {t("common.refresh")}
+        </button>
+      ) : data ? (
+        <p className="m-auto text-base-content/60 text-xs">—</p>
       ) : (
         <div className="min-h-0 flex-1">
           <WidgetSkeleton rows={3} />

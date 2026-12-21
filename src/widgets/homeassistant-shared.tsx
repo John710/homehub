@@ -29,7 +29,6 @@ import {
   MousePointerClick,
   Music,
   Power,
-  RefreshCw,
   ScrollText,
   Siren,
   Sparkles,
@@ -38,9 +37,9 @@ import {
   Wind,
   Zap,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
-import { Tooltip } from "@/components/tooltip";
+import { useEffect, useState } from "react";
+import { useServiceData } from "@/lib/use-service-data";
+import { WidgetCaption } from "@/widgets/widget-caption";
 
 export interface HaEntity {
   entityId: string;
@@ -57,47 +56,17 @@ const POLL_MS = 10_000;
 
 /** The states of the given entities, refreshed every ten seconds. `ids` is the joined id list. */
 export function useHaEntities(connectionId: string, ids: string) {
-  const [entities, setEntities] = useState<HaEntity[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
-    if (!connectionId || !ids) {
-      setEntities([]);
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch(
-        `/api/homeassistant?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids)}`,
-      );
-      const data = (await res.json()) as { entities?: HaEntity[]; error?: string };
-      if (!res.ok) {
-        setError(data.error ?? "error");
-        return;
-      }
-      setError(null);
-      const byId = new Map((data.entities ?? []).map((entity) => [entity.entityId, entity]));
-      setEntities(
-        ids
-          .split(",")
-          .map((id) => byId.get(id))
-          .filter((entity): entity is HaEntity => Boolean(entity)),
-      );
-    } catch {
-      setError("error");
-    } finally {
-      setLoading(false);
-    }
-  }, [connectionId, ids]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
-
-  return { entities, error, loading, load };
+  const url =
+    connectionId && ids
+      ? `/api/homeassistant?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids)}`
+      : null;
+  const { data, error, load } = useServiceData<{ entities?: HaEntity[] }>(url, POLL_MS);
+  const byId = new Map((data?.entities ?? []).map((entity) => [entity.entityId, entity]));
+  const entities = ids
+    .split(",")
+    .map((id) => byId.get(id))
+    .filter((entity): entity is HaEntity => Boolean(entity));
+  return { entities, error, loading: Boolean(url && !data && !error), load };
 }
 
 /** One allowlisted service call on an entity ("media_play", "set_temperature" with data, …). */
@@ -258,39 +227,13 @@ export function HaCaption({
   showTitle?: boolean;
   onRefresh?: () => Promise<void> | void;
 }) {
-  const t = useTranslations();
-  const [busy, setBusy] = useState(false);
-  if (!showTitle) return null;
-
-  const refresh = async () => {
-    if (!onRefresh || busy) return;
-    setBusy(true);
-    try {
-      await onRefresh();
-    } catch {
-      // A refresh press stays quiet; the next poll shows the real state.
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <p className="group/caption flex shrink-0 items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
-      <House className="size-4 shrink-0" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-      {onRefresh && (
-        <Tooltip label={t("common.refresh")} className="shrink-0">
-          <button
-            type="button"
-            aria-label={t("common.refresh")}
-            className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
-            onClick={() => void refresh()}
-          >
-            <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
-          </button>
-        </Tooltip>
-      )}
-    </p>
+    <WidgetCaption
+      title={title}
+      showTitle={showTitle}
+      onRefresh={onRefresh}
+      icon={<House className="size-4 shrink-0" aria-hidden />}
+    />
   );
 }
 

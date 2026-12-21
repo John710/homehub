@@ -1,5 +1,7 @@
 "use client";
 
+import { chartArea, projectChartSeries } from "@/lib/chart-path";
+
 /**
  * HomeHub — a sparkline for the charts mode.
  *
@@ -16,7 +18,7 @@ export function Sparkline({
   overlay = false,
   svgClassName = "block h-4 w-full",
 }: {
-  points: number[];
+  points: Array<number | null>;
   label: string;
   value: string;
   sub?: string;
@@ -27,24 +29,18 @@ export function Sparkline({
 }) {
   const width = 100;
   const height = 30;
-  const hasData = points.length > 1;
-  let linePath = "";
-  let areaPath = "";
-  if (hasData) {
-    const min = Math.min(...points);
-    const max = Math.max(...points);
-    const lo = max === min ? min - (Math.abs(min) || 1) : min;
-    const hi = max === min ? max + (Math.abs(max) || 1) : max;
-    const toX = (index: number) => (index / (points.length - 1)) * width;
-    const toY = (point: number) => height - ((point - lo) / (hi - lo)) * height;
-    linePath = points
+  const { segments } = projectChartSeries(points, width, height);
+  const lines = segments.map((segment) => {
+    const path = segment
       .map(
-        (point, index) =>
-          `${index === 0 ? "M" : "L"}${toX(index).toFixed(1)},${toY(point).toFixed(1)}`,
+        (point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(1)},${point.y.toFixed(1)}`,
       )
       .join(" ");
-    areaPath = `${linePath} L${width},${height} L0,${height} Z`;
-  }
+    return { path, area: chartArea(path, segment, height) };
+  });
+  const hasData = lines.length > 0;
+  const linePath = lines.map((line) => line.path).join(" ");
+  const areaPath = lines.map((line) => line.area).join(" ");
 
   const chart = (
     <svg

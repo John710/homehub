@@ -119,7 +119,7 @@ export function normalizeLogicalBackups(raw: unknown, limit = 50): DatabasusBack
       failMessage: strOf(row, "failMessage", "fail_message"),
     });
   }
-  out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  out.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
   return out.slice(0, limit);
 }
 
@@ -213,6 +213,8 @@ async function sessionCookie(conn: ConnectionRow, secret: string): Promise<strin
 export async function fetchDatabasus(conn: ConnectionRow): Promise<{
   databases: DatabasusDatabase[];
   backups: DatabasusBackup[];
+  unavailableDatabaseIds: string[];
+  partial: boolean;
 }> {
   const secret = conn.secretBlob ? decryptSecret(conn.secretBlob) : "";
   if (!secret) throw new Error("Databasus connection has no secret");
@@ -233,38 +235,47 @@ export async function fetchDatabasus(conn: ConnectionRow): Promise<{
   };
 
   const workspaces = normalizeWorkspaces(await get("/api/v1/workspaces?limit=100"));
-  const databases: DatabasusDatabase[] = [];
-  for (const ws of workspaces.slice(0, 5)) {
-    const raw = await get(`/api/v1/databases?workspaceId=${encodeURIComponent(ws.id)}&limit=100`);
-    databases.push(...normalizeDatabases(raw));
-  }
-
-  const backups: DatabasusBackup[] = [];
-  for (const db of databases.slice(0, 20)) {
+  const databases = new Map<string, DatabasusDatabase>();
+  const unavailableDatabaseIds: string[] = [];
+  let partial = workspaces.length > 5;
+  for (const workspace of workspaces.slice(0, 5)) {
     try {
       const raw = await get(
-        `/api/v1/logical-backups?databaseId=${encodeURIComponent(db.id)}&limit=25`,
+        `/api/v1/databases?workspaceId=${encodeURIComponent(workspace.id)}&limit=100`,
       );
-      backups.push(...normalizeLogicalBackups(raw, 25));
+      const entries = normalizeDatabases(raw);
+      partial ||= entries.length >= 100;
+      for (const entry of entries) databases.set(entry.id, entry);
     } catch {
-      // One database's list failing must not blank the rest.
+      partial = true;
     }
   }
-  backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  // The same database/backup can surface twice (repeated across workspaces): keep the first.
-  const seenDbIds = new Set<string>();
-  const uniqueDatabases: DatabasusDatabase[] = [];
-  for (const db of databases) {
-    if (seenDbIds.has(db.id)) continue;
-    seenDbIds.add(db.id);
-    uniqueDatabases.push(db);
+
+  const entries = [...databases.values()];
+  const backups: DatabasusBackup[] = [];
+  const visible = entries.slice(0, 20);
+  partial ||= visible.length < entries.length;
+  unavailableDatabaseIds.push(...entries.slice(20).map((entry) => entry.id));
+  for (let offset = 0; offset < visible.length; offset += 4) {
+    const group = visible.slice(offset, offset + 4);
+    const histories = await Promise.allSettled(
+      group.map(async (database) => {
+        const raw = await get(
+          `/api/v1/logical-backups?databaseId=${encodeURIComponent(database.id)}&limit=25`,
+        );
+        return normalizeLogicalBackups(raw, 1).map((backup) => ({
+          ...backup,
+          databaseId: database.id,
+        }));
+      }),
+    );
+    for (const [index, history] of histories.entries()) {
+      if (history.status === "fulfilled") backups.push(...history.value);
+      else {
+        unavailableDatabaseIds.push(group[index].id);
+        partial = true;
+      }
+    }
   }
-  const seenBackupIds = new Set<string>();
-  const uniqueBackups: DatabasusBackup[] = [];
-  for (const b of backups) {
-    if (seenBackupIds.has(b.id)) continue;
-    seenBackupIds.add(b.id);
-    uniqueBackups.push(b);
-  }
-  return { databases: uniqueDatabases, backups: uniqueBackups.slice(0, 50) };
+  return { databases: entries, backups, unavailableDatabaseIds, partial };
 }

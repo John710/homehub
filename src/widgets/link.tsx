@@ -14,8 +14,8 @@
 
 import { ArrowUpRight, Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 interface LinkItem {
@@ -87,40 +87,16 @@ type LinkState = "up" | "warn" | "down";
 
 /** The availability of one link, checked through the proxy like the status widget does. */
 function useLinkState(url: string | undefined, enabled: boolean): LinkState | null {
-  const [state, setState] = useState<LinkState | null>(null);
-
-  useEffect(() => {
-    if (!enabled || !url) {
-      setState(null);
-      return;
-    }
-    let active = true;
-    const check = async () => {
-      try {
-        const res = await fetch("/api/proxy", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url, method: "HEAD" }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { status?: number };
-        if (!active) return;
-        const status = typeof data.status === "number" ? data.status : 0;
-        setState(
-          status === 401 || status === 403 ? "warn" : status >= 200 && status < 400 ? "up" : "down",
-        );
-      } catch {
-        if (active) setState("down");
-      }
-    };
-    void check();
-    const timer = window.setInterval(() => void check(), 60_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [url, enabled]);
-
-  return state;
+  const { data, error } = useServiceData<{ status?: number }>(
+    enabled && url ? "/api/proxy" : null,
+    60_000,
+    false,
+    JSON.stringify({ url, method: "HEAD" }),
+  );
+  if (error) return "down";
+  if (!data) return null;
+  const status = data.status ?? 0;
+  return status === 401 || status === 403 ? "warn" : status >= 200 && status < 400 ? "up" : "down";
 }
 
 /** The availability dot of a link (only when the owner turned it on). */
@@ -141,7 +117,9 @@ function StatusDot({
       ? t("status.available")
       : state === "warn"
         ? t("status.needsSignIn")
-        : t("status.unavailable");
+        : state === "down"
+          ? t("status.unavailable")
+          : t("common.loading");
   return (
     <Tooltip label={label} className={className || "shrink-0"}>
       <span

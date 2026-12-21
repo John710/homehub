@@ -80,7 +80,7 @@ export function GeoDatabaseField({
           target="_blank"
           rel="noopener noreferrer"
         >
-          IPinfo Downloads
+          {t("downloads")}
         </a>{" "}
         {t("downloadAfter")}
       </p>
@@ -151,7 +151,7 @@ export function GeoDatabaseField({
         target="_blank"
         rel="noopener noreferrer"
       >
-        IP data by IPinfo
+        {t("attribution")}
       </a>
     </fieldset>
   );

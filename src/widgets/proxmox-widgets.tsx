@@ -20,37 +20,16 @@ import {
   Server,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { formatBytes } from "@/lib/format";
+import type { ProxmoxSnapshot } from "@/lib/proxmox";
+import { useServiceData } from "@/lib/use-service-data";
 import { Sparkline } from "@/widgets/sparkline";
-import { WidgetCaption } from "@/widgets/widget-caption";
+import { WidgetFrame } from "@/widgets/widget-frame";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
-
-function useProxmoxData<T>(url: string | null, pollMs: number) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    if (!url) return;
-    try {
-      const res = await fetch(url);
-      const json = (await res.json()) as T & { message?: string };
-      if (!res.ok) throw new Error(json.message ?? "error");
-      setData(json);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [url]);
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), pollMs);
-    return () => window.clearInterval(id);
-  }, [load, pollMs]);
-  return { data, error, load };
-}
 
 function Frame({
   icon,
@@ -72,52 +51,19 @@ function Frame({
   children?: ReactNode;
 }) {
   const t = useTranslations();
-  const caption = (
-    <WidgetCaption icon={icon} title={title} showTitle={showTitle} onRefresh={onRefresh} />
-  );
-  if (state === "no-connection") {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {t("proxmox.noConnection")}
-        </p>
-      </div>
-    );
-  }
-  if (state === "error") {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {errorText}
-        </p>
-      </div>
-    );
-  }
-  if (state === "loading") {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <WidgetSkeleton rows={4} />
-      </div>
-    );
-  }
-  if (state === "empty") {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {emptyText}
-        </p>
-      </div>
-    );
-  }
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1">
-      {caption}
+    <WidgetFrame
+      icon={icon}
+      title={title}
+      showTitle={showTitle}
+      onRefresh={onRefresh}
+      state={state}
+      errorText={errorText}
+      emptyText={emptyText}
+      noConnectionText={t("proxmox.noConnection")}
+    >
       {children}
-    </div>
+    </WidgetFrame>
   );
 }
 
@@ -219,7 +165,7 @@ export function ProxmoxNodeWidget({ config }: { config: Record<string, unknown> 
     cfg.connectionId && cfg.node
       ? apiUrl(cfg.connectionId, { kind: "node", node: cfg.node })
       : null;
-  const { data, error, load } = useProxmoxData<NodeStatusData>(url, 30_000);
+  const { data, error, load } = useServiceData<NodeStatusData>(url, 30_000);
   const status = data?.status ?? null;
   const state = !cfg.connectionId
     ? "no-connection"
@@ -313,7 +259,6 @@ interface GuestStatusData {
     maxdisk: number | null;
     uptime: number | null;
   } | null;
-  snapshots: Array<{ name: string; snaptime: number | null; description: string }>;
   message?: string;
 }
 
@@ -328,14 +273,19 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
   const url =
     cfg.connectionId && cfg.node && cfg.vmid
       ? apiUrl(cfg.connectionId, {
-          kind: "guest",
+          kind: "guest-status",
           node: cfg.node,
           vmid: cfg.vmid,
           guestKind: cfg.guestKind,
         })
       : null;
-  const { data, error, load } = useProxmoxData<GuestStatusData>(url, 15_000);
+  const { data, error, load } = useServiceData<GuestStatusData>(url, 15_000);
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [snapshotsOpen, setSnapshotsOpen] = useState(false);
+  const snapshotsUrl =
+    url && snapshotsOpen ? url.replace("kind=guest-status", "kind=snapshots") : null;
+  const snapshots = useServiceData<{ snapshots: ProxmoxSnapshot[] }>(snapshotsUrl, 0);
   const status = data?.status ?? null;
   const running = status?.status === "running";
   const state = !cfg.connectionId
@@ -361,6 +311,7 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
     });
     if (!ok) return;
     setBusy(true);
+    setActionError(null);
     try {
       const res = await fetch("/api/proxmox", {
         method: "POST",
@@ -373,10 +324,13 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
           action,
         }),
       });
-      if (!res.ok) throw new Error("action failed");
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message ?? t("common.genericError"));
+      }
       await load();
-    } catch {
-      // The next poll shows the real state.
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : t("common.genericError"));
     } finally {
       setBusy(false);
     }
@@ -466,33 +420,48 @@ export function ProxmoxGuestWidget({ config }: { config: Record<string, unknown>
               </>
             )}
           </div>
-          {data && data.snapshots.length > 0 && (
-            <div className="px-1">
-              <p className="font-medium text-base-content/60 text-[11px] uppercase tracking-wide">
-                {t("proxmox.snapshots")}
-              </p>
-              <ul>
-                {data.snapshots.map((snap) => (
-                  <li
-                    key={snap.name}
-                    className="flex items-center gap-2 rounded-field px-1 py-0.5 text-xs"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{snap.name}</span>
-                    {snap.snaptime !== null && (
-                      <span className="shrink-0 text-base-content/50 tabular-nums">
-                        {new Date(snap.snaptime * 1000).toLocaleString(locale, {
-                          day: "2-digit",
-                          month: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {actionError && (
+            <p role="alert" className="px-1 text-error text-xs">
+              {actionError}
+            </p>
           )}
+          <details
+            className="px-1"
+            onToggle={(event) => setSnapshotsOpen(event.currentTarget.open)}
+          >
+            <summary className="cursor-pointer font-medium text-base-content/60 text-xs">
+              {t("proxmox.snapshots")}
+            </summary>
+            {snapshots.error && (
+              <p role="alert" className="text-error text-xs">
+                {snapshots.error}
+              </p>
+            )}
+            {snapshotsOpen && !snapshots.data && !snapshots.error && <WidgetSkeleton rows={2} />}
+            {snapshots.data && snapshots.data.snapshots.length === 0 && (
+              <p className="text-base-content/60 text-xs">{t("proxmox.snapshotsEmpty")}</p>
+            )}
+            <ul>
+              {snapshots.data?.snapshots.map((snap) => (
+                <li
+                  key={snap.name}
+                  className="flex items-center gap-2 rounded-field px-1 py-0.5 text-xs"
+                >
+                  <span className="min-w-0 flex-1 truncate">{snap.name}</span>
+                  {snap.snaptime !== null && (
+                    <span className="shrink-0 text-base-content/50 tabular-nums">
+                      {new Date(snap.snaptime * 1000).toLocaleString(locale, {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
     </Frame>
@@ -522,7 +491,7 @@ export function ProxmoxStorageWidget({ config }: { config: Record<string, unknow
   const cfg = configOf(config);
   const title = cfg.title || t("widgetType.proxmox-storage");
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, {}) : null;
-  const { data, error, load } = useProxmoxData<ResourcesData>(url, 30_000);
+  const { data, error, load } = useServiceData<ResourcesData>(url, 30_000);
   const storages = (data?.resources ?? []).filter((r) => r.kind === "storage");
   const state = !cfg.connectionId
     ? "no-connection"
@@ -657,7 +626,7 @@ export function ProxmoxTasksWidget({ config }: { config: Record<string, unknown>
   const t = useTranslations();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "tasks" }) : null;
-  const { data, error, load } = useProxmoxData<{ tasks: TaskRow[] }>(url, 15_000);
+  const { data, error, load } = useServiceData<{ tasks: TaskRow[] }>(url, 15_000);
   const tasks = data?.tasks ?? [];
   const state = !cfg.connectionId
     ? "no-connection"
@@ -693,7 +662,7 @@ export function ProxmoxBackupsWidget({ config }: { config: Record<string, unknow
   const t = useTranslations();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "backups" }) : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     jobs: Array<{
       id: string;
       storage: string;
@@ -772,7 +741,7 @@ export function ProxmoxInfoWidget({ config }: { config: Record<string, unknown> 
   const t = useTranslations();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "cluster" }) : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     info: {
       version: string;
       release: string;
@@ -851,7 +820,7 @@ export function ProxmoxRrdWidget({ config }: { config: Record<string, unknown> }
         timeframe: cfg.timeframe,
       })
     : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     points: Array<{
       cpuPercent: number | null;
       memPercent: number | null;
@@ -872,7 +841,7 @@ export function ProxmoxRrdWidget({ config }: { config: Record<string, unknown> }
             ? "empty"
             : "ready";
   const series = (key: "cpuPercent" | "memPercent" | "netTotal" | "diskTotal") =>
-    points.map((p) => p[key] ?? 0);
+    points.map((p) => p[key] ?? null);
   const last = points[points.length - 1];
 
   return (
@@ -928,7 +897,7 @@ export function ProxmoxReplicationWidget({ config }: { config: Record<string, un
   const locale = useLocale();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "replication" }) : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     jobs: Array<{
       id: string;
       type: string;
@@ -1000,7 +969,7 @@ export function ProxmoxHaWidget({ config }: { config: Record<string, unknown> })
   const t = useTranslations();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "ha" }) : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     resources: Array<{ sid: string; state: string; node: string; type: string }>;
     groups: string[];
   }>(url, 30_000);
@@ -1068,7 +1037,7 @@ export function ProxmoxNetworkWidget({ config }: { config: Record<string, unknow
     cfg.connectionId && cfg.node
       ? apiUrl(cfg.connectionId, { kind: "network", node: cfg.node })
       : null;
-  const { data, error, load } = useProxmoxData<{
+  const { data, error, load } = useServiceData<{
     interfaces: Array<{
       iface: string;
       type: string;

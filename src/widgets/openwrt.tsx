@@ -9,7 +9,7 @@
 
 import { Router } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -44,30 +44,8 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
     typeof config.title === "string" && config.title ? config.title : t("widgetType.openwrt");
   const showTitle = config.showTitle !== false;
 
-  const [data, setData] = useState<OpenwrtData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!connectionId) return;
-    try {
-      const res = await fetch(`/api/openwrt?connectionId=${encodeURIComponent(connectionId)}`);
-      const answer = (await res.json()) as OpenwrtData & { message?: string };
-      if (!res.ok) throw new Error(answer.message ?? "error");
-      setData({
-        board: answer.board ?? { hostname: "", model: "", uptime: null },
-        leases: Array.isArray(answer.leases) ? answer.leases : [],
-      });
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [load]);
+  const url = connectionId ? `/api/openwrt?connectionId=${encodeURIComponent(connectionId)}` : null;
+  const { data, error, load } = useServiceData<OpenwrtData>(url, POLL_MS);
 
   const caption = (
     <WidgetCaption
@@ -107,10 +85,11 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
+  const leases = data.leases ?? [];
   const subtitle = [
-    data.board.hostname,
-    data.board.model,
-    data.board.uptime !== null ? formatUptime(data.board.uptime, t) : "",
+    data.board?.hostname,
+    data.board?.model,
+    data.board?.uptime != null ? formatUptime(data.board.uptime, t) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -119,17 +98,17 @@ export function OpenwrtWidget({ config }: { config: Record<string, unknown> }) {
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
       {subtitle && <p className="truncate px-1 text-[11px] text-base-content/50">{subtitle}</p>}
-      {data.leases.length === 0 ? (
+      {leases.length === 0 ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
           {t("openwrt.empty")}
         </p>
       ) : (
         <>
           <p className="px-1 pt-0.5 font-medium text-[11px] text-base-content/50 uppercase tracking-wide">
-            {t("openwrt.devices")} · {data.leases.length}
+            {t("openwrt.devices")} · {leases.length}
           </p>
           <ul className="min-h-0 flex-1 overflow-auto pr-0.5">
-            {data.leases.map((lease) => (
+            {leases.map((lease) => (
               <li
                 key={lease.mac || lease.ip}
                 className="flex items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200/60"

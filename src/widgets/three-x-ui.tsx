@@ -11,8 +11,8 @@
 
 import { Globe } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
 import { formatBytes } from "@/lib/format";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -88,30 +88,8 @@ export function ThreeXuiWidget({ config }: { config: Record<string, unknown> }) 
   const showTitle = config.showTitle !== false;
   const showInbounds = config.showInbounds !== false;
 
-  const [data, setData] = useState<XuiData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!connectionId) return;
-    try {
-      const res = await fetch(`/api/3x-ui?connectionId=${encodeURIComponent(connectionId)}`);
-      const answer = (await res.json()) as XuiData & { message?: string };
-      if (!res.ok) throw new Error(answer.message ?? "error");
-      setData({
-        status: answer.status,
-        inbounds: Array.isArray(answer.inbounds) ? answer.inbounds : [],
-      });
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [load]);
+  const url = connectionId ? `/api/3x-ui?connectionId=${encodeURIComponent(connectionId)}` : null;
+  const { data, error, load } = useServiceData<XuiData>(url, POLL_MS);
 
   const caption = (
     <WidgetCaption

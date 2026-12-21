@@ -15,7 +15,8 @@ export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
-  const connectionId = new URL(request.url).searchParams.get("connectionId") ?? "";
+  const params = new URL(request.url).searchParams;
+  const connectionId = params.get("connectionId") ?? "";
   if (!connectionId) {
     return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
   }
@@ -36,6 +37,9 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (params.get("kind") === "status") {
+      return NextResponse.json({ status: await fetchXuiStatus(conn) });
+    }
     const [status, inbounds] = await Promise.all([fetchXuiStatus(conn), fetchXuiInbounds(conn)]);
     return NextResponse.json({ status, inbounds });
   } catch {

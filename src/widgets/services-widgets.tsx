@@ -12,9 +12,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { Tooltip } from "@/components/tooltip";
+import { formatBytes } from "@/lib/format";
 import { useServiceData } from "@/lib/use-service-data";
-import { WidgetCaption } from "@/widgets/widget-caption";
-import { WidgetSkeleton } from "@/widgets/widget-skeleton";
+import { WidgetFrame } from "@/widgets/widget-frame";
 
 function configOf(config: Record<string, unknown>) {
   return {
@@ -47,53 +47,28 @@ function Frame({
   emptyText?: string;
   children?: ReactNode;
 }) {
-  const caption = (
-    <WidgetCaption icon={icon} title={title} showTitle={showTitle} onRefresh={onRefresh} />
-  );
-  if (!ready) {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {noConnectionText}
-        </p>
-      </div>
-    );
-  }
-  if (error && !hasData) {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {error}
-        </p>
-      </div>
-    );
-  }
-  if (!hasData) {
-    return (
-      <div className="flex h-full flex-col gap-1">
-        {caption}
-        <WidgetSkeleton rows={4} />
-      </div>
-    );
-  }
+  const state = !ready
+    ? "no-connection"
+    : !hasData
+      ? error
+        ? "error"
+        : "loading"
+      : emptyText
+        ? "empty"
+        : "ready";
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1">
-      {caption}
-      {error && (
-        <p role="alert" className="px-2 text-error text-xs">
-          {error}
-        </p>
-      )}
-      {emptyText ? (
-        <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
-          {emptyText}
-        </p>
-      ) : (
-        children
-      )}
-    </div>
+    <WidgetFrame
+      icon={icon}
+      title={title}
+      showTitle={showTitle}
+      onRefresh={onRefresh}
+      state={state}
+      errorText={error}
+      noConnectionText={noConnectionText}
+      emptyText={emptyText}
+    >
+      {children}
+    </WidgetFrame>
   );
 }
 
@@ -122,18 +97,6 @@ function StatusPill({ text, tone }: { text: string; tone: StatusTone }) {
       {text}
     </span>
   );
-}
-
-/** Compact byte size ("1.5 GB") for the Zerobyte snapshot sizes. */
-function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -711,6 +674,8 @@ export function CrowdsecWidget({ config }: { config: Record<string, unknown> }) 
 
 interface DatabasusData {
   databases: Array<{ id: string; name: string }>;
+  partial?: boolean;
+  unavailableDatabaseIds?: string[];
   backups: Array<{
     id: string;
     databaseId: string;
@@ -732,37 +697,10 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
     : null;
   const { data, error, load } = useServiceData<DatabasusData>(url, 60_000);
   const databases = data?.databases ?? [];
-  // One card per database — its latest backup only. The full daily history made the
-  // same database repeat down the list, which reads as duplicates.
-  const allBackups = [...new Map((data?.backups ?? []).map((b) => [b.id, b])).values()].sort(
-    (a, b) => b.createdAt.localeCompare(a.createdAt),
-  );
-  const latestByDb = new Map<string, DatabasusData["backups"][number]>();
-  const previousByDb = new Map<string, DatabasusData["backups"][number]>();
-  for (const b of allBackups) {
-    if (!latestByDb.has(b.databaseId)) latestByDb.set(b.databaseId, b);
-    else if (!previousByDb.has(b.databaseId)) previousByDb.set(b.databaseId, b);
-  }
-  // The API carries no schedule for a database, so the next run is inferred from the
-  // spacing of the last two backups (rolled forward past "now" when it is overdue).
-  const nextRunOf = (b: DatabasusData["backups"][number]): string => {
-    const prev = previousByDb.get(b.databaseId);
-    const lastMs = Date.parse(b.createdAt);
-    if (!prev || Number.isNaN(lastMs)) return "";
-    const prevMs = Date.parse(prev.createdAt);
-    if (Number.isNaN(prevMs)) return "";
-    const interval = lastMs - prevMs;
-    if (interval <= 0) return "";
-    let next = lastMs + interval;
-    let guard = 0;
-    while (next <= Date.now() && guard++ < 400) next += interval;
-    return new Date(next).toISOString();
-  };
-  const backups = [...latestByDb.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const completed = backups.filter((b) => b.status === "COMPLETED").length;
-  const failed = backups.filter((b) => b.status === "FAILED").length;
-  const dbNameOf = (databaseId: string) =>
-    databases.find((d) => d.id === databaseId)?.name ?? databaseId;
+  const latest = new Map(data?.backups.map((backup) => [backup.databaseId, backup]) ?? []);
+  const unavailable = new Set(data?.unavailableDatabaseIds ?? []);
+  const completed = [...latest.values()].filter((b) => b.status === "COMPLETED").length;
+  const failed = [...latest.values()].filter((b) => b.status === "FAILED").length;
   const statusMeta = (s: string): { label: string; tone: StatusTone } => {
     switch (s) {
       case "COMPLETED":
@@ -796,27 +734,36 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
       error={error}
       hasData={data !== null}
       noConnectionText={t("databasus.noConnection")}
-      emptyText={data && backups.length === 0 ? t("databasus.empty") : undefined}
+      emptyText={data && databases.length === 0 && !data.partial ? t("databasus.empty") : undefined}
     >
       <div className="grid grid-cols-3 gap-1.5">
-        <StatCard label={t("databasus.total")} value={String(backups.length)} />
+        <StatCard label={t("databasus.total")} value={String(databases.length)} />
         <StatCard label={t("databasus.ok")} value={String(completed)} />
         <StatCard label={t("databasus.failed")} value={String(failed)} />
       </div>
+      {data?.partial && (
+        <p role="status" className="px-1 text-warning text-xs">
+          {t("databasus.partial")}
+        </p>
+      )}
       <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-auto pr-0.5">
-        {backups.map((b) => {
-          const meta = statusMeta(b.status);
-          const lastAt = fmtDate(b.createdAt);
-          const nextAt = fmtDate(nextRunOf(b));
-          const sub = [
-            lastAt ? `${t("databasus.lastRun")}: ${lastAt}` : "",
-            nextAt ? `${t("databasus.nextRun")}: ${nextAt}` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ");
+        {databases.map((database) => {
+          const b = latest.get(database.id);
+          const meta = b
+            ? statusMeta(b.status)
+            : {
+                label: t(
+                  unavailable.has(database.id)
+                    ? "databasus.historyUnavailable"
+                    : "databasus.noBackup",
+                ),
+                tone: "neutral" as const,
+              };
+          const lastAt = b ? fmtDate(b.createdAt) : "";
+          const sub = lastAt ? `${t("databasus.lastRun")}: ${lastAt}` : "";
           return (
             <li
-              key={b.id}
+              key={database.id}
               className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5"
             >
               <div className="flex items-center gap-2">
@@ -825,10 +772,10 @@ export function DatabasusWidget({ config }: { config: Record<string, unknown> })
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
-                  {dbNameOf(b.databaseId)}
-                  {b.sizeMb !== null ? ` - ${b.sizeMb.toFixed(1)} MB` : ""}
+                  {database.name}
+                  {b?.sizeMb != null ? ` - ${b.sizeMb.toFixed(1)} MB` : ""}
                 </span>
-                {b.failMessage ? (
+                {b?.failMessage ? (
                   <Tooltip
                     label={
                       <span className="block max-w-sm whitespace-normal">{b.failMessage}</span>
@@ -955,7 +902,7 @@ export function ZerobyteWidget({ config }: { config: Record<string, unknown> }) 
                 />
                 <span className="min-w-0 flex-1 truncate font-medium text-sm">
                   {label}
-                  {b.sizeBytes != null ? ` - ${formatBytes(b.sizeBytes)}` : ""}
+                  {b.sizeBytes != null ? ` - ${formatBytes(b.sizeBytes, locale)}` : ""}
                 </span>
                 {b.enabled === false && <StatusPill text={t("zerobyte.disabled")} tone="neutral" />}
                 {/* The full error text lives on the pill's hover — inline it only ever truncated. */}

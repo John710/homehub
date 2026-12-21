@@ -10,8 +10,9 @@
 
 import { Globe } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatBytes } from "@/lib/format";
+import { useServiceData } from "@/lib/use-service-data";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
@@ -35,45 +36,36 @@ const POLL_MS = 5_000;
 const MAX_SAMPLES = 60;
 
 export function ThreeXuiStatsWidget({ config }: { config: Record<string, unknown> }) {
+  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
+  return <ThreeXuiHistory key={connectionId} config={config} connectionId={connectionId} />;
+}
+
+function ThreeXuiHistory({
+  config,
+  connectionId,
+}: {
+  config: Record<string, unknown>;
+  connectionId: string;
+}) {
   const t = useTranslations();
   const locale = useLocale();
-  const connectionId = typeof config.connectionId === "string" ? config.connectionId : "";
   const title =
     typeof config.title === "string" && config.title ? config.title : t("widgetType.3x-ui-stats");
   const showTitle = config.showTitle !== false;
 
-  const [status, setStatus] = useState<XuiStatus | null>(null);
+  const url = connectionId
+    ? `/api/3x-ui?kind=status&connectionId=${encodeURIComponent(connectionId)}`
+    : null;
+  const { data, error, load } = useServiceData<{ status: XuiStatus }>(url, POLL_MS);
+  const status = data?.status ?? null;
   const [samples, setSamples] = useState<Sample[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!connectionId) return;
-    try {
-      const res = await fetch(`/api/3x-ui?connectionId=${encodeURIComponent(connectionId)}`);
-      const data = (await res.json()) as { status?: XuiStatus; message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      const next = data.status ?? null;
-      setStatus(next);
-      setError(null);
-      const up = next?.netUp;
-      const down = next?.netDown;
-      if (next && up !== null && up !== undefined && down !== null && down !== undefined) {
-        const tcp = next.tcpCount ?? 0;
-        const udp = next.udpCount ?? 0;
-        setSamples((prev) =>
-          [...prev, { totalSpeed: up + down, connections: tcp + udp }].slice(-MAX_SAMPLES),
-        );
-      }
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId]);
 
   useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [load]);
+    if (!status || status.netUp === null || status.netDown === null) return;
+    const totalSpeed = status.netUp + status.netDown;
+    const connections = (status.tcpCount ?? 0) + (status.udpCount ?? 0);
+    setSamples((prev) => [...prev, { totalSpeed, connections }].slice(-MAX_SAMPLES));
+  }, [status]);
 
   const caption = (
     <WidgetCaption

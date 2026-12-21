@@ -15,6 +15,7 @@ import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { formatBytes } from "@/lib/format";
 import { useDismissable } from "@/lib/use-dismissable";
+import { useServiceData } from "@/lib/use-service-data";
 import { ContainerLogs } from "@/widgets/container-logs";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
@@ -60,8 +61,10 @@ const STATE_KEYS: Record<string, string> = {
   dead: "container.state.dead",
 };
 
+const EMPTY_ITEMS: ContainerItem[] = [];
+
 function readItems(config: Record<string, unknown>): ContainerItem[] {
-  return Array.isArray(config.items) ? (config.items as ContainerItem[]) : [];
+  return Array.isArray(config.items) ? (config.items as ContainerItem[]) : EMPTY_ITEMS;
 }
 
 function stateColor(state: string): string {
@@ -373,107 +376,62 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const items = readItems(config);
   const target = items[0];
 
-  const [containers, setContainers] = useState<ContainerInfo[]>([]);
-  const [stats, setStats] = useState<StatsInfo | null>(null);
-  const [history, setHistory] = useState<
-    Array<{ cpuPercent: number; memPercent: number; at: number }>
-  >([]);
-  const [updates, setUpdates] = useState<Record<string, { available: boolean; image: string }>>({});
   const [copiedBanner, setCopiedBanner] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [loaded, setLoaded] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [logsText, setLogsText] = useState<string | null>(null);
   const [logsTarget, setLogsTarget] = useState<{ id: string; name: string } | null>(null);
   const title = typeof config.title === "string" ? config.title : "";
   const showTitle = config.showTitle !== false;
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, ref: menuRef } = useDismissable();
-  // Containers for which a check already ran in this session (so we do not hammer the registry).
-  const checkedRef = useRef<Set<string>>(new Set());
-
-  const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
-
-  const findContainer = useCallback(
-    (item: ContainerItem) =>
-      containers.find((c) => c.id === item.id || c.name === item.id || c.name === item.name),
-    [containers],
+  const api = connectionId ? "/api/docker" : null;
+  const list = useServiceData<{ containers?: ContainerInfo[] }>(
+    api,
+    30_000,
+    false,
+    JSON.stringify({ connectionId, op: "list" }),
   );
-
-  const refresh = useCallback(async () => {
-    if (!connectionId) {
-      setError("no-connection");
-      return;
-    }
-    try {
-      const data = await dockerOp({ connectionId, op: "list" });
-      const list = (data.containers as ContainerInfo[]) ?? [];
-      setContainers(list);
-      setError(null);
-
-      // Statistics (single-container mode).
-      if (mode === "single" && target) {
-        const found =
-          list.find((c) => c.id === target.id || c.name === target.id || c.name === target.name) ??
-          null;
-        if (found && found.state === "running") {
-          const s = await dockerOp({ connectionId, op: "stats", id: target.id });
-          setStats((s.stats as StatsInfo) ?? null);
-          setHistory(
-            (s.history as Array<{ cpuPercent: number; memPercent: number; at: number }>) ?? [],
-          );
-        } else {
-          setStats(null);
-        }
-      }
-
-      // Stored update checks.
-      const ids = items.map((item) => item.id);
-      const updateData = await dockerOp({ connectionId, op: "updates", ids });
-      const rows =
-        (updateData.updates as Array<{
-          containerId: string;
-          updateAvailable: boolean;
-          image?: string;
-        }>) ?? [];
-      const map: Record<string, { available: boolean; image: string }> = {};
-      const present = new Set<string>();
-      for (const row of rows) {
-        map[row.containerId] = { available: row.updateAvailable, image: row.image ?? "" };
-        present.add(row.containerId);
-      }
-      setUpdates((prev) => ({ ...prev, ...map }));
-
-      // No result — we run a check (for example, a widget was just added).
-      for (const id of ids) {
-        if (present.has(id) || checkedRef.current.has(id)) continue;
-        checkedRef.current.add(id);
-        try {
-          const r = await dockerOp({ connectionId, op: "update", id });
-          const available = (r.update as { updateAvailable?: boolean } | undefined)
-            ?.updateAvailable;
-          if (typeof available === "boolean") {
-            setUpdates((prev) => ({
-              ...prev,
-              [id]: { available, image: prev[id]?.image ?? "" },
-            }));
-          }
-        } catch {
-          // the registry is unavailable — leave it without a badge
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "error");
-    } finally {
-      setLoaded(true);
-    }
-  }, [connectionId, mode, target, items]);
-
-  useEffect(() => {
-    void refresh();
-    const id = window.setInterval(() => void refresh(), 30_000);
-    return () => window.clearInterval(id);
-  }, [refresh]);
+  const containers = list.data?.containers ?? [];
+  const stateText = (state: string) => t(STATE_KEYS[state] ?? "container.state.unknown");
+  const findContainer = (item: ContainerItem) =>
+    containers.find((c) => c.id === item.id || c.name === item.id || c.name === item.name);
+  const found = target ? findContainer(target) : undefined;
+  const measurements = useServiceData<{
+    stats?: StatsInfo;
+    history?: Array<{ cpuPercent: number; memPercent: number; at: number }>;
+  }>(
+    mode === "single" && found?.state === "running" ? api : null,
+    30_000,
+    false,
+    JSON.stringify({ connectionId, op: "stats", id: found?.name || found?.id }),
+  );
+  const checks = useServiceData<{
+    updates?: Array<{ containerId: string; updateAvailable: boolean; image?: string }>;
+  }>(
+    items.length ? api : null,
+    30_000,
+    false,
+    JSON.stringify({
+      connectionId,
+      op: "updates",
+      ids: [...new Set(items.map((item) => item.id))].sort(),
+    }),
+  );
+  const updates = Object.fromEntries(
+    (checks.data?.updates ?? []).map((row) => [
+      row.containerId,
+      { available: row.updateAvailable, image: row.image ?? "" },
+    ]),
+  );
+  const stats = measurements.data?.stats ?? null;
+  const history = measurements.data?.history ?? [];
+  const error = actionError || list.error || measurements.error || checks.error;
+  const loaded = Boolean(list.data || list.error);
+  const refresh = async () => {
+    setActionError(null);
+    await Promise.all([list.load(), measurements.load(), checks.load()]);
+  };
 
   async function runAction(action: "start" | "stop" | "restart", container: ContainerInfo) {
     setPending(true);
@@ -482,7 +440,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
       await dockerOp({ connectionId, op: "action", id: container.id, action });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "error");
+      setActionError(err instanceof Error ? err.message : "error");
     } finally {
       setPending(false);
     }
@@ -505,9 +463,9 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   }
 
   // Appends a streamed chunk to the held log text (capped, so an endless log stays bounded).
-  const appendLogs = useCallback((text: string) => {
+  const appendLogs = useCallback((text: string, replace: boolean) => {
     setLogsText((prev) => {
-      const next = (prev ?? "") + text;
+      const next = (replace ? "" : (prev ?? "")) + text;
       return next.length > 200_000 ? next.slice(-200_000) : next;
     });
   }, []);
@@ -561,6 +519,11 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     return (
       <div className="flex h-full flex-col gap-1 p-1">
         {caption}
+        {error && (
+          <p role="alert" className="px-1 text-error text-xs">
+            {error}
+          </p>
+        )}
         <div className="hh-links grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start gap-1 overflow-auto">
           {items.map((item) => (
             <GridTile
@@ -617,6 +580,11 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   return (
     <div className="flex h-full flex-col gap-2 p-2">
       {caption}
+      {error && (
+        <p role="alert" className="text-error text-xs">
+          {error}
+        </p>
+      )}
       <div className="flex items-start gap-2">
         {target.url ? (
           <a

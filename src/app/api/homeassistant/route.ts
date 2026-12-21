@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
+import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { connectionJson } from "@/lib/connection-http";
 import {
   entityDomain,
@@ -136,6 +137,21 @@ async function loadConnection(connectionId: string, userId: string) {
   return conn;
 }
 
+const stateReads = new Map<string, Promise<RawState[]>>();
+
+function readStates(conn: typeof integrationConnection.$inferSelect) {
+  const key = connectionCacheKey(conn);
+  const existing = stateReads.get(key);
+  if (existing) return existing;
+  const pending = connectionJson<RawState[]>(conn, "/api/states", "GET", 4 * 1024 * 1024);
+  stateReads.set(key, pending);
+  const clear = () => {
+    if (stateReads.get(key) === pending) stateReads.delete(key);
+  };
+  void pending.then(() => setTimeout(clear, 1000).unref(), clear);
+  return pending;
+}
+
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
@@ -155,7 +171,7 @@ export async function GET(request: Request) {
   if (!conn) return NextResponse.json(await apiErrorBody("CONNECTION_NOT_FOUND"), { status: 404 });
 
   try {
-    const states = await connectionJson<RawState[]>(conn, "/api/states", "GET", 4 * 1024 * 1024);
+    const states = await readStates(conn);
     const entities = (Array.isArray(states) ? states : [])
       .map(normalize)
       .filter((entity): entity is HaEntity => entity !== null)
@@ -212,6 +228,7 @@ export async function POST(request: Request) {
         ...sanitizeHaServiceData(parsed.data.data),
       }),
     );
+    stateReads.delete(connectionCacheKey(conn));
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(await apiErrorBody("UNAVAILABLE"), { status: 502 });

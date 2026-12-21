@@ -79,6 +79,17 @@ export async function GET(request: Request) {
       case "node":
         if (!node) return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
         return NextResponse.json({ status: await fetchNodeStatus(conn, node) });
+      case "guest-status":
+      case "snapshots": {
+        if (!node || !vmid)
+          return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });
+        if (kind === "snapshots") {
+          return NextResponse.json({
+            snapshots: await fetchGuestSnapshots(conn, guestKind, node, vmid),
+          });
+        }
+        return NextResponse.json({ status: await fetchGuestStatus(conn, guestKind, node, vmid) });
+      }
       case "guest": {
         if (!node || !vmid)
           return NextResponse.json(await apiErrorBody("VALIDATION"), { status: 400 });

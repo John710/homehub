@@ -1,9 +1,8 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Tooltip } from "@/components/tooltip";
+import { WidgetCaption, WidgetFreshness } from "@/widgets/widget-caption";
 
 export interface BirthdayItem {
   id: string;
@@ -45,30 +44,19 @@ export function BirthdayList({
   origin = "",
   icon,
   onRefresh,
+  stale = false,
 }: {
   items: BirthdayItem[];
   title?: string;
   /** The caption above the list: hidden when the owner turned it off. */
   showTitle?: boolean;
   origin?: string;
+  stale?: boolean;
   icon?: string;
   /** Re-reads the list (the caption's refresh button). */
   onRefresh?: () => Promise<void> | void;
 }) {
   const t = useTranslations();
-  const [busy, setBusy] = useState(false);
-  const refresh = async () => {
-    if (!onRefresh || busy) return;
-    setBusy(true);
-    try {
-      await onRefresh();
-    } catch {
-      // A refresh press stays quiet; the next load shows the real state.
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const dayLabel = (inDays: number) => {
     if (inDays <= 0) return t("birthdays.today");
     if (inDays === 1) return t("birthdays.tomorrow");
@@ -82,28 +70,14 @@ export function BirthdayList({
 
   return (
     <div className="flex h-full flex-col gap-1">
-      {showTitle && (title || icon) && (
-        <p className="group/caption flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
-          {icon && (
-            // biome-ignore lint/performance/noImgElement: our route serves the icon
-            <img src={icon} alt="" className="size-4 shrink-0" />
-          )}
-          <span className="min-w-0 flex-1 truncate">{title}</span>
-          {onRefresh && (
-            <Tooltip label={t("common.refresh")} className="shrink-0">
-              <button
-                type="button"
-                aria-label={t("common.refresh")}
-                className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
-                onClick={() => void refresh()}
-              >
-                <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
-              </button>
-            </Tooltip>
-          )}
-        </p>
-      )}
-      <ul className="hh-links flex flex-1 flex-col gap-0.5 overflow-auto">
+      <WidgetCaption
+        title={title ?? ""}
+        showTitle={showTitle && Boolean(title || icon)}
+        onRefresh={onRefresh}
+        icon={icon ? <img src={icon} alt="" className="size-4 shrink-0" /> : null}
+      />
+      <WidgetFreshness stale={stale} />
+      <ul className="hh-links flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto">
         {items.map((item) => {
           const href = abs(item.href);
           const content = (

@@ -16,13 +16,15 @@ import { WidgetCaption } from "@/widgets/widget-caption";
 interface ChecklistItem {
   text: string;
   done: boolean;
+  index: number;
 }
 
 function readItems(config: Record<string, unknown>): ChecklistItem[] {
   if (!Array.isArray(config.items)) return [];
   return config.items
     .map((item) => (item && typeof item === "object" ? (item as Record<string, unknown>) : {}))
-    .map((item) => ({
+    .map((item, index) => ({
+      index,
       text: typeof item.text === "string" ? item.text : "",
       done: item.done === true,
     }))
@@ -52,6 +54,8 @@ export function ChecklistWidget({
 
   async function toggle(index: number) {
     if (pending) return;
+    const item = items[index];
+    if (!item) return;
     const next = items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
     setItems(next);
     if (!id) return;
@@ -61,7 +65,9 @@ export function ChecklistWidget({
       const response = await fetch(`/api/widgets/${id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ config: { ...config, items: next } }),
+        body: JSON.stringify({
+          checklistItem: { index: item.index, text: item.text, done: !item.done },
+        }),
       });
       if (!response.ok) throw new Error("Checklist save failed");
       const data = (await response.json()) as { widget: { config: Record<string, unknown> } };

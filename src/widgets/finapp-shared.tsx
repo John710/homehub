@@ -19,7 +19,6 @@ import {
   FileText,
   PiggyBank,
   Plus,
-  RefreshCw,
   Scale,
   Tag,
   Wallet,
@@ -30,7 +29,6 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
-  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -38,6 +36,8 @@ import {
 } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { matchServiceIcon } from "@/lib/service-icons";
+import { readProxyJson, useServiceData } from "@/lib/use-service-data";
+import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 export interface FinappSummary {
@@ -105,33 +105,18 @@ export async function throughProxy<T>(
 
 /** The finapp summary for a connection, refreshed every five minutes. */
 export function useFinappSummary(connectionId: string) {
-  const [data, setData] = useState<FinappSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    if (!connectionId) {
-      setData(null);
-      return;
-    }
-    try {
-      const answer = await throughProxy<FinappSummary>(
-        connectionId,
-        "/api/v1/integrations/summary",
-      );
-      setData(answer);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId]);
-
-  useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
-
-  return { data, error, load };
+  const request = JSON.stringify({
+    connectionId,
+    path: "/api/v1/integrations/summary",
+    method: "GET",
+  });
+  return useServiceData<FinappSummary>(
+    connectionId ? "/api/proxy" : null,
+    POLL_MS,
+    false,
+    request,
+    readProxyJson,
+  );
 }
 
 /** The widget header, as in the familee widget: the mark and the caption in small uppercase. */
@@ -142,42 +127,19 @@ export function BrandHeader({
   title: string;
   onRefresh?: () => Promise<void> | void;
 }) {
-  const t = useTranslations();
   const icon = matchServiceIcon("finapp");
-  const [busy, setBusy] = useState(false);
-  const refresh = async () => {
-    if (!onRefresh || busy) return;
-    setBusy(true);
-    try {
-      await onRefresh();
-    } catch {
-      // The widget's own error state says what failed; a refresh press stays quiet.
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
-    <p className="group/caption flex items-center gap-1.5 px-1 font-medium text-base-content/60 text-xs uppercase tracking-wide">
-      {icon ? (
-        // biome-ignore lint/performance/noImgElement: our own route serves the icon
-        <img src={icon} alt="" className="size-4 shrink-0" />
-      ) : (
-        <Wallet className="size-4 shrink-0" />
-      )}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-      {onRefresh && (
-        <Tooltip label={t("common.refresh")} className="shrink-0">
-          <button
-            type="button"
-            aria-label={t("common.refresh")}
-            className="widget-no-drag pointer-events-none flex size-5 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-base-200 focus-visible:pointer-events-auto focus-visible:opacity-100"
-            onClick={() => void refresh()}
-          >
-            <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
-          </button>
-        </Tooltip>
-      )}
-    </p>
+    <WidgetCaption
+      title={title}
+      onRefresh={onRefresh}
+      icon={
+        icon ? (
+          <img src={icon} alt="" className="size-4 shrink-0" />
+        ) : (
+          <Wallet className="size-4 shrink-0" />
+        )
+      }
+    />
   );
 }
 

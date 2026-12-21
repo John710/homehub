@@ -335,12 +335,13 @@ export function ContainerLogs({
   /** The live-tail endpoint: when set, follow streams instead of polling. */
   streamUrl?: string;
   /** Appends a streamed chunk to the log text the parent holds. */
-  onAppend?: (text: string) => void;
+  onAppend?: (text: string, replace: boolean) => void;
 }) {
   const t = useTranslations();
   const [query, setQuery] = useState("");
   const [wrap, setWrap] = useState(true);
   const [follow, setFollow] = useState(true);
+  const [reconnecting, setReconnecting] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const lines = useMemo(() => logs.split("\n"), [logs]);
@@ -371,22 +372,40 @@ export function ContainerLogs({
   useEffect(() => {
     if (!follow || !streamUrl || !onAppend) return;
     const controller = new AbortController();
-    void (async () => {
+    let retry: number | undefined;
+    let delay = 1000;
+    async function connect() {
       try {
-        const res = await fetch(streamUrl, { signal: controller.signal });
-        if (!res.ok || !res.body) return;
+        const res = await fetch(streamUrl as string, { signal: controller.signal });
+        if (!res.ok || !res.body) throw new Error();
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
+        let first = true;
+        setReconnecting(false);
         for (;;) {
           const { done, value } = await reader.read();
+          const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+          if (text && !controller.signal.aborted) {
+            onAppend?.(text, first);
+            first = false;
+            delay = 1000;
+          }
           if (done) break;
-          if (value) onAppend(decoder.decode(value, { stream: true }));
         }
       } catch {
-        // Aborted (follow off, dialog closed) or the stream ended — reconnecting is the toggle's job.
+        // Retry transient Docker/proxy failures until the viewer is closed.
       }
-    })();
-    return () => controller.abort();
+      if (!controller.signal.aborted) {
+        setReconnecting(true);
+        retry = window.setTimeout(() => void connect(), delay);
+        delay = Math.min(delay * 2, 30_000);
+      }
+    }
+    void connect();
+    return () => {
+      controller.abort();
+      window.clearTimeout(retry);
+    };
   }, [follow, streamUrl, onAppend]);
 
   const download = () => {
@@ -434,6 +453,11 @@ export function ContainerLogs({
         </button>
       </div>
 
+      {follow && reconnecting && (
+        <p role="status" className="text-warning text-xs">
+          {t("container.logsReconnecting")}
+        </p>
+      )}
       <div
         ref={scrollRef}
         className="max-h-[55vh] min-h-40 overflow-auto rounded-box bg-neutral px-1 py-2 font-mono text-xs text-neutral-content"

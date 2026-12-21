@@ -7,15 +7,17 @@
  */
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { ConnectionOption } from "@/components/grid/grid-board";
 import { HostIcon } from "@/components/host-icon";
 import { Tooltip } from "@/components/tooltip";
 import { formatBytes } from "@/lib/format";
 import { isHostType } from "@/lib/infra";
+import { useServiceData } from "@/lib/use-service-data";
 import { SYSTEM_METRICS, type SystemMetric } from "@/lib/widgets";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
+import { UsageBar } from "@/widgets/widget-frame";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 interface DiskUsage {
@@ -59,12 +61,6 @@ interface SystemPoint {
   at: number;
 }
 
-interface HostData {
-  stats: SystemStats | null;
-  history: SystemPoint[];
-  error: string | null;
-}
-
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 
 function formatUptime(seconds: number, t: Translator): string {
@@ -100,14 +96,7 @@ function Stat({
       </span>
       <span className="truncate font-medium text-sm tabular-nums">{value}</span>
       {sub && <span className="truncate text-base-content/50 text-[10px]">{sub}</span>}
-      {ratio !== undefined && (
-        <span className="mt-1 h-1 w-full overflow-hidden rounded-full bg-base-300">
-          <span
-            className={`block h-full ${ratio >= 90 ? "bg-error" : ratio >= 70 ? "bg-warning" : "bg-success"}`}
-            style={{ width: `${Math.min(100, ratio)}%` }}
-          />
-        </span>
-      )}
+      {ratio !== undefined && <UsageBar percent={ratio} />}
     </div>
   );
 }
@@ -133,7 +122,6 @@ export function SystemWidget({
     if (list.length > 0) return list;
     return [typeof config.connectionId === "string" ? config.connectionId : ""];
   }, [config.connectionIds, config.connectionId]);
-  const hostsKey = hosts.join(",");
 
   // Older widgets have no metrics field: they show everything.
   const chosen = new Set<SystemMetric>(
@@ -144,43 +132,8 @@ export function SystemWidget({
   );
   const show = (metric: SystemMetric) => chosen.has(metric);
 
-  const [byHost, setByHost] = useState<Record<string, HostData>>({});
-
-  const load = useCallback(async () => {
-    const ids = hostsKey === "" ? [""] : hostsKey.split(",");
-    const entries = await Promise.all(
-      ids.map(async (connectionId): Promise<[string, HostData]> => {
-        try {
-          const query = connectionId ? `?connectionId=${encodeURIComponent(connectionId)}` : "";
-          const res = await fetch(`/api/system${query}`);
-          const data = (await res.json()) as SystemStats & {
-            history?: SystemPoint[];
-            error?: string;
-          };
-          if (!res.ok)
-            return [connectionId, { stats: null, history: [], error: data.error ?? "error" }];
-          const { history, ...stats } = data;
-          return [
-            connectionId,
-            { stats, history: Array.isArray(history) ? history : [], error: null },
-          ];
-        } catch {
-          return [connectionId, { stats: null, history: [], error: "error" }];
-        }
-      }),
-    );
-    setByHost((prev) => {
-      const next = { ...prev };
-      for (const [id, entry] of entries) next[id] = entry;
-      return next;
-    });
-  }, [hostsKey]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), 3000);
-    return () => window.clearInterval(id);
-  }, [load]);
+  const [refresh, setRefresh] = useState(0);
+  const load = () => setRefresh((value) => value + 1);
 
   const hostOption = (connectionId: string) =>
     connectionId ? connections.find((item) => item.id === connectionId) : undefined;
@@ -204,10 +157,12 @@ export function SystemWidget({
     );
   };
 
-  const renderHost = (connectionId: string): ReactNode => {
-    const data = byHost[connectionId];
-    if (!data?.stats) {
-      if (data?.error) {
+  const renderHost = (
+    data: (SystemStats & { history?: SystemPoint[] }) | null,
+    error: string | null,
+  ): ReactNode => {
+    if (!data) {
+      if (error) {
         return (
           <div className="flex flex-1 items-center justify-center p-2 text-center text-base-content/60 text-sm">
             {t("system.unreachable")}
@@ -217,11 +172,11 @@ export function SystemWidget({
       return <WidgetSkeleton rows={2} />;
     }
 
-    const stats = data.stats;
-    const history = data.history;
+    const stats = data;
+    const history = data.history ?? [];
     const disks = Array.isArray(stats.disks) ? stats.disks : [];
     const diskSeries = (mount: string) =>
-      history.map((point) => point.disks.find((disk) => disk.mount === mount)?.percent ?? 0);
+      history.map((point) => point.disks.find((disk) => disk.mount === mount)?.percent ?? null);
 
     const numbers: ReactNode[] = [];
     if (show("cpu")) {
@@ -369,6 +324,11 @@ export function SystemWidget({
 
     return (
       <>
+        {error && (
+          <p role="status" className="text-warning text-xs">
+            {t("common.staleData")}
+          </p>
+        )}
         {resources === "charts" ? (
           <div className="flex flex-col gap-1">{charts}</div>
         ) : (
@@ -395,7 +355,7 @@ export function SystemWidget({
           showTitle={showTitle}
           onRefresh={load}
         />
-        {renderHost(only)}
+        <SystemHost connectionId={only} refresh={refresh} render={renderHost} />
       </div>
     );
   }
@@ -414,9 +374,34 @@ export function SystemWidget({
             {hostIcon(connectionId)}
             <span className="truncate">{hostName(connectionId)}</span>
           </p>
-          {renderHost(connectionId)}
+          <SystemHost connectionId={connectionId} refresh={refresh} render={renderHost} />
         </div>
       ))}
     </div>
   );
+}
+
+function SystemHost({
+  connectionId,
+  refresh,
+  render,
+}: {
+  connectionId: string;
+  refresh: number;
+  render: (
+    data: (SystemStats & { history?: SystemPoint[] }) | null,
+    error: string | null,
+  ) => ReactNode;
+}) {
+  const url = connectionId
+    ? `/api/system?connectionId=${encodeURIComponent(connectionId)}`
+    : "/api/system";
+  const { data, error, load } = useServiceData<SystemStats & { history?: SystemPoint[] }>(
+    url,
+    5000,
+  );
+  useEffect(() => {
+    if (refresh) void load();
+  }, [refresh, load]);
+  return render(data, error);
 }

@@ -39,8 +39,9 @@ import {
   Zap,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { readServiceResponse, useServiceData } from "@/lib/use-service-data";
 import {
   boolAttr,
   callHaService,
@@ -58,6 +59,7 @@ import {
   useHaEntities,
 } from "@/widgets/homeassistant-shared";
 import { Sparkline } from "@/widgets/sparkline";
+import { WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 type Translator = ReturnType<typeof useTranslations>;
@@ -246,26 +248,31 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
   const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
   const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
   const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const entity = entities[0] ?? null;
 
   const call = useCallback(
     async (service: string, data?: Record<string, string | number | boolean>) => {
-      if (!connectionId || !entityId) return;
+      if (!connectionId || !entityId || error || inFlight.current) return;
+      inFlight.current = true;
       setPending(true);
+      setActionError(null);
       try {
         await callHaService(connectionId, entityId, service, data);
         await load();
-      } catch {
-        // The next poll shows the real state.
+      } catch (reason) {
+        setActionError(reason instanceof Error ? reason.message : String(reason));
       } finally {
+        inFlight.current = false;
         setPending(false);
       }
     },
-    [connectionId, entityId, load],
+    [connectionId, entityId, error, load],
   );
 
   if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
-  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (error && entities.length === 0) return <Centered>{t("homeassistant.unreachable")}</Centered>;
   if (!entity) {
     if (loading) {
       return (
@@ -286,7 +293,7 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
 
   const unavailable = isUnavailable(entity);
   const on = isOnState(entity.state);
-  const disabled = unavailable || pending;
+  const disabled = unavailable || pending || Boolean(error);
 
   const bigButton = (icon: ReactNode, service: string, active: boolean, label: string) => (
     <Tooltip label={label}>
@@ -736,6 +743,12 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
         showTitle={showTitle}
         onRefresh={load}
       />
+      <WidgetFreshness stale={Boolean(error)} />
+      {actionError && (
+        <p role="alert" className="px-1 text-error text-xs">
+          {actionError}
+        </p>
+      )}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto">
         <Tooltip label={entity.entityId}>
           <span className="max-w-full truncate text-base-content/60 text-sm">{entity.name}</span>
@@ -763,36 +776,16 @@ export function HaSensorWidget({ config }: { config: Record<string, unknown> }) 
   const locale = useLocale();
   const { connectionId, title, showTitle, entity: entityId, resources } = useWidgetConfig(config);
   const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
-  const [history, setHistory] = useState<number[]>([]);
   const entity = entities[0] ?? null;
-
-  useEffect(() => {
-    if (resources !== "charts" || !connectionId || !entityId) {
-      setHistory([]);
-      return;
-    }
-    let active = true;
-    const loadHistory = async () => {
-      try {
-        const res = await fetch(
-          `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}`,
-        );
-        const data = (await res.json()) as { points?: Array<{ value: number }> };
-        if (active) setHistory(res.ok ? (data.points ?? []).map((point) => point.value) : []);
-      } catch {
-        if (active) setHistory([]);
-      }
-    };
-    void loadHistory();
-    const timer = window.setInterval(() => void loadHistory(), 5 * 60_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [resources, connectionId, entityId]);
+  const historyUrl =
+    resources === "charts" && connectionId && entityId
+      ? `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entityId)}`
+      : null;
+  const trend = useServiceData<{ points?: Array<{ value: number }> }>(historyUrl, 5 * 60_000);
+  const history = (trend.data?.points ?? []).map((point) => point.value);
 
   if (!connectionId || !entityId) return <Centered>{t("homeassistant.empty")}</Centered>;
-  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (error && entities.length === 0) return <Centered>{t("homeassistant.unreachable")}</Centered>;
   if (!entity) {
     if (loading) {
       return (
@@ -907,48 +900,35 @@ function groupSections(entities: HaEntity[], t: Translator): EntitySection[] {
 }
 
 /** The batched histories of the numeric sensors among `entities`, refreshed every five minutes. */
+type HaSeries = Record<string, Array<{ value: number }>>;
+
+async function readHaSeries(url: string, signal: AbortSignal): Promise<HaSeries> {
+  const params = new URLSearchParams(url.split("?")[1]);
+  const ids = (params.get("ids") ?? "").split(",");
+  const series: HaSeries = {};
+  for (let offset = 0; offset < ids.length; offset += 16) {
+    params.set("ids", ids.slice(offset, offset + 16).join(","));
+    const data = (await readServiceResponse(`/api/homeassistant/history?${params}`, signal)) as {
+      series?: HaSeries;
+    };
+    Object.assign(series, data.series);
+  }
+  return series;
+}
+
 function useHaSeries(connectionId: string, entities: HaEntity[], enabled: boolean) {
-  const [series, setSeries] = useState<Record<string, number[]>>({});
-  const sensorIds = entities
+  const ids = entities
     .filter((entity) => entity.domain === "sensor")
     .map((entity) => entity.entityId)
-    .join(",");
-
-  useEffect(() => {
-    if (!enabled || !connectionId || !sensorIds) {
-      setSeries({});
-      return;
-    }
-    let active = true;
-    const loadSeries = async () => {
-      try {
-        const next: Record<string, number[]> = {};
-        const ids = sensorIds.split(",");
-        for (let offset = 0; offset < ids.length; offset += 16) {
-          const res = await fetch(
-            `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids.slice(offset, offset + 16).join(","))}`,
-          );
-          if (!res.ok) throw new Error("History request failed");
-          const data = (await res.json()) as { series?: Record<string, Array<{ value: number }>> };
-          if (!active) return;
-          for (const [id, points] of Object.entries(data.series ?? {})) {
-            next[id] = points.map((point) => point.value);
-          }
-        }
-        setSeries(next);
-      } catch {
-        if (active) setSeries({});
-      }
-    };
-    void loadSeries();
-    const timer = window.setInterval(() => void loadSeries(), 5 * 60_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [enabled, connectionId, sensorIds]);
-
-  return series;
+    .sort();
+  const url =
+    enabled && connectionId && ids.length
+      ? `/api/homeassistant/history?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids.join(","))}`
+      : null;
+  const { data } = useServiceData(url, 5 * 60_000, false, undefined, readHaSeries);
+  return Object.fromEntries(
+    Object.entries(data ?? {}).map(([id, points]) => [id, points.map((point) => point.value)]),
+  );
 }
 
 // ── Several entities as rows ───────────────────────────────────────────────────────────────────
@@ -967,27 +947,33 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
   } = useWidgetConfig(config);
   const ids = configEntities.join(",");
   const { entities, error, loading, load } = useHaEntities(connectionId, ids);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const pendingRef = useRef(new Set<string>());
+  const [actionError, setActionError] = useState<string | null>(null);
   const series = useHaSeries(connectionId, entities, resources === "charts");
 
   const call = useCallback(
     async (entity: HaEntity, service: string, data?: Record<string, string | number | boolean>) => {
-      setPending(entity.entityId);
+      if (error || pendingRef.current.has(entity.entityId)) return;
+      pendingRef.current.add(entity.entityId);
+      setPending(new Set(pendingRef.current));
+      setActionError(null);
       try {
         await callHaService(connectionId, entity.entityId, service, data);
         await load();
-      } catch {
-        // The next poll shows the real state.
+      } catch (reason) {
+        setActionError(reason instanceof Error ? reason.message : String(reason));
       } finally {
-        setPending(null);
+        pendingRef.current.delete(entity.entityId);
+        setPending(new Set(pendingRef.current));
       }
     },
-    [connectionId, load],
+    [connectionId, error, load],
   );
 
   if (!connectionId || configEntities.length === 0)
     return <Centered>{t("homeassistant.empty")}</Centered>;
-  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (error && entities.length === 0) return <Centered>{t("homeassistant.unreachable")}</Centered>;
   if (loading && entities.length === 0) {
     return (
       <div className="flex h-full flex-col gap-1">
@@ -1005,7 +991,7 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
 
   const rowControl = (entity: HaEntity): ReactNode => {
     const unavailable = isUnavailable(entity);
-    const busy = unavailable || pending === entity.entityId;
+    const busy = unavailable || Boolean(error) || pending.has(entity.entityId);
     const on = isOnState(entity.state);
 
     if (isToggleDomain(entity.domain)) {
@@ -1167,6 +1153,12 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
         showTitle={showTitle}
         onRefresh={load}
       />
+      <WidgetFreshness stale={Boolean(error)} />
+      {actionError && (
+        <p role="alert" className="px-1 text-error text-xs">
+          {actionError}
+        </p>
+      )}
       <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
         {groupByDomain ? (
           groupSections(entities, t).map((section) => (
@@ -1228,35 +1220,43 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
   } = useWidgetConfig(config);
   const ids = configEntities.join(",");
   const { entities, error, loading, load } = useHaEntities(connectionId, ids);
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const pendingRef = useRef(new Set<string>());
+  const [actionError, setActionError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const [failedCameras, setFailedCameras] = useState<Record<string, boolean>>({});
+  const [failedCameras, setFailedCameras] = useState<Record<string, number>>({});
   const series = useHaSeries(connectionId, entities, resources === "charts");
 
   // Camera snapshots refresh on the same half-minute cadence as the camera widget.
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((value) => value + 1), 30_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setTick((value) => value + 1);
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
   const call = useCallback(
     async (entity: HaEntity, service: string) => {
-      setPending(entity.entityId);
+      if (error || pendingRef.current.has(entity.entityId)) return;
+      pendingRef.current.add(entity.entityId);
+      setPending(new Set(pendingRef.current));
+      setActionError(null);
       try {
         await callHaService(connectionId, entity.entityId, service);
         await load();
-      } catch {
-        // The next poll shows the real state.
+      } catch (reason) {
+        setActionError(reason instanceof Error ? reason.message : String(reason));
       } finally {
-        setPending(null);
+        pendingRef.current.delete(entity.entityId);
+        setPending(new Set(pendingRef.current));
       }
     },
-    [connectionId, load],
+    [connectionId, error, load],
   );
 
   if (!connectionId || configEntities.length === 0)
     return <Centered>{t("homeassistant.empty")}</Centered>;
-  if (error) return <Centered>{t("homeassistant.unreachable")}</Centered>;
+  if (error && entities.length === 0) return <Centered>{t("homeassistant.unreachable")}</Centered>;
   if (loading && entities.length === 0) {
     return (
       <div className="flex h-full flex-col gap-1">
@@ -1295,7 +1295,7 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
     const unavailable = isUnavailable(entity);
     const service = pressService(entity);
     const points = series[entity.entityId] ?? [];
-    const isCamera = entity.domain === "camera" && !failedCameras[entity.entityId];
+    const isCamera = entity.domain === "camera" && failedCameras[entity.entityId] !== tick;
     const tileClass = `widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center ${tint.tile} ${service && !tint.tile ? "hover:bg-base-200" : ""} ${service ? "cursor-pointer" : ""}`;
     const inner = (
       <>
@@ -1308,7 +1308,7 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
             src={`/api/homeassistant/camera?connectionId=${encodeURIComponent(connectionId)}&entityId=${encodeURIComponent(entity.entityId)}&t=${tick}`}
             alt={entity.name}
             className="h-12 w-full rounded-field object-cover"
-            onError={() => setFailedCameras((prev) => ({ ...prev, [entity.entityId]: true }))}
+            onError={() => setFailedCameras((prev) => ({ ...prev, [entity.entityId]: tick }))}
           />
         ) : (
           <DomainIcon entity={entity} className={`size-7 shrink-0 ${tint.icon}`} />
@@ -1324,7 +1324,7 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
         key={entity.entityId}
         type="button"
         className={tileClass}
-        disabled={unavailable || pending === entity.entityId}
+        disabled={unavailable || Boolean(error) || pending.has(entity.entityId)}
         onClick={() => void call(entity, service)}
       >
         {inner}
@@ -1347,8 +1347,17 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
       <HaCaption
         title={title || t("widgetType.homeassistant-icons")}
         showTitle={showTitle}
-        onRefresh={load}
+        onRefresh={() => {
+          setTick((value) => value + 1);
+          return load();
+        }}
       />
+      <WidgetFreshness stale={Boolean(error)} />
+      {actionError && (
+        <p role="alert" className="px-1 text-error text-xs">
+          {actionError}
+        </p>
+      )}
       <div className="hh-links flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-1">
         {groupByDomain
           ? groupSections(entities, t).map((section) => (
@@ -1372,12 +1381,13 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
   const t = useTranslations();
   const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
   const [tick, setTick] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
 
   useEffect(() => {
     if (!connectionId || !entityId) return;
-    setFailed(false);
-    const timer = window.setInterval(() => setTick((value) => value + 1), 30_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setTick((value) => value + 1);
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, [connectionId, entityId]);
 
@@ -1392,7 +1402,7 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
         showTitle={showTitle}
         onRefresh={() => setTick((value) => value + 1)}
       />
-      {failed ? (
+      {failedSource === src ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-box bg-base-200/60 p-3 text-center">
           <Camera className="size-8 text-base-content/40" />
           <span className="text-base-content/60 text-sm">{t("homeassistant.cameraError")}</span>
@@ -1403,8 +1413,7 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
           src={src}
           alt={entityId}
           className="min-h-0 w-full flex-1 rounded-box border border-base-300 object-cover"
-          onError={() => setFailed(true)}
-          onLoad={() => setFailed(false)}
+          onError={() => setFailedSource(src)}
         />
       )}
     </div>

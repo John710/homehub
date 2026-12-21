@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Share widget reads and recover from stale data, camera failures, and interrupted log streams.
+
 - Show the server for the selected Speedtest Tracker measurement in the chart tooltip.
 
 - Float the Anchor note edit and finish buttons over the widget so they take no space in its layout.

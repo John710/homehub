@@ -44,6 +44,7 @@ The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migrati
   set up at `/setup`, everybody else joins through an invite link.
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints (1/6/12); pages switch from the top bar.
+- Widgets share concurrent reads of the same endpoint and pause periodic polling in background tabs. A failed refresh can leave the last successful data visible with an update warning.
 - Widgets: link, Anchor notes (create, or edit and finish with floating controls and a fixed formatting toolbar),
   clock, status (checks · service · response), container (Docker),
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (control a device,

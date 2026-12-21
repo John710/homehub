@@ -14,9 +14,9 @@
 
 import { Clock as ClockIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
-import { cityFromZone, validTimeZone, zonedTime } from "@/lib/time";
+import { cityFromZone, validTimeZone } from "@/lib/time";
 import { WidgetCaption } from "@/widgets/widget-caption";
 
 type ClockFace = "minimal" | "classic" | "sport" | "military" | "casio";
@@ -370,7 +370,8 @@ function DialFace({
 export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
-  const tz = validTimeZone(typeof config.tz === "string" ? config.tz : undefined);
+  const zone = typeof config.tz === "string" ? config.tz : undefined;
+  const tz = useMemo(() => validTimeZone(zone), [zone]);
   const hour12 = config.format === "12";
   const view = config.view === "analog" ? "analog" : "digital";
   const face: ClockFace =
@@ -396,11 +397,49 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
       showTitle={showTitle}
     />
   );
+  const formats = useMemo(
+    () => ({
+      analog: new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+        timeZone: tz,
+      }),
+      tooltip: new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "medium",
+        timeZone: tz,
+      }),
+      weekday: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: tz }),
+      shortDate: new Intl.DateTimeFormat(locale, {
+        day: "2-digit",
+        month: "2-digit",
+        timeZone: tz,
+      }),
+      date: new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        day: "2-digit",
+        month: "long",
+        timeZone: tz,
+      }),
+      time: new Intl.DateTimeFormat(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12,
+        timeZone: tz,
+      }),
+    }),
+    [locale, tz, hour12],
+  );
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
     setNow(new Date());
-    const id = window.setInterval(() => setNow(new Date()), 1000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNow(new Date());
+    }, 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -409,14 +448,14 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
   }
 
   // Hover tooltip: date and time with seconds in the selected zone.
-  const tooltip = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    timeZone: tz,
-  }).format(now);
+  const tooltip = formats.tooltip.format(now);
 
   if (view === "analog") {
-    const { hour, minute, second } = zonedTime(now, tz);
+    const parts = formats.analog.formatToParts(now);
+    const get = (type: string) => Number(parts.find((entry) => entry.type === type)?.value ?? 0);
+    const hour = get("hour");
+    const minute = get("minute");
+    const second = get("second");
     const secondFloat = second + now.getMilliseconds() / 1000;
     const angles: HandAngles = {
       second: secondFloat * 6,
@@ -429,19 +468,10 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     if (face === "casio") {
       const displayHour = hour12 ? ((hour + 11) % 12) + 1 : hour;
       const pad = (value: number) => String(value).padStart(2, "0");
-      const weekday = new Intl.DateTimeFormat(locale, {
-        weekday: "short",
-        timeZone: tz,
-      }).format(now);
-      const dayDate = new Intl.DateTimeFormat(locale, {
-        day: "2-digit",
-        month: "2-digit",
-        timeZone: tz,
-      }).format(now);
+      const weekday = formats.weekday.format(now);
+      const dayDate = formats.shortDate.format(now);
       const dayPeriod = hour12
-        ? (new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: true, timeZone: tz })
-            .formatToParts(now)
-            .find((entry) => entry.type === "dayPeriod")?.value ?? "")
+        ? (formats.time.formatToParts(now).find((entry) => entry.type === "dayPeriod")?.value ?? "")
         : "";
       return (
         <div className="flex h-full flex-col">
@@ -502,20 +532,9 @@ export function ClockWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  const parts = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12,
-    timeZone: tz,
-  }).formatToParts(now);
+  const parts = formats.time.formatToParts(now);
   const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? "";
-  const date = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "2-digit",
-    month: "long",
-    timeZone: tz,
-  }).format(now);
+  const date = formats.date.format(now);
 
   return (
     <div className="flex h-full flex-col">

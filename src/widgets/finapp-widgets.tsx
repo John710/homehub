@@ -61,6 +61,11 @@ function FinappBlockWidget({
   return (
     <div className="flex h-full flex-col gap-2.5 overflow-auto p-2">
       {showTitle && <BrandHeader title={title || t(`finapp.${metric}`)} onRefresh={load} />}
+      {error && (
+        <p role="status" className="text-warning text-xs">
+          {t("common.staleData")}
+        </p>
+      )}
       {metric === "balance" && <BalanceBlock data={data} money={money} showLabel={false} />}
       {metric === "accounts" && <AccountsBlock data={data} heading={false} />}
       {metric === "month" && <MonthBlock data={data} money={money} heading={false} />}

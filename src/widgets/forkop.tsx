@@ -10,8 +10,9 @@
 
 import { Shuffle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
@@ -54,8 +55,12 @@ export function ForkopWidget({ config }: { config: Record<string, unknown> }) {
     typeof config.title === "string" && config.title ? config.title : t("widgetType.forkop");
   const showTitle = config.showTitle !== false;
 
-  const [state, setState] = useState<ForkopState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const url = connectionId
+    ? `/api/forkop?connectionId=${encodeURIComponent(connectionId)}&port=${clashPort}&group=${encodeURIComponent(group)}`
+    : null;
+  const { data: state, error: loadError, load } = useServiceData<ForkopState>(url, POLL_MS);
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError || loadError;
   const [switching, setSwitching] = useState<string | null>(null);
 
   const labelOf = useCallback(
@@ -63,27 +68,6 @@ export function ForkopWidget({ config }: { config: Record<string, unknown> }) {
       /urltest/i.test(name) ? translate("forkop.fastest") : name,
     [],
   );
-
-  const load = useCallback(async () => {
-    if (!connectionId) return;
-    try {
-      const res = await fetch(
-        `/api/forkop?connectionId=${encodeURIComponent(connectionId)}&port=${clashPort}&group=${encodeURIComponent(group)}`,
-      );
-      const data = (await res.json()) as ForkopState & { message?: string };
-      if (!res.ok) throw new Error(data.message ?? "error");
-      setState(data);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }, [connectionId, clashPort, group]);
-
-  useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [load]);
 
   async function switchTo(option: ForkopOption) {
     if (option.current || switching) return;
