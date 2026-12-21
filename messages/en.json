@@ -1020,6 +1020,13 @@
     "noConnection": "Add a Proxmox connection under Settings → Connections.",
     "addConnectionHint": "No Proxmox connection yet — add one in the connection settings.",
     "empty": "The cluster returned no nodes or guests.",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "running": "Running",
+      "stopped": "Stopped",
+      "unknown": "Unknown"
+    },
     "guestsCount": "{count, plural, one {# guest} other {# guests}}",
     "showGuests": "Show guests under their nodes",
     "pickNode": "Pick a node in the widget settings.",

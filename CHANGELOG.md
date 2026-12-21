@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Show the actual online status of Proxmox nodes and align guest CPU and memory metrics in a compact table.
+
 - Connect the shared notification settings to owner-scoped Web Push and Shoutrrr delivery.
 
 - Use the shared checker for the root message catalogues.

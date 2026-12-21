@@ -49,8 +49,9 @@ The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migrati
   a sensor, a list or tiles of devices, a camera snapshot),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
   debts, upcoming payments — combined, and each block as its own widget), proxmox (cluster
-  overview, node and guest cards with power actions, storages, tasks, backups, cluster
-  info, RRD charts, replication, HA, node network), openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
+  overview with node status and a guest CPU and memory table, node and guest cards with power actions,
+  storages, tasks, backups, cluster info, RRD charts, replication, HA, node network),
+  openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), traefik
   (routers and services), crowdsec (current decisions), databasus and zerobyte (backups),
   speedtest (a Speedtest Tracker connection: latest measurements, history chart and

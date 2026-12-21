@@ -4,75 +4,90 @@
  * HomeHub — the "Proxmox" widget: the cluster's nodes with their guests under them.
  *
  * Data comes from /api/proxmox (the token stays server-side); the widget polls every
- * thirty seconds. A node or guest dot is green while it runs, red otherwise, with a
- * compact CPU/memory bar per guest where the cluster reports it.
+ * thirty seconds. Node status and the guests’ CPU and memory usage appear in grouped tables.
  */
 
 import { Server } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import type { ProxmoxResource } from "@/lib/proxmox";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
-interface ProxmoxResource {
-  kind: string;
-  id: string;
-  name: string;
-  node: string;
-  status: string;
-  cpu: number | null;
-  mem: number | null;
-  maxmem: number | null;
-  disk: number | null;
-  maxdisk: number | null;
-  uptime: number | null;
-}
-
 const POLL_MS = 30_000;
 
-function StatusDot({ running }: { running: boolean }) {
+function StatusDot({ status, showLabel = false }: { status: string; showLabel?: boolean }) {
+  const t = useTranslations("proxmox.status");
+  const state =
+    status === "online" || status === "offline" || status === "running" || status === "stopped"
+      ? status
+      : "unknown";
+  const color =
+    state === "online" || state === "running"
+      ? "bg-success"
+      : state === "offline"
+        ? "bg-error"
+        : "bg-base-content/40";
   return (
-    <span
-      className={`size-2 shrink-0 rounded-full ${running ? "bg-success" : "bg-error"}`}
-      aria-hidden
-    />
+    <span className="inline-flex shrink-0 items-center gap-1.5">
+      <span className={`size-2 rounded-full ${color}`} aria-hidden />
+      <span className={showLabel ? "text-xs" : "sr-only"}>{t(state)}</span>
+    </span>
   );
 }
 
-function GuestRow({ guest }: { guest: ProxmoxResource }) {
-  const memPercent =
-    guest.mem !== null && guest.maxmem !== null && guest.maxmem > 0
-      ? Math.round((guest.mem / guest.maxmem) * 100)
-      : null;
+function GuestList({ guests }: { guests: ProxmoxResource[] }) {
+  const t = useTranslations("proxmox");
   return (
-    <li className="py-0.5">
-      <div className="flex items-center gap-2">
-        <StatusDot running={guest.status === "running"} />
-        <span className="min-w-0 flex-1 truncate text-sm">{guest.name}</span>
-        {guest.cpu !== null && (
-          <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-            CPU{" "}
-            <span className="font-medium text-base-content">{Math.round(guest.cpu * 100)}%</span>
-          </span>
-        )}
-      </div>
-      {memPercent !== null && (
-        <div className="flex items-center gap-1.5 pt-0.5 pl-4">
-          <span className="shrink-0 text-[9px] text-base-content/45 uppercase tracking-wide">
-            MEM
-          </span>
-          <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-base-300">
-            <span
-              className={`block h-full ${memPercent >= 90 ? "bg-error" : memPercent >= 70 ? "bg-warning" : "bg-success"}`}
-              style={{ width: `${Math.min(100, memPercent)}%` }}
-            />
-          </span>
-          <span className="shrink-0 text-[11px] text-base-content/60 tabular-nums">
-            {memPercent}%
-          </span>
-        </div>
-      )}
-    </li>
+    <table className="w-full table-fixed text-left">
+      <thead className="border-base-300 border-b text-base-content/60 text-xs">
+        <tr>
+          <th scope="col" className="px-2.5 py-1 font-medium">
+            {t("guest")}
+          </th>
+          <th scope="col" className="w-12 py-1 text-right font-medium">
+            {t("rrdCpu")}
+          </th>
+          <th scope="col" className="w-24 px-2.5 py-1 text-right font-medium">
+            {t("rrdMem")}
+          </th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-base-300/70">
+        {guests.map((guest) => {
+          const memory =
+            guest.mem !== null && guest.maxmem !== null && guest.maxmem > 0
+              ? Math.round((guest.mem / guest.maxmem) * 100)
+              : null;
+          return (
+            <tr key={guest.id || guest.name}>
+              <th scope="row" className="px-2.5 py-1.5 text-sm font-medium">
+                <span className="flex items-center gap-2">
+                  <StatusDot status={guest.status} />
+                  <span className="truncate">{guest.name}</span>
+                </span>
+              </th>
+              <td className="py-1.5 text-right text-xs tabular-nums">
+                {guest.cpu === null ? "—" : `${Math.round(guest.cpu * 100)}%`}
+              </td>
+              <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">
+                <span className="flex items-center justify-end gap-1.5">
+                  {memory !== null && (
+                    <span className="h-1 w-8 overflow-hidden rounded-full bg-base-300" aria-hidden>
+                      <span
+                        className={`block h-full ${memory >= 90 ? "bg-error" : memory >= 70 ? "bg-warning" : "bg-success"}`}
+                        style={{ width: `${Math.max(0, Math.min(100, memory))}%` }}
+                      />
+                    </span>
+                  )}
+                  <span className="min-w-[4ch]">{memory === null ? "—" : `${memory}%`}</span>
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -152,41 +167,43 @@ export function ProxmoxWidget({ config }: { config: Record<string, unknown> }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {caption}
-      {resources.length === 0 ? (
+      {nodes.length === 0 && (!showGuests || orphans.length === 0) ? (
         <p className="flex flex-1 items-center justify-center px-2 text-center text-base-content/60 text-sm">
           {t("proxmox.empty")}
         </p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto pr-0.5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-auto">
           {nodes.map((node) => {
             const mine = guestsOf(node.name);
             return (
-              <div key={node.id || node.name} className="mb-1.5">
-                <p className="flex items-center gap-2 rounded-field bg-base-200/50 px-1.5 py-1">
-                  <StatusDot running={node.status === "running"} />
-                  <span className="min-w-0 flex-1 truncate font-medium text-sm">{node.name}</span>
-                  {showGuests && mine.length > 0 && (
-                    <span className="shrink-0 text-[11px] text-base-content/50">
-                      {t("proxmox.guestsCount", { count: mine.length })}
+              <div
+                key={node.id || node.name}
+                className="overflow-hidden rounded-box border border-base-300"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-base-200/50 px-2.5 py-1.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Server className="size-4 shrink-0 text-base-content/60" aria-hidden />
+                    <span className="truncate font-semibold text-sm">{node.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-base-content/70">
+                    {showGuests && (
+                      <span className="text-xs">
+                        {t("proxmox.guestsCount", { count: mine.length })}
+                      </span>
+                    )}
+                    <span className="inline-flex rounded-full bg-base-300/60 px-2 py-0.5">
+                      <StatusDot status={node.status} showLabel />
                     </span>
-                  )}
-                </p>
-                {showGuests && mine.length > 0 && (
-                  <ul className="ml-4 border-base-300 border-l pl-2">
-                    {mine.map((guest) => (
-                      <GuestRow key={guest.id || guest.name} guest={guest} />
-                    ))}
-                  </ul>
-                )}
+                  </div>
+                </div>
+                {showGuests && mine.length > 0 && <GuestList guests={mine} />}
               </div>
             );
           })}
           {showGuests && orphans.length > 0 && (
-            <ul className="ml-4 border-base-300 border-l pl-2">
-              {orphans.map((guest) => (
-                <GuestRow key={guest.id || guest.name} guest={guest} />
-              ))}
-            </ul>
+            <div className="overflow-hidden rounded-box border border-base-300">
+              <GuestList guests={orphans} />
+            </div>
           )}
         </div>
       )}
