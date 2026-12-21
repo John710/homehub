@@ -87,25 +87,28 @@ function HistoryChart({
   const pathOf = (values: number[]) => smoothChartPath(pointsOf(values));
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
   const measuredAt = hovered?.at ? new Date(hovered.at) : null;
+  const hasHistory = results.length > 1;
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
-      <div className="flex items-center justify-end px-2 py-1">
-        <span className="flex flex-wrap justify-end gap-x-2.5 gap-y-1 text-[10px] text-base-content/60">
-          {series.map((s) => (
-            <span key={s.key} className="flex items-center gap-1">
-              <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
-              {s.label}
-              <span className="font-medium text-base-content/80 tabular-nums">{s.latest}</span>
+    <div
+      className={`flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50 ${hasHistory ? "flex-1" : "shrink-0"}`}
+    >
+      <div className="flex shrink-0 items-center justify-between gap-1 px-2 py-1 text-[10px] text-base-content/60">
+        {series.map((s) => (
+          <span key={s.key} className="flex min-w-0 items-center gap-0.5">
+            <span className={`size-1.5 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
+            <span className="truncate">{s.label}</span>
+            <span className="shrink-0 whitespace-nowrap font-medium text-base-content/80 tabular-nums">
+              {s.latest}
             </span>
-          ))}
-        </span>
+          </span>
+        ))}
       </div>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
       <div
-        className={results.length > 1 ? "relative" : "hidden"}
+        className={hasHistory ? "relative min-h-20 flex-1" : "hidden"}
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
-          if (!rect.width || results.length < 2) return;
+          if (!rect.width || !hasHistory) return;
           const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
           setHoverIndex(Math.round(ratio * (results.length - 1)));
         }}
@@ -115,7 +118,7 @@ function HistoryChart({
           viewBox={`0 0 ${width} ${height}`}
           preserveAspectRatio="none"
           aria-hidden="true"
-          className="block h-24 w-full"
+          className="absolute inset-0 size-full"
         >
           {[0.25, 0.5, 0.75].map((f) => (
             <line

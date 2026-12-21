@@ -315,7 +315,7 @@ describe("Speedtest polling", () => {
         await until(() => document.body.textContent?.includes("speedtest.average") === true);
         assert.equal(document.body.textContent?.split("speedtest.download").length, 3);
         assert.match(document.body.textContent ?? "", /50\.0 Mbps/);
-        const chart = document.querySelector("svg.h-24")?.parentElement;
+        const chart = document.querySelector('svg[viewBox="0 0 100 30"]')?.parentElement;
         assert.ok(chart);
         assert.equal(document.querySelector("time"), null);
         chart.getBoundingClientRect = () => new dom.window.DOMRect(0, 0, 100, 50);
