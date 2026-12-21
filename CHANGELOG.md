@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Prevent vertical clipping of brand names and show hover tooltips only after positioning them.
+
 ## [0.7.1] - 2026-12-21
 
 - Share widget reads and recover from stale data, camera failures, and interrupted log streams.
