@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-21
+
 - Share widget reads and recover from stale data, camera failures, and interrupted log streams.
 
 - Show the server for the selected Speedtest Tracker measurement in the chart tooltip.

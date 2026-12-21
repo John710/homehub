@@ -17,9 +17,9 @@
 </div>
 ---
 
-Stable **0.7.0** includes Anchor notes, Speedtest Tracker and the infrastructure widgets.
+Stable **0.7.1** improves widget polling, recovery and display.
 Existing note and speed widgets need the corresponding service connection selected.
-The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migration changes.
+The [changelog](CHANGELOG.md#071---2026-12-21) describes the release and migration changes.
 
 ## Screenshots
 
