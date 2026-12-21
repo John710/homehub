@@ -387,22 +387,16 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
     );
   return (
     <div className="group/note relative flex h-full min-h-0 flex-col gap-1.5">
-      <div className={editing ? "flex shrink-0 items-center gap-1" : "contents"}>
-        <div className={editing ? "min-w-0 flex-1" : "contents"}>{caption}</div>
-        <button
-          type="button"
-          className={
-            editing
-              ? "widget-no-drag btn btn-ghost btn-xs shrink-0"
-              : `widget-no-drag btn btn-ghost btn-xs absolute z-10 rounded-full bg-base-100/90 opacity-75 transition-opacity hover:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/note:pointer-events-auto pointer-fine:group-hover/note:opacity-100 pointer-fine:focus-visible:pointer-events-auto pointer-fine:focus-visible:opacity-100 ${showTitle ? "end-7 top-0" : "end-2 top-1"}`
-          }
-          aria-label={t(editing ? "anchor.doneEditing" : "anchor.editNote")}
-          aria-pressed={editing}
-          onClick={() => void toggleEditing()}
-        >
-          {editing ? <Check className="size-3.5" /> : <PenLine className="size-3.5" />}
-        </button>
-      </div>
+      {caption}
+      <button
+        type="button"
+        className={`widget-no-drag btn btn-ghost btn-xs absolute z-10 rounded-full bg-base-100/90 opacity-75 transition-opacity hover:opacity-100 focus-visible:opacity-100 ${showTitle ? "end-7 top-0" : editing ? "end-3 bottom-1" : "end-2 top-1"} ${editing ? "" : "pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/note:pointer-events-auto pointer-fine:group-hover/note:opacity-100 pointer-fine:focus-visible:pointer-events-auto pointer-fine:focus-visible:opacity-100"}`}
+        aria-label={t(editing ? "anchor.doneEditing" : "anchor.editNote")}
+        aria-pressed={editing}
+        onClick={() => void toggleEditing()}
+      >
+        {editing ? <Check className="size-3.5" /> : <PenLine className="size-3.5" />}
+      </button>
       {editing ? (
         <div className="flex min-h-0 flex-1 flex-col gap-1">
           <AnchorEditor
