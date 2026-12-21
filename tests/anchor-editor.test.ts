@@ -327,7 +327,7 @@ describe("Speedtest polling", () => {
             }),
           ),
         );
-        assert.equal(document.querySelector("time")?.dateTime, new Date(earlier).toISOString());
+        assert.equal(chart.querySelector("time")?.dateTime, new Date(earlier).toISOString());
       },
     );
   });
