@@ -5,6 +5,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Keep a single scrollbar in the Anchor note editor while the formatting toolbar stays visible.
+
+- Show a CPU usage bar alongside the guest memory bar in the Proxmox cluster overview.
+
 - Show the actual online status of Proxmox nodes and align guest CPU and memory metrics in a compact table.
 
 - Connect the shared notification settings to owner-scoped Web Push and Shoutrrr delivery.

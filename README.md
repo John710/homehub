@@ -44,12 +44,13 @@ The [changelog](CHANGELOG.md#070---2026-12-12) describes the release and migrati
   set up at `/setup`, everybody else joins through an invite link.
 - The first user becomes the administrator.
 - Page builder on gridstack.js: drag & drop, resize, responsive breakpoints (1/6/12); pages switch from the top bar.
-- Widgets: link, anchor notes (display one note and create a note), clock, status (checks · service · response), container (Docker),
+- Widgets: link, Anchor notes (edit and create with a fixed toolbar above the scrolling editor),
+  clock, status (checks · service · response), container (Docker),
   system (host CPU/RAM/disks/load/uptime), familee (birthdays), homeassistant (control a device,
   a sensor, a list or tiles of devices, a camera snapshot),
   weather (Open-Meteo or Home Assistant), finapp (finances: balance, month, categories, budgets,
   debts, upcoming payments — combined, and each block as its own widget), proxmox (cluster
-  overview with node status and a guest CPU and memory table, node and guest cards with power actions,
+  overview with node status and guest CPU and memory bars, node and guest cards with power actions,
   storages, tasks, backups, cluster info, RRD charts, replication, HA, node network),
   openwrt (router and LAN devices), forkop (sing-box selector: current protocol,
   delays, switching), 3x-ui (panel snapshot, inbounds, traffic and connection charts), traefik

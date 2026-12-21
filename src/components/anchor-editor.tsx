@@ -364,7 +364,7 @@ export function AnchorEditor({
       />
       <div
         ref={host}
-        className="hh-anchor-editor min-h-28 flex-1 overflow-auto rounded-b-box bg-base-100 [&_.ql-editor]:min-h-28"
+        className="hh-anchor-editor min-h-0 flex-1 overflow-hidden rounded-b-box bg-base-100"
       />
     </div>
   );

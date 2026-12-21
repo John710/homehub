@@ -344,10 +344,12 @@ body:has([aria-modal="true"]) .grid-stack .widget-handle {
   outline-offset: 1px;
 }
 .hh-anchor-editor.ql-container.ql-snow {
+  height: auto;
   border-color: var(--color-base-300);
   font-family: inherit;
 }
 .hh-anchor-editor .ql-editor {
+  overscroll-behavior-y: contain;
   color: var(--color-base-content);
 }
 .hh-anchor-editor .ql-editor.ql-blank::before {

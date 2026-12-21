@@ -36,6 +36,24 @@ function StatusDot({ status, showLabel = false }: { status: string; showLabel?: 
   );
 }
 
+function UsageCell({ percent }: { percent: number | null }) {
+  return (
+    <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">
+      <span className="flex items-center justify-end gap-1.5">
+        {percent !== null && (
+          <span className="h-1 w-8 overflow-hidden rounded-full bg-base-300" aria-hidden>
+            <span
+              className={`block h-full ${percent >= 90 ? "bg-error" : percent >= 70 ? "bg-warning" : "bg-success"}`}
+              style={{ width: `${Math.max(0, Math.min(100, percent))}%` }}
+            />
+          </span>
+        )}
+        <span className="min-w-[4ch]">{percent === null ? "—" : `${percent}%`}</span>
+      </span>
+    </td>
+  );
+}
+
 function GuestList({ guests }: { guests: ProxmoxResource[] }) {
   const t = useTranslations("proxmox");
   return (
@@ -45,7 +63,7 @@ function GuestList({ guests }: { guests: ProxmoxResource[] }) {
           <th scope="col" className="px-2.5 py-1 font-medium">
             {t("guest")}
           </th>
-          <th scope="col" className="w-12 py-1 text-right font-medium">
+          <th scope="col" className="w-24 px-2.5 py-1 text-right font-medium">
             {t("rrdCpu")}
           </th>
           <th scope="col" className="w-24 px-2.5 py-1 text-right font-medium">
@@ -67,22 +85,8 @@ function GuestList({ guests }: { guests: ProxmoxResource[] }) {
                   <span className="truncate">{guest.name}</span>
                 </span>
               </th>
-              <td className="py-1.5 text-right text-xs tabular-nums">
-                {guest.cpu === null ? "—" : `${Math.round(guest.cpu * 100)}%`}
-              </td>
-              <td className="px-2.5 py-1.5 text-right text-xs tabular-nums">
-                <span className="flex items-center justify-end gap-1.5">
-                  {memory !== null && (
-                    <span className="h-1 w-8 overflow-hidden rounded-full bg-base-300" aria-hidden>
-                      <span
-                        className={`block h-full ${memory >= 90 ? "bg-error" : memory >= 70 ? "bg-warning" : "bg-success"}`}
-                        style={{ width: `${Math.max(0, Math.min(100, memory))}%` }}
-                      />
-                    </span>
-                  )}
-                  <span className="min-w-[4ch]">{memory === null ? "—" : `${memory}%`}</span>
-                </span>
-              </td>
+              <UsageCell percent={guest.cpu === null ? null : Math.round(guest.cpu * 100)} />
+              <UsageCell percent={memory} />
             </tr>
           );
         })}
