@@ -7,7 +7,7 @@
  */
 
 import { Gauge } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { smoothChartPath } from "@/lib/chart-path";
 import { useServiceData } from "@/lib/use-service-data";
@@ -34,6 +34,7 @@ function HistoryChart({
   results: SpeedResult[];
   labels: { download: string; upload: string; ping: string };
 }) {
+  const locale = useLocale();
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const width = 100;
   const height = 30;
@@ -85,11 +86,12 @@ function HistoryChart({
   };
   const pathOf = (values: number[]) => smoothChartPath(pointsOf(values));
   const hovered = hoverIndex !== null ? results[hoverIndex] : undefined;
+  const measuredAt = hovered?.at ? new Date(hovered.at) : null;
   return (
     <div className="relative">
       <div className="flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-200/50">
-        <div className="flex items-center justify-end px-2 pt-1 pb-0.5">
-          <span className="flex shrink-0 items-center gap-2.5 text-[10px] text-base-content/60">
+        <div className="flex items-center justify-end px-2 py-1">
+          <span className="flex flex-wrap justify-end gap-x-2.5 gap-y-1 text-[10px] text-base-content/60">
             {series.map((s) => (
               <span key={s.key} className="flex items-center gap-1">
                 <span className={`size-2 rounded-full ${s.dotClass}`} aria-hidden />
@@ -101,7 +103,7 @@ function HistoryChart({
         </div>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: hover readout only, no interactive content inside */}
         <div
-          className="relative"
+          className={results.length > 1 ? "relative" : "hidden"}
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             if (!rect.width || results.length < 2) return;
@@ -201,6 +203,17 @@ function HistoryChart({
         <span
           className={`pointer-events-none absolute -top-2 z-20 flex -translate-y-full flex-col gap-0.5 rounded-box border border-base-300 bg-base-100/95 px-2 py-1 text-[10px] shadow ${hoverIndex > results.length / 2 ? "right-1" : "left-1"}`}
         >
+          {measuredAt && Number.isFinite(measuredAt.getTime()) && (
+            <time
+              className="whitespace-nowrap font-medium text-base-content/80 tabular-nums"
+              dateTime={measuredAt.toISOString()}
+            >
+              {new Intl.DateTimeFormat(locale, {
+                dateStyle: "short",
+                timeStyle: "medium",
+              }).format(measuredAt)}
+            </time>
+          )}
           {series.map((s) => (
             <span key={s.key} className="flex items-center gap-1.5 whitespace-nowrap">
               <span className={`size-2 shrink-0 rounded-full ${s.dotClass}`} aria-hidden />
@@ -210,18 +223,6 @@ function HistoryChart({
           ))}
         </span>
       )}
-    </div>
-  );
-}
-
-function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
-      <span className="truncate text-[10px] text-base-content/60 uppercase tracking-wide">
-        {label}
-      </span>
-      <span className="truncate font-medium text-base tabular-nums">{value}</span>
-      {sub && <span className="truncate text-[10px] text-base-content/50 tabular-nums">{sub}</span>}
     </div>
   );
 }
@@ -349,25 +350,7 @@ export function SpeedtestWidget({ config }: { config: Record<string, unknown> })
           {latest.serverName || "Speedtest Tracker"}
         </p>
       )}
-      {/* The value cards always stay on top; the shared history chart sits below them. */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <StatCard
-          label={t("speedtest.ping")}
-          value={latest?.pingMs != null ? `${Math.round(latest.pingMs)}` : "—"}
-          sub={latest?.pingMs != null ? "ms" : undefined}
-        />
-        <StatCard
-          label={t("speedtest.download")}
-          value={latest ? fmtMbps(latest.downMbps) : "—"}
-          sub={latest?.downMbps != null ? "Mbps ↓" : undefined}
-        />
-        <StatCard
-          label={t("speedtest.upload")}
-          value={latest ? fmtMbps(latest.upMbps) : "—"}
-          sub={latest?.upMbps != null ? "Mbps ↑" : undefined}
-        />
-      </div>
-      {results.length > 1 && (
+      {results.length > 0 && (
         <HistoryChart
           results={chronological}
           labels={{
@@ -379,6 +362,7 @@ export function SpeedtestWidget({ config }: { config: Record<string, unknown> })
       )}
       {averages && (
         <div className="rounded-box border border-base-300 bg-base-200/50 px-2 py-1.5">
+          <p className="mb-1 font-medium text-base-content/70 text-xs">{t("speedtest.average")}</p>
           <div className="grid grid-cols-3 gap-2">
             {[
               {
