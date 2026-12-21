@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Float the Anchor note edit button over the widget so it takes no space in reading mode.
+
 - Keep a single scrollbar in the Anchor note editor while the formatting toolbar stays visible.
 
 - Show a CPU usage bar alongside the guest memory bar in the Proxmox cluster overview.

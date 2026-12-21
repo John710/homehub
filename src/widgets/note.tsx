@@ -360,11 +360,12 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
     }
   }
   const title = configString(config, "title").trim() || note?.title || t("widgetType.note");
+  const showTitle = config.showTitle !== false;
   const caption = (
     <WidgetCaption
       icon={<StickyNote className="size-4" />}
       title={title}
-      showTitle={config.showTitle !== false}
+      showTitle={showTitle}
       onRefresh={() => void load()}
     />
   );
@@ -385,12 +386,16 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
       </div>
     );
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1.5">
-      <div className="flex items-center gap-1">
-        <div className="min-w-0 flex-1">{caption}</div>
+    <div className="group/note relative flex h-full min-h-0 flex-col gap-1.5">
+      <div className={editing ? "flex shrink-0 items-center gap-1" : "contents"}>
+        <div className={editing ? "min-w-0 flex-1" : "contents"}>{caption}</div>
         <button
           type="button"
-          className="btn btn-ghost btn-xs shrink-0"
+          className={
+            editing
+              ? "widget-no-drag btn btn-ghost btn-xs shrink-0"
+              : `widget-no-drag btn btn-ghost btn-xs absolute z-10 rounded-full bg-base-100/90 opacity-75 transition-opacity hover:opacity-100 pointer-fine:pointer-events-none pointer-fine:opacity-0 pointer-fine:group-hover/note:pointer-events-auto pointer-fine:group-hover/note:opacity-100 pointer-fine:focus-visible:pointer-events-auto pointer-fine:focus-visible:opacity-100 ${showTitle ? "end-7 top-0" : "end-2 top-1"}`
+          }
           aria-label={t(editing ? "anchor.doneEditing" : "anchor.editNote")}
           aria-pressed={editing}
           onClick={() => void toggleEditing()}
