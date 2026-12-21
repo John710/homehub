@@ -208,6 +208,7 @@ body:has([aria-modal="true"]) .grid-stack .widget-handle {
 /* Anchor's compact toolbar uses the same Lucide silhouettes and grouping as Anchor. */
 .hh-anchor-toolbar {
   position: relative;
+  container-type: inline-size;
   flex-shrink: 0;
   min-height: 36px;
   border: 1px solid var(--color-base-300);
@@ -246,6 +247,11 @@ body:has([aria-modal="true"]) .grid-stack .widget-handle {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+@container (max-width: 20rem) {
+  .hh-anchor-tool:not(.hh-anchor-highlight-menu) {
+    width: 25px;
+  }
 }
 .hh-anchor-tool svg {
   width: 14px;
@@ -349,6 +355,7 @@ body:has([aria-modal="true"]) .grid-stack .widget-handle {
   font-family: inherit;
 }
 .hh-anchor-editor .ql-editor {
+  padding-block: 6px;
   overscroll-behavior-y: contain;
   color: var(--color-base-content);
 }
