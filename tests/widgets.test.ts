@@ -282,6 +282,42 @@ describe("widget editor configuration", () => {
     assert.equal(result.showTitle, false);
   });
 
+  it("round-trips and validates embedded service widgets on a single container", () => {
+    const form = initialForm("container", {
+      connectionId: "docker-1",
+      items: [{ id: "adguard", name: "AdGuard" }],
+      embeddedWidgets: [
+        {
+          id: "embedded-1",
+          type: "adguard",
+          config: { connectionId: "adguard-1", title: "DNS", showTitle: false },
+        },
+      ],
+    });
+    const parsed = validateWidgetConfig("container", buildConfig("container", form));
+    assert.ok(parsed.ok);
+    assert.deepEqual(parsed.config.embeddedWidgets, [
+      {
+        id: "embedded-1",
+        type: "adguard",
+        config: { connectionId: "adguard-1", title: "DNS", showTitle: false },
+      },
+    ]);
+    assert.equal(buildConfig("container", { ...form, mode: "grid" }).embeddedWidgets, undefined);
+    const invalid = validateWidgetConfig("container", {
+      embeddedWidgets: [{ id: "wrong", type: "adguard", config: { connectionId: 123 } }],
+    });
+    assert.equal(invalid.ok, false);
+    if (!invalid.ok)
+      assert.deepEqual(invalid.issues[0]?.path, ["embeddedWidgets", 0, "config", "connectionId"]);
+    assert.equal(
+      validateWidgetConfig("container", {
+        embeddedWidgets: [{ id: "wrong", type: "container", config: {} }],
+      }).ok,
+      false,
+    );
+  });
+
   it("round-trips separate check policies for each monitor", () => {
     const items = [
       { url: "https://a.example", label: "A", intervalMinutes: 5, retries: 2, paused: true },

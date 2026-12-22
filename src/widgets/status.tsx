@@ -10,7 +10,7 @@
  *   · response — shows the raw answer of one request (the old "API" widget).
  */
 
-import { Activity, ChevronRight } from "lucide-react";
+import { Activity, ChevronRight, ExternalLink } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type CSSProperties, useCallback, useState } from "react";
 import { Modal } from "@/components/modal";
@@ -282,7 +282,19 @@ function CheckDetails({
   return (
     <Modal title={item.label || item.url} onClose={onClose} size="lg">
       <div className="space-y-1">
-        <p className="break-all text-base-content/65 text-sm">{item.url}</p>
+        {/^https?:\/\//i.test(item.url) ? (
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-baseline gap-1 break-all text-primary text-sm underline-offset-2 hover:underline focus-visible:underline"
+          >
+            {item.url}
+            <ExternalLink className="size-3 shrink-0 self-center" aria-hidden="true" />
+          </a>
+        ) : (
+          <p className="break-all text-base-content/65 text-sm">{item.url}</p>
+        )}
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
           <strong>
             {item.paused ? t("paused") : last ? t(STATE_LABELS[last.state]) : t("noMeasurements")}

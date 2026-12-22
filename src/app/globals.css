@@ -363,3 +363,17 @@ body:has([aria-modal="true"]) .grid-stack .widget-handle {
   color: color-mix(in oklch, var(--color-base-content) 55%, transparent);
   font-style: normal;
 }
+
+/* The note surface follows Anchor while content and editor controls retain HomeHub's theme. */
+.hh-note-sheet {
+  background-color: var(--anchor-note-light, var(--color-base-200));
+}
+.dark .hh-note-sheet {
+  background-color: var(--anchor-note-dark, var(--color-base-200));
+}
+.hh-note-sheet .hh-anchor-editor {
+  background-color: transparent;
+}
+.hh-note-sheet .ql-editor {
+  padding-inline: 1rem;
+}

@@ -5,6 +5,9 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Embed connected service widgets in the single-container card.
+- Show Anchor note headings and backgrounds, improve Proxmox cluster information, and link to monitored addresses from incident history.
+
 - Fill the Status check history from edge to edge with equal-width bars and uniform gaps.
 
 - Configure check intervals, retries and maintenance pauses per Status address and view incident history.

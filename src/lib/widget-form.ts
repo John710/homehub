@@ -1,6 +1,11 @@
 /** Widget editor serialization, shared by every widget family without React or DOM state. */
 import { parseUptimeItems } from "@/lib/uptime";
-import { SYSTEM_METRICS, type WidgetType } from "@/lib/widgets";
+import {
+  type ContainerWidgetType,
+  readContainerWidgets,
+  SYSTEM_METRICS,
+  type WidgetType,
+} from "@/lib/widgets";
 
 export interface ContainerRow {
   id: string;
@@ -9,6 +14,21 @@ export interface ContainerRow {
   icon: string;
   url: string;
   image?: string;
+}
+
+export interface ContainerWidgetForm {
+  id: string;
+  type: ContainerWidgetType;
+  form: Record<string, string>;
+}
+
+export function readContainerWidgetForms(value: string | undefined): ContainerWidgetForm[] {
+  try {
+    const rows: unknown = JSON.parse(value || "[]");
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
 }
 
 export interface StatusRow {
@@ -132,6 +152,13 @@ export function initialForm(
         showTitle: config.showTitle === false ? "false" : "true",
         mode: get("mode") || "single",
         resources: get("resources") || "numbers",
+        embeddedWidgets: JSON.stringify(
+          readContainerWidgets(config).map(({ id, type, config }) => ({
+            id,
+            type,
+            form: initialForm(type, config),
+          })),
+        ),
         items: JSON.stringify(
           (Array.isArray(config.items) ? config.items : []).map((it) => {
             const item = (it ?? {}) as {
@@ -477,7 +504,16 @@ export function buildConfig(
           icon: row.icon?.trim() ? row.icon : undefined,
           url: normalizeUrl(row.url ?? "") || undefined,
         }));
+      const embeddedWidgets =
+        form.mode === "grid"
+          ? []
+          : readContainerWidgetForms(form.embeddedWidgets).map(({ id, type, form }) => ({
+              id,
+              type,
+              config: buildConfig(type, form),
+            }));
       return {
+        ...(embeddedWidgets.length > 0 ? { embeddedWidgets } : {}),
         connectionId: optional(form.connectionId),
         title: optional(form.title),
         showTitle: form.showTitle !== "false",

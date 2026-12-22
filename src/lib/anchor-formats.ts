@@ -79,3 +79,31 @@ export function editorDelta(content: string, QuillClass: typeof Quill): Delta {
   if (typeof last !== "string" || !last.endsWith("\n")) delta.insert("\n");
   return delta;
 }
+
+/** Anchor's background identifiers with their light and dark surface colors. */
+export const anchorNoteBackgrounds = {
+  color_yellow: ["#fff3ca", "#372904"],
+  color_orange: ["#ffead6", "#3f240c"],
+  color_brown: ["#faede5", "#352820"],
+  color_red: ["#ffe8e4", "#431f1d"],
+  color_pink: ["#ffe8f3", "#3f1f2f"],
+  color_purple: ["#faeafd", "#37223c"],
+  color_dark_blue: ["#eceeff", "#262748"],
+  color_blue: ["#e0f3ff", "#102e45"],
+  color_teal: ["#daf7f6", "#083232"],
+  color_green: ["#e0f7e4", "#17321e"],
+  pattern_dots: ["#eef0f3", "#282c30"],
+  pattern_grid: ["#fff3ca", "#372904"],
+  pattern_lines: ["#e0f3ff", "#102e45"],
+  pattern_waves: ["#e0f7e4", "#17321e"],
+  pattern_groceries: ["#ffe8e4", "#431f1d"],
+  pattern_music: ["#faeafd", "#37223c"],
+  pattern_travel: ["#daf7f6", "#083232"],
+  pattern_code: ["#e9f2f7", "#212d35"],
+} as const;
+
+export type AnchorNoteBackground = keyof typeof anchorNoteBackgrounds;
+
+export function isAnchorNoteBackground(value: unknown): value is AnchorNoteBackground {
+  return typeof value === "string" && Object.hasOwn(anchorNoteBackgrounds, value);
+}

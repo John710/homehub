@@ -472,6 +472,7 @@ describe("anchor normalizers", () => {
       normalizeAnchorNote({
         id: "n1",
         title: "Shopping",
+        background: "pattern_groceries",
         content: '{"ops":[{"insert":"milk\\n"}]}',
         updatedAt: "2026-12-12T10:00:00Z",
         createdAt: "2026-12-12T09:00:00Z",
@@ -479,10 +480,15 @@ describe("anchor normalizers", () => {
       {
         id: "n1",
         title: "Shopping",
+        background: "pattern_groceries",
         content: '{"ops":[{"insert":"milk\\n"}]}',
         updatedAt: "2026-12-12T10:00:00Z",
         createdAt: "2026-12-12T09:00:00Z",
       },
+    );
+    assert.equal(
+      normalizeAnchorNote({ id: "n2", background: "url(example)" })?.background,
+      undefined,
     );
     assert.equal(normalizeAnchorNote({ title: "no id" }), null);
     assert.deepEqual(

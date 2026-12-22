@@ -10,14 +10,26 @@
  * the old in-config text editor is gone.
  */
 
-import { Check, PenLine, StickyNote } from "lucide-react";
+import { Check, Code, Music2, PenLine, Plane, ShoppingBasket, StickyNote } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { AnchorAttachments, uploadAnchorAttachment } from "@/components/anchor-attachments";
 import { AnchorEditor } from "@/components/anchor-editor";
 import { ANCHOR_ATTACHMENT_MAX_BYTES } from "@/lib/anchor-attachments";
 import { anchorDrafts, createSaveQueue } from "@/lib/anchor-drafts";
-import { highlightColors } from "@/lib/anchor-formats";
+import {
+  type AnchorNoteBackground,
+  anchorNoteBackgrounds,
+  highlightColors,
+} from "@/lib/anchor-formats";
 import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
@@ -237,6 +249,42 @@ interface AnchorNoteView {
   title: string;
   content: string;
   updatedAt: string;
+  background?: AnchorNoteBackground;
+}
+
+function AnchorNotePattern({ background }: { background: AnchorNoteBackground }) {
+  const patternId = useId();
+  if (!background.startsWith("pattern_")) return null;
+
+  const motifs: Record<string, ReactNode> = {
+    pattern_dots: <circle cx="12" cy="12" r="1.5" fill="currentColor" />,
+    pattern_grid: <path d="M.5 0v24M0 .5h24" stroke="currentColor" />,
+    pattern_lines: <path d="M0 23.5h24" stroke="currentColor" />,
+    pattern_waves: <path d="M0 12q6-6 12 0t12 0" fill="none" stroke="currentColor" />,
+    pattern_groceries: <ShoppingBasket x={11} y={11} size={16} />,
+    pattern_music: <Music2 x={11} y={11} size={16} />,
+    pattern_travel: <Plane x={11} y={11} size={16} />,
+    pattern_code: <Code x={11} y={11} size={16} />,
+  };
+  const tileSize = ["pattern_dots", "pattern_grid", "pattern_lines", "pattern_waves"].includes(
+    background,
+  )
+    ? 24
+    : 38;
+
+  return (
+    <svg
+      className="pointer-events-none absolute inset-0 -z-10 size-full text-base-content/[0.09]"
+      aria-hidden="true"
+    >
+      <defs>
+        <pattern id={patternId} width={tileSize} height={tileSize} patternUnits="userSpaceOnUse">
+          {motifs[background]}
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
+    </svg>
+  );
 }
 
 function configString(config: Record<string, unknown>, key: string): string {
@@ -359,7 +407,7 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
       setEditing(true);
     }
   }
-  const title = configString(config, "title").trim() || note?.title || t("widgetType.note");
+  const title = configString(config, "title").trim() || t("widgetType.note");
   const showTitle = config.showTitle !== false;
   const caption = (
     <WidgetCaption
@@ -385,6 +433,10 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
         {error ? <p className="m-auto text-error text-sm">{error}</p> : <WidgetSkeleton rows={4} />}
       </div>
     );
+  const palette = note.background ? anchorNoteBackgrounds[note.background] : undefined;
+  const backgroundStyle = palette
+    ? ({ "--anchor-note-light": palette[0], "--anchor-note-dark": palette[1] } as CSSProperties)
+    : undefined;
   return (
     <div className="group/note relative flex h-full min-h-0 flex-col gap-1.5">
       {caption}
@@ -397,41 +449,61 @@ function NoteDisplay({ config }: { config: Record<string, unknown> }) {
       >
         {editing ? <Check className="size-3.5" /> : <PenLine className="size-3.5" />}
       </button>
-      {editing ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-1">
-          <AnchorEditor
-            initialContent={initialContent.current ?? note.content}
-            onChange={changed}
-            disabled={blocked}
-            onError={(message) => {
-              setBlocked(true);
-              setSaveError(message);
-              setSaveState("error");
-            }}
-            onAttachment={(file) => {
-              if (file.size > ANCHOR_ATTACHMENT_MAX_BYTES) {
-                setSaveError(t("anchor.attachmentTooLarge"));
-                return;
-              }
-              void uploadAnchorAttachment(connectionId, noteId, file)
-                .then(() => setAttachmentVersion((v) => v + 1))
-                .catch((reason: Error) => setSaveError(reason.message));
-            }}
-          />
-          <p role="status" className="px-1 text-[10px] text-base-content/60">
-            {saveError ||
-              (saveState === "saving"
-                ? t("anchor.saving")
-                : savedAt
-                  ? `${t("anchor.saved")} ${new Date(savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
-                  : "")}
-          </p>
-        </div>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-auto pr-0.5">
-          <AnchorDeltaView content={note.content} />
-        </div>
-      )}
+      <article
+        className="hh-note-sheet relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-content/10"
+        style={backgroundStyle}
+        data-note-background={note.background}
+      >
+        {note.background && <AnchorNotePattern background={note.background} />}
+        {editing ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-1">
+            {note.title.trim() && (
+              <h3
+                className="line-clamp-2 shrink-0 break-words px-4 pe-10 pt-3 font-semibold text-base leading-tight"
+                title={note.title}
+              >
+                {note.title}
+              </h3>
+            )}
+            <AnchorEditor
+              initialContent={initialContent.current ?? note.content}
+              onChange={changed}
+              disabled={blocked}
+              onError={(message) => {
+                setBlocked(true);
+                setSaveError(message);
+                setSaveState("error");
+              }}
+              onAttachment={(file) => {
+                if (file.size > ANCHOR_ATTACHMENT_MAX_BYTES) {
+                  setSaveError(t("anchor.attachmentTooLarge"));
+                  return;
+                }
+                void uploadAnchorAttachment(connectionId, noteId, file)
+                  .then(() => setAttachmentVersion((v) => v + 1))
+                  .catch((reason: Error) => setSaveError(reason.message));
+              }}
+            />
+            <p role="status" className="px-4 pt-0.5 text-[10px] text-base-content/60">
+              {saveError ||
+                (saveState === "saving"
+                  ? t("anchor.saving")
+                  : savedAt
+                    ? `${t("anchor.saved")} ${new Date(savedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`
+                    : "")}
+            </p>
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-auto px-4 pb-3 pt-2">
+            {note.title.trim() && (
+              <h3 className="mb-2 break-words pe-7 font-semibold text-base leading-tight">
+                {note.title}
+              </h3>
+            )}
+            <AnchorDeltaView content={note.content} />
+          </div>
+        )}
+      </article>
       {(error || (!editing && saveError)) && (
         <p className="text-error text-xs">{error || saveError}</p>
       )}

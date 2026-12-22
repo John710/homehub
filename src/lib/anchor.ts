@@ -9,6 +9,7 @@
 
 import type { integrationConnection } from "@/db/schema";
 import type { AnchorAttachment } from "@/lib/anchor-attachments";
+import { type AnchorNoteBackground, isAnchorNoteBackground } from "@/lib/anchor-formats";
 import { connectionCacheKey } from "@/lib/connection-cache-key";
 import { decryptSecret } from "@/lib/crypto";
 import { httpRequest } from "@/lib/http";
@@ -22,6 +23,7 @@ export interface AnchorNote {
   content: string;
   updatedAt: string;
   createdAt: string;
+  background?: AnchorNoteBackground;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -49,6 +51,7 @@ export function normalizeAnchorNote(raw: unknown): AnchorNote | null {
     content: typeof row.content === "string" ? row.content : "",
     updatedAt: strOf(row, "updatedAt"),
     createdAt: strOf(row, "createdAt"),
+    ...(isAnchorNoteBackground(row.background) ? { background: row.background } : {}),
   };
 }
 

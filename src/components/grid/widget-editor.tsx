@@ -17,11 +17,20 @@ import {
 import {
   buildConfig,
   type ContainerRow,
+  type ContainerWidgetForm,
   editorRowId,
   initialForm,
+  readContainerWidgetForms,
   type StatusRow,
 } from "@/lib/widget-form";
-import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
+import {
+  CONTAINER_WIDGET_TYPES,
+  type ContainerWidgetType,
+  defaultWidgetConfig,
+  MAX_CONTAINER_WIDGETS,
+  type WidgetData,
+  type WidgetType,
+} from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 import {
   HaCameraFields,
@@ -2063,6 +2072,108 @@ function ContainerFields({
           })}
         </ul>
       </div>
+      {form.mode !== "grid" && rows.length === 1 && (
+        <ContainerEmbeddedFields
+          value={form.embeddedWidgets}
+          onChange={(value) => set("embeddedWidgets", value)}
+          connections={connections}
+        />
+      )}
     </div>
+  );
+}
+
+function ContainerEmbeddedFields({
+  value,
+  onChange,
+  connections,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  connections: ConnectionOption[];
+}) {
+  const t = useTranslations();
+  const rows = readContainerWidgetForms(value);
+  const latest = useRef(rows);
+  latest.current = rows;
+
+  function commit(next: ContainerWidgetForm[]) {
+    latest.current = next;
+    onChange(JSON.stringify(next));
+  }
+
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2 rounded-box border border-base-300 p-2.5">
+      <legend className="px-1 font-medium text-sm">{t("container.embeddedWidgets")}</legend>
+      {rows.map((entry) => (
+        <details key={entry.id} className="rounded-field border border-base-300 p-2">
+          <summary className="cursor-pointer text-sm">{t(`widgetType.${entry.type}`)}</summary>
+          <div className="mt-2 flex flex-col gap-2">
+            <label className={labelClass}>
+              <span className="text-base-content/60">{t("container.embeddedType")}</span>
+              <select
+                className={inputClass}
+                value={entry.type}
+                onChange={(event) => {
+                  const type = event.target.value as ContainerWidgetType;
+                  commit(
+                    latest.current.map((row) =>
+                      row.id === entry.id
+                        ? { ...row, type, form: initialForm(type, defaultWidgetConfig(type)) }
+                        : row,
+                    ),
+                  );
+                }}
+              >
+                {CONTAINER_WIDGET_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`widgetType.${type}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Fields
+              key={entry.type}
+              type={entry.type}
+              form={entry.form}
+              connections={connections}
+              set={(key, field) =>
+                commit(
+                  latest.current.map((row) =>
+                    row.id === entry.id ? { ...row, form: { ...row.form, [key]: field } } : row,
+                  ),
+                )
+              }
+            />
+            <button
+              type="button"
+              className={`${ghostButtonClass} self-end text-error`}
+              onClick={() => commit(latest.current.filter((row) => row.id !== entry.id))}
+            >
+              {t("builder.delete")}
+            </button>
+          </div>
+        </details>
+      ))}
+      {rows.length < MAX_CONTAINER_WIDGETS && (
+        <button
+          type="button"
+          className={`${ghostButtonClass} self-start`}
+          onClick={() => {
+            const type = "note";
+            commit([
+              ...latest.current,
+              {
+                id: editorRowId(),
+                type,
+                form: initialForm(type, defaultWidgetConfig(type)),
+              },
+            ]);
+          }}
+        >
+          {t("container.addEmbeddedWidget")}
+        </button>
+      )}
+    </fieldset>
   );
 }

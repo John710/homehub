@@ -1,6 +1,7 @@
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/db";
 import { integrationConnection, page, widget } from "@/db/schema";
+import { readContainerWidgets, type WidgetData } from "@/lib/widgets";
 
 /** Container jobs must never obtain credentials through another user's widget reference. */
 export async function ownedContainerWidgets() {
@@ -18,9 +19,11 @@ export async function ownsConfigConnections(
   config: Record<string, unknown>,
 ): Promise<boolean> {
   const ids = new Set<string>();
-  if (typeof config.connectionId === "string" && config.connectionId) ids.add(config.connectionId);
-  if (Array.isArray(config.connectionIds))
-    for (const id of config.connectionIds) if (typeof id === "string" && id) ids.add(id);
+  for (const entry of [config, ...readContainerWidgets(config).map((child) => child.config)]) {
+    if (typeof entry.connectionId === "string" && entry.connectionId) ids.add(entry.connectionId);
+    if (Array.isArray(entry.connectionIds))
+      for (const id of entry.connectionIds) if (typeof id === "string" && id) ids.add(id);
+  }
   for (const id of ids) {
     const [owned] = await db
       .select({ id: integrationConnection.id })
@@ -31,8 +34,6 @@ export async function ownsConfigConnections(
   }
   return true;
 }
-
-import type { WidgetData } from "@/lib/widgets";
 
 export type PageRow = typeof page.$inferSelect;
 export type WidgetRow = typeof widget.$inferSelect;

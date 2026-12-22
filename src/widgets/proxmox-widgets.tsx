@@ -18,12 +18,13 @@ import {
   Network,
   Repeat,
   Server,
+  ShieldCheck,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { formatBytes } from "@/lib/format";
-import type { ProxmoxSnapshot } from "@/lib/proxmox";
+import type { ProxmoxClusterInfo, ProxmoxSnapshot } from "@/lib/proxmox";
 import { useServiceData } from "@/lib/use-service-data";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetFrame } from "@/widgets/widget-frame";
@@ -749,17 +750,7 @@ export function ProxmoxInfoWidget({ config }: { config: Record<string, unknown> 
   const t = useTranslations();
   const cfg = configOf(config);
   const url = cfg.connectionId ? apiUrl(cfg.connectionId, { kind: "cluster" }) : null;
-  const { data, error, load } = useServiceData<{
-    info: {
-      version: string;
-      release: string;
-      quorumAvailable: boolean;
-      votes: number | null;
-      expectedVotes: number | null;
-      nodesOnline: number;
-      nodesTotal: number;
-    } | null;
-  }>(url, 60_000);
+  const { data, error, load } = useServiceData<{ info: ProxmoxClusterInfo | null }>(url, 60_000);
   const info = data?.info ?? null;
   const state = !cfg.connectionId
     ? "no-connection"
@@ -778,34 +769,60 @@ export function ProxmoxInfoWidget({ config }: { config: Record<string, unknown> 
       errorText={error}
     >
       {info && (
-        <ul className="flex flex-col gap-1.5 px-1 text-sm">
-          <li className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-base-content/60">{t("proxmox.version")}</span>
-            <span className="tabular-nums">
+        <dl className="grid min-h-0 grid-cols-2 gap-2 overflow-auto px-1 pb-1 text-sm">
+          <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-box border border-base-300 bg-base-200/50 px-3 py-2">
+            <dt className="flex items-center gap-2 text-base-content/70">
+              <Server className="size-4 shrink-0" aria-hidden="true" />
+              {t("proxmox.version")}
+            </dt>
+            <dd className="break-all font-semibold tabular-nums">
               {info.version || "—"}
-              {info.release ? ` (${info.release})` : ""}
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-base-content/60">{t("proxmox.quorum")}</span>
-            <span
-              className={`size-2 shrink-0 rounded-full ${info.quorumAvailable ? "bg-success" : "bg-error"}`}
-              aria-hidden
-            />
-            <span className="tabular-nums">
+              {info.release && (
+                <span className="ms-2 font-normal text-base-content/60 text-xs">
+                  {info.release}
+                </span>
+              )}
+            </dd>
+          </div>
+          <div className="min-w-0 rounded-box border border-base-300 bg-base-200/50 p-2.5">
+            <dt className="flex items-center gap-1.5 text-base-content/70 text-xs">
+              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              {t("proxmox.quorum")}
+            </dt>
+            <dd
+              className={`mt-1 break-words font-semibold ${info.quorumAvailable ? "text-success" : "text-error"}`}
+            >
               {info.quorumAvailable ? t("proxmox.quorumOk") : t("proxmox.quorumLost")}
-              {info.votes !== null && info.expectedVotes !== null
-                ? ` · ${info.votes}/${info.expectedVotes}`
-                : ""}
-            </span>
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="w-24 shrink-0 text-base-content/60">{t("proxmox.nodes")}</span>
-            <span className="tabular-nums">
+            </dd>
+            {info.votes !== null && info.expectedVotes !== null && (
+              <dd className="mt-1 text-base-content/60 text-xs tabular-nums">
+                {t("proxmox.quorumVotes", { votes: info.votes, total: info.expectedVotes })}
+              </dd>
+            )}
+          </div>
+          <div className="min-w-0 rounded-box border border-base-300 bg-base-200/50 p-2.5">
+            <dt className="flex items-center gap-1.5 text-base-content/70 text-xs">
+              <Network className="size-3.5 shrink-0" aria-hidden="true" />
+              {t("proxmox.nodes")}
+            </dt>
+            <dd className="mt-1 break-words font-semibold tabular-nums">
               {t("proxmox.nodesOnline", { online: info.nodesOnline, total: info.nodesTotal })}
-            </span>
-          </li>
-        </ul>
+              {info.nodesTotal > 0 && (
+                <span
+                  className="block h-1 overflow-hidden rounded-full bg-base-300"
+                  aria-hidden="true"
+                >
+                  <span
+                    className={`block h-full rounded-full ${info.nodesOnline === info.nodesTotal ? "bg-success" : "bg-warning"}`}
+                    style={{
+                      width: `${Math.min(100, (100 * info.nodesOnline) / info.nodesTotal)}%`,
+                    }}
+                  />
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
       )}
     </Frame>
   );

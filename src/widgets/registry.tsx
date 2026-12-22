@@ -1,7 +1,7 @@
 "use client";
 
 import type { ConnectionOption } from "@/components/grid/grid-board";
-import type { WidgetType } from "@/lib/widgets";
+import { readContainerWidgets, type WidgetType } from "@/lib/widgets";
 import { ChecklistWidget } from "@/widgets/checklist";
 import { ClockWidget } from "@/widgets/clock";
 import { ContainerWidget } from "@/widgets/container";
@@ -83,7 +83,18 @@ export function WidgetView({
     case "status":
       return <StatusWidget config={config} id={id} />;
     case "container":
-      return <ContainerWidget config={config} />;
+      return (
+        <ContainerWidget config={config}>
+          {readContainerWidgets(config).map((embedded) => (
+            <section
+              key={embedded.id}
+              className="h-48 min-h-0 overflow-auto rounded-box border border-base-300 bg-base-100 p-2"
+            >
+              <WidgetView type={embedded.type} config={embedded.config} connections={connections} />
+            </section>
+          ))}
+        </ContainerWidget>
+      );
     case "system":
       return <SystemWidget config={config} connections={connections} />;
     case "familee":

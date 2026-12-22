@@ -9,7 +9,7 @@ import {
   Square,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
@@ -366,7 +366,13 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
 }
 
 /** "Containers" widget: one container as a card or several as icons. */
-export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
+export function ContainerWidget({
+  config,
+  children,
+}: {
+  config: Record<string, unknown>;
+  children?: ReactNode;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const connectionId =
@@ -552,6 +558,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
     );
   }
   const container = findContainer(target);
+  const integrations = Children.count(children) > 0 && <div className="grid gap-2">{children}</div>;
   if (!loaded) {
     return (
       <div className="flex h-full flex-col gap-1">
@@ -564,13 +571,14 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   }
   if (!container) {
     return (
-      <div className="flex h-full flex-col gap-1">
+      <div className="flex h-full min-h-0 flex-col gap-1 overflow-auto p-2">
         {caption}
         <div className="flex flex-1 flex-col items-center justify-center gap-1 p-2 text-center">
           <span className="inline-block h-3 w-3 rounded-full bg-error" aria-hidden />
           <span className="text-sm">{target.name || target.id}</span>
           <span className="text-base-content/60 text-xs">{error ?? t("container.notFound")}</span>
         </div>
+        {integrations}
       </div>
     );
   }
@@ -578,7 +586,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
   const running = container.state === "running";
 
   return (
-    <div className="flex h-full flex-col gap-2 p-2">
+    <div className="flex h-full min-h-0 flex-col gap-2 overflow-auto p-2">
       {caption}
       {error && (
         <p role="alert" className="text-error text-xs">
@@ -699,6 +707,7 @@ export function ContainerWidget({ config }: { config: Record<string, unknown> })
         </button>
       )}
 
+      {integrations}
       {logsModal}
     </div>
   );
