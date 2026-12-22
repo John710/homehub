@@ -282,6 +282,20 @@ describe("widget editor configuration", () => {
     assert.equal(result.showTitle, false);
   });
 
+  it("round-trips separate check policies for each monitor", () => {
+    const items = [
+      { url: "https://a.example", label: "A", intervalMinutes: 5, retries: 2, paused: true },
+      { url: "https://b.example", label: "B", intervalMinutes: 1, retries: 0 },
+    ];
+    const config = buildConfig("status", initialForm("status", { mode: "checks", items }));
+    assert.deepEqual(config.items, items);
+    assert.ok(validateWidgetConfig("status", config).ok);
+    assert.equal(
+      validateWidgetConfig("status", { items: [{ url: "https://a.example", retries: 4 }] }).ok,
+      false,
+    );
+  });
+
   it("keeps Anchor references and never restores removed local note content", () => {
     const form = initialForm("note", {
       connectionId: "anchor-one",

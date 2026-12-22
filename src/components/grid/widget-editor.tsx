@@ -8,7 +8,12 @@ import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
-import { UPTIME_METHODS } from "@/lib/uptime";
+import {
+  UPTIME_DEFAULT_INTERVAL,
+  UPTIME_MAX_INTERVAL,
+  UPTIME_MAX_RETRIES,
+  UPTIME_METHODS,
+} from "@/lib/uptime";
 import {
   buildConfig,
   type ContainerRow,
@@ -1654,8 +1659,8 @@ function StatusRows({
     set("items", JSON.stringify(next));
   }
 
-  function change(id: string, key: "url" | "label", value: string) {
-    update(rows.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
+  function change(id: string, fields: Partial<StatusRow>) {
+    update(rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
   }
 
   return (
@@ -1667,7 +1672,7 @@ function StatusRows({
             <input
               className={inputClass}
               value={row.url}
-              onChange={(e) => change(row.id, "url", e.target.value)}
+              onChange={(e) => change(row.id, { url: e.target.value })}
               required
             />
           </label>
@@ -1676,8 +1681,43 @@ function StatusRows({
             <input
               className={inputClass}
               value={row.label}
-              onChange={(e) => change(row.id, "label", e.target.value)}
+              onChange={(e) => change(row.id, { label: e.target.value })}
             />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className={labelClass}>
+              <span className="text-base-content/60">{t("status.intervalMinutes")}</span>
+              <input
+                className={inputClass}
+                type="number"
+                min={1}
+                max={UPTIME_MAX_INTERVAL}
+                required
+                value={row.intervalMinutes ?? UPTIME_DEFAULT_INTERVAL}
+                onChange={(e) => change(row.id, { intervalMinutes: e.target.value })}
+              />
+            </label>
+            <label className={labelClass}>
+              <span className="text-base-content/60">{t("status.retries")}</span>
+              <input
+                className={inputClass}
+                type="number"
+                min={0}
+                max={UPTIME_MAX_RETRIES}
+                required
+                value={row.retries ?? 0}
+                onChange={(e) => change(row.id, { retries: e.target.value })}
+              />
+            </label>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={row.paused ?? false}
+              onChange={(e) => change(row.id, { paused: e.target.checked })}
+            />
+            {t("status.maintenancePause")}
           </label>
           <button
             type="button"

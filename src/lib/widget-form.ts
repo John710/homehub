@@ -1,4 +1,5 @@
 /** Widget editor serialization, shared by every widget family without React or DOM state. */
+import { parseUptimeItems } from "@/lib/uptime";
 import { SYSTEM_METRICS, type WidgetType } from "@/lib/widgets";
 
 export interface ContainerRow {
@@ -14,6 +15,9 @@ export interface StatusRow {
   id: string;
   url: string;
   label: string;
+  intervalMinutes?: string;
+  retries?: string;
+  paused?: boolean;
 }
 
 /** Link row identifier. `crypto.randomUUID` is unavailable over HTTP (not a secure context). */
@@ -98,18 +102,14 @@ export function initialForm(
         showTitle: config.showTitle === false ? "false" : "true",
       };
     case "status": {
-      const legacyUrl = get("url");
-      const rows = (Array.isArray(config.items) ? config.items : []).map((it) => {
-        const item = (it ?? {}) as { url?: unknown; label?: unknown };
-        return {
-          id: editorRowId(),
-          url: item.url ? String(item.url) : "",
-          label: item.label ? String(item.label) : "",
-        };
-      });
-      if (rows.length === 0 && legacyUrl) {
-        rows.push({ id: editorRowId(), url: legacyUrl, label: get("label") });
-      }
+      const rows: StatusRow[] = parseUptimeItems(config).map((item) => ({
+        id: editorRowId(),
+        url: item.url,
+        label: item.label ?? "",
+        intervalMinutes: item.intervalMinutes?.toString(),
+        retries: item.retries?.toString(),
+        paused: item.paused,
+      }));
       return {
         mode: get("mode") || "checks",
         items: JSON.stringify(rows),
@@ -446,6 +446,9 @@ export function buildConfig(
         .map((row) => ({
           url: normalizeUrl(row.url ?? ""),
           label: row.label?.trim() ? row.label : undefined,
+          ...(row.intervalMinutes ? { intervalMinutes: Number(row.intervalMinutes) } : {}),
+          ...(row.retries ? { retries: Number(row.retries) } : {}),
+          ...(row.paused ? { paused: true } : {}),
         }))
         .filter((row) => row.url.length > 0);
       return {

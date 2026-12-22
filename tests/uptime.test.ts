@@ -19,6 +19,27 @@ describe("parseUptimeItems", () => {
     );
   });
 
+  it("keeps bounded settings for each address and ignores invalid legacy values", () => {
+    assert.deepEqual(
+      parseUptimeItems({
+        items: [
+          { url: "https://a.example", intervalMinutes: 5, retries: 2, paused: true },
+          { url: "https://b.example", intervalMinutes: 0, retries: 4, paused: "true" },
+        ],
+      }),
+      [
+        {
+          url: "https://a.example",
+          intervalMinutes: 5,
+          retries: 2,
+          paused: true,
+          label: undefined,
+        },
+        { url: "https://b.example", label: undefined },
+      ],
+    );
+  });
+
   it("reads list and legacy single-address formats, dropping empty addresses", () => {
     assert.deepEqual(
       parseUptimeItems({

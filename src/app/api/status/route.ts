@@ -5,7 +5,7 @@ import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 import { getOwnedWidget } from "@/lib/tenant";
-import { checkWidget, widgetHistory } from "@/lib/uptime-service";
+import { checkWidget, widgetHistory, widgetIncidents } from "@/lib/uptime-service";
 
 const bodySchema = z.object({ widgetId: z.string().min(1) });
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (widget.type !== "status")
     return NextResponse.json(await apiErrorBody("WRONG_TYPE"), { status: 400 });
 
-  await checkWidget(widget);
+  await checkWidget(widget, true);
   return NextResponse.json({ items: await widgetHistory(widget) });
 }
 
@@ -40,11 +40,19 @@ export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json(await apiErrorBody("UNAUTHORIZED"), { status: 401 });
 
-  const widgetId = new URL(request.url).searchParams.get("widgetId") ?? "";
+  const query = new URL(request.url).searchParams;
+  const widgetId = query.get("widgetId") ?? "";
   const widget = await getOwnedWidget(session.user.id, widgetId);
   if (!widget) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
   if (widget.type !== "status")
     return NextResponse.json(await apiErrorBody("WRONG_TYPE"), { status: 400 });
+
+  const address = query.get("incidentsFor");
+  if (address !== null) {
+    const incidents = await widgetIncidents(widget, address);
+    if (!incidents) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
+    return NextResponse.json({ incidents });
+  }
 
   return NextResponse.json({ items: await widgetHistory(widget) });
 }

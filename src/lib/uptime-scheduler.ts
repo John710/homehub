@@ -6,13 +6,14 @@ import { sampleSystemStat } from "@/lib/system-stats";
 import { runAllChecks } from "@/lib/uptime-service";
 
 /**
- * Background schedulers: uptime checks, container consumption capture and the notification
- * watchers (once a minute; each watcher throttles itself inside), image update checks
+ * The uptime scheduler dispatches due monitors every 15 seconds. Container consumption
+ * and notification watchers run once a minute, image update checks
  * (once every 5 minutes; the actual interval is set by the connection).
  * Started once on server start (see src/instrumentation.ts).
  */
 
 const INTERVAL_MS = 60_000;
+const UPTIME_TICK_MS = 15_000;
 const IMAGE_INTERVAL_MS = 5 * 60_000;
 const FIRST_RUN_DELAY_MS = 15_000;
 
@@ -65,7 +66,7 @@ export function startUptimeScheduler(): void {
   }
 
   setTimeout(() => void tick(), FIRST_RUN_DELAY_MS).unref();
-  setInterval(() => void tick(), INTERVAL_MS).unref();
+  setInterval(() => void tick(), UPTIME_TICK_MS).unref();
   setTimeout(() => void imageTick(), FIRST_RUN_DELAY_MS + 5_000).unref();
   setInterval(() => void imageTick(), IMAGE_INTERVAL_MS).unref();
   setTimeout(() => void statTick(), FIRST_RUN_DELAY_MS + 10_000).unref();

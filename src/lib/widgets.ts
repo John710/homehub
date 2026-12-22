@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DOCKER_ID_RE } from "@/lib/docker-id";
+import { UPTIME_MAX_INTERVAL, UPTIME_MAX_RETRIES } from "@/lib/uptime";
 
 /** Supported MVP widget types. */
 export const WIDGET_TYPES = [
@@ -237,6 +238,9 @@ export const configSchemas = {
         z.object({
           url: httpUrl,
           label: z.string().trim().max(120).optional(),
+          intervalMinutes: z.number().int().min(1).max(UPTIME_MAX_INTERVAL).optional(),
+          retries: z.number().int().min(0).max(UPTIME_MAX_RETRIES).optional(),
+          paused: z.boolean().optional(),
         }),
       )
       .max(20)

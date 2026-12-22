@@ -17,8 +17,10 @@ import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
 import { chartArea, projectChartSeries, smoothChartPath } from "@/lib/chart-path";
 import {
+  UPTIME_DEFAULT_INTERVAL,
   UPTIME_HISTORY_SLOTS,
   type UptimeHistoryItem,
+  type UptimeIncident,
   type UptimeState,
   uptimePercent,
 } from "@/lib/uptime";
@@ -131,7 +133,7 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
       <ul className="hh-links flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-1">
         {items.map((item) => {
           const last = item.samples.at(-1);
-          const dot = last ? sampleClass(last.state) : "bg-base-content/30";
+          const dot = item.paused || !last ? "bg-base-content/30" : sampleClass(last.state);
           const day = item.windows.day;
           const percent = day.total ? uptimePercent(day.total, day.up) : null;
           const offset = Math.max(0, UPTIME_HISTORY_SLOTS - item.samples.length);
@@ -163,6 +165,11 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
                 {last?.latencyMs != null && (
                   <span className="shrink-0 text-base-content/50 text-xs tabular-nums">
                     {t("status.latency", { value: Math.round(last.latencyMs) })}
+                  </span>
+                )}
+                {item.paused && (
+                  <span className="shrink-0 rounded-field bg-base-200 px-1.5 py-0.5 text-xs">
+                    {t("status.paused")}
                   </span>
                 )}
                 <Tooltip label={t("status.uptimeDay")} className="shrink-0">
@@ -218,12 +225,22 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
           );
         })}
       </ul>
-      {detail && <CheckDetails item={detail} onClose={() => setDetailUrl(null)} />}
+      {detail && url && (
+        <CheckDetails item={detail} historyUrl={url} onClose={() => setDetailUrl(null)} />
+      )}
     </div>
   );
 }
 
-function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () => void }) {
+function CheckDetails({
+  item,
+  historyUrl,
+  onClose,
+}: {
+  item: UptimeHistoryItem;
+  historyUrl: string;
+  onClose: () => void;
+}) {
   const t = useTranslations("status");
   const locale = useLocale();
   const responseTimes = item.samples.map((sample) =>
@@ -242,7 +259,9 @@ function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () 
       <div className="space-y-1">
         <p className="break-all text-base-content/65 text-sm">{item.url}</p>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          <strong>{last ? t(STATE_LABELS[last.state]) : t("noMeasurements")}</strong>
+          <strong>
+            {item.paused ? t("paused") : last ? t(STATE_LABELS[last.state]) : t("noMeasurements")}
+          </strong>
           {last && (
             <span className="text-base-content/65">{new Date(last.at).toLocaleString(locale)}</span>
           )}
@@ -251,6 +270,12 @@ function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () 
               {t("certDays", { count: item.certDaysLeft })}
             </span>
           )}
+        </p>
+        <p className="text-base-content/65 text-xs">
+          {t("checkPolicy", {
+            interval: item.intervalMinutes ?? UPTIME_DEFAULT_INTERVAL,
+            retries: item.retries ?? 0,
+          })}
         </p>
       </div>
       <dl className="grid grid-cols-3 gap-2">
@@ -289,6 +314,7 @@ function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () 
           </svg>
         </section>
       )}
+      <IncidentHistory url={`${historyUrl}&incidentsFor=${encodeURIComponent(item.url)}`} />
       {item.samples.length > 0 && (
         <section>
           <h3 className="mb-1 font-medium text-sm">{t("recentChecks")}</h3>
@@ -317,6 +343,47 @@ function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () 
         </section>
       )}
     </Modal>
+  );
+}
+
+function IncidentHistory({ url }: { url: string }) {
+  const t = useTranslations("status");
+  const common = useTranslations("common");
+  const locale = useLocale();
+  const { data, error } = useServiceData<{ incidents: UptimeIncident[] }>(url, POLL_MS);
+  const format = (at: number) => new Date(at).toLocaleString(locale);
+
+  return (
+    <section>
+      <h3 className="mb-1 font-medium text-sm">{t("incidentHistory")}</h3>
+      {error ? (
+        <p className="text-error text-xs" role="alert">
+          {common("genericError")}
+        </p>
+      ) : !data ? (
+        <p className="text-base-content/65 text-xs">{t("checking")}</p>
+      ) : data.incidents.length === 0 ? (
+        <p className="text-base-content/65 text-xs">{t("noIncidents")}</p>
+      ) : (
+        <ul className="max-h-48 divide-y divide-base-300 overflow-auto">
+          {data.incidents.map(({ id, startedAt, recoveredAt, status }) => (
+            <li key={id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1.5 text-xs">
+              <div>
+                <p>{t("incidentStarted", { time: format(startedAt) })}</p>
+                <p className={recoveredAt === null ? "text-error" : "text-base-content/65"}>
+                  {recoveredAt === null
+                    ? t("incidentOngoing")
+                    : t("incidentRecovered", { time: format(recoveredAt) })}
+                </p>
+              </div>
+              <span className="text-base-content/65">
+                {status === null ? t("requestError") : `HTTP ${status}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

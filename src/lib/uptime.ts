@@ -5,6 +5,9 @@
 export interface UptimeItem {
   url: string;
   label?: string;
+  intervalMinutes?: number;
+  retries?: number;
+  paused?: boolean;
 }
 
 /** HTTP methods available for uptime checks. */
@@ -16,6 +19,23 @@ export function isUptimeMethod(value: unknown): value is UptimeMethod {
 }
 
 export type UptimeState = "up" | "warn" | "down";
+
+export const UPTIME_DEFAULT_INTERVAL = 1;
+export const UPTIME_MAX_INTERVAL = 60;
+export const UPTIME_MAX_RETRIES = 3;
+
+export interface UptimeIncident {
+  id: string;
+  startedAt: number;
+  recoveredAt: number | null;
+  status: number | null;
+}
+
+function readBoundedInt(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
+    ? value
+    : undefined;
+}
 
 export const UPTIME_HISTORY_SLOTS = 60;
 export const UPTIME_WINDOWS = { day: 1, week: 7, month: 30 } as const;
@@ -36,9 +56,7 @@ export interface UptimeSample {
   at: number;
 }
 
-export interface UptimeHistoryItem {
-  url: string;
-  label?: string;
+export interface UptimeHistoryItem extends UptimeItem {
   /** Availability, % (over all stored history). */
   percent: number;
   total: number;
@@ -59,10 +77,15 @@ export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] 
   const seen = new Set<string>();
   const items = raw
     .map((entry) => {
-      const item = (entry ?? {}) as { url?: unknown; label?: unknown };
+      const item = (entry ?? {}) as Record<string, unknown>;
+      const intervalMinutes = readBoundedInt(item.intervalMinutes, 1, UPTIME_MAX_INTERVAL);
+      const retries = readBoundedInt(item.retries, 0, UPTIME_MAX_RETRIES);
       return {
         url: typeof item.url === "string" ? item.url.trim() : "",
         label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : undefined,
+        ...(intervalMinutes === undefined ? {} : { intervalMinutes }),
+        ...(retries === undefined ? {} : { retries }),
+        ...(item.paused === true ? { paused: true } : {}),
       };
     })
     .filter((item) => {
