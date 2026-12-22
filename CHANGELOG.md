@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Keep the gaps between Status check bars uniform at all widget widths.
+
 - Configure check intervals, retries and maintenance pauses per Status address and view incident history.
 
 - Give the Status widget equal-width check bars and add a monitor details panel with rolling uptime, response-time history and recent check results.

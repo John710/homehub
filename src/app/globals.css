@@ -1,6 +1,6 @@
 @import "./suite-theme.css";
 
-/* Whole CSS-pixel columns keep heartbeat widths consistent. Extra space goes between them. */
+/* Use the same width and gap for every heartbeat. Center the unused space at the edges. */
 .hh-status-history {
   display: grid;
   grid-template-columns: repeat(var(--status-slots), minmax(0, 1fr));
@@ -9,12 +9,12 @@
 
 @supports (width: round(down, 3.5px, 1px)) {
   .hh-status-history {
+    --status-track-width: calc((100% - (var(--status-slots) - 1) * 1px) / var(--status-slots));
     grid-template-columns: repeat(
         var(--status-slots),
-        max(1px, round(down, calc(100% / var(--status-slots) - 1px), 1px))
+        min(var(--status-track-width), max(1px, round(down, var(--status-track-width), 1px)))
       );
-    justify-content: space-between;
-    column-gap: 0;
+    justify-content: center;
   }
 }
 
