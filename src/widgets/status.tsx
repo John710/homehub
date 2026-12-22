@@ -21,6 +21,7 @@ import {
   UPTIME_HISTORY_SLOTS,
   type UptimeHistoryItem,
   type UptimeIncident,
+  type UptimeSample,
   type UptimeState,
   uptimePercent,
 } from "@/lib/uptime";
@@ -29,7 +30,14 @@ import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 const POLL_MS = 60_000;
-const HISTORY_STYLE = { "--status-slots": UPTIME_HISTORY_SLOTS } as CSSProperties;
+const BAR_WIDTH = 8;
+const BAR_STEP = 10;
+const HISTORY_WIDTH = (UPTIME_HISTORY_SLOTS - 1) * BAR_STEP + BAR_WIDTH;
+const HISTORY_HEIGHT = 28;
+const HISTORY_TARGETS = {
+  gridTemplateColumns: `repeat(${UPTIME_HISTORY_SLOTS}, minmax(0, 1fr))`,
+} as CSSProperties;
+const BAR_COLORS = { up: "fill-success", warn: "fill-warning", down: "fill-error" } as const;
 const STATE_LABELS = { up: "available", warn: "needsSignIn", down: "unavailable" } as const;
 const PERIOD_LABELS = { day: "periodDay", week: "periodWeek", month: "periodMonth" } as const;
 
@@ -70,7 +78,6 @@ function useStatusCaption(config: Record<string, unknown>, onRefresh: () => Prom
 /** Mode "checks": a list of addresses with an availability bar from the check history. */
 function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: string }) {
   const t = useTranslations();
-  const locale = useLocale();
   const url = id ? `/api/status?widgetId=${encodeURIComponent(id)}` : null;
   const { data, error, load, setData } = useServiceData<{ items: UptimeHistoryItem[] }>(
     url,
@@ -136,7 +143,6 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
           const dot = item.paused || !last ? "bg-base-content/30" : sampleClass(last.state);
           const day = item.windows.day;
           const percent = day.total ? uptimePercent(day.total, day.up) : null;
-          const offset = Math.max(0, UPTIME_HISTORY_SLOTS - item.samples.length);
           return (
             <li key={item.url} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
@@ -180,47 +186,7 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
                   </span>
                 </Tooltip>
               </div>
-              <div
-                className="hh-status-history h-9 rounded-md bg-base-200/50 p-1"
-                style={HISTORY_STYLE}
-              >
-                {Array.from({ length: UPTIME_HISTORY_SLOTS }, (_, index) => {
-                  // On the left are not-yet-checked slots (grey), on the right the actual checks.
-                  const sample = index >= offset ? item.samples[index - offset] : null;
-                  if (!sample) {
-                    return (
-                      <span
-                        // biome-ignore lint/suspicious/noArrayIndexKey: empty slots are stable
-                        key={`empty-${index}`}
-                        aria-hidden
-                        className="rounded-[2px] bg-base-300/70"
-                      />
-                    );
-                  }
-                  return (
-                    <Tooltip
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the bar's slots are not reordered
-                      key={`${sample.at}-${index}`}
-                      label={[
-                        t(`status.${STATE_LABELS[sample.state]}`),
-                        sample.status === null ? null : `HTTP ${sample.status}`,
-                        sample.latencyMs === null
-                          ? null
-                          : t("status.latency", { value: Math.round(sample.latencyMs) }),
-                        new Date(sample.at).toLocaleString(locale),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    >
-                      <span
-                        className={`block h-full w-full rounded-[2px] transition-opacity hover:opacity-70 ${sampleClass(
-                          sample.state,
-                        )}`}
-                      />
-                    </Tooltip>
-                  );
-                })}
-              </div>
+              <StatusHistory samples={item.samples} />
             </li>
           );
         })}
@@ -228,6 +194,65 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
       {detail && url && (
         <CheckDetails item={detail} historyUrl={url} onClose={() => setDetailUrl(null)} />
       )}
+    </div>
+  );
+}
+
+function StatusHistory({ samples }: { samples: UptimeSample[] }) {
+  const t = useTranslations("status");
+  const locale = useLocale();
+  const offset = Math.max(0, UPTIME_HISTORY_SLOTS - samples.length);
+  const slots = Array.from({ length: UPTIME_HISTORY_SLOTS }, (_, index) => {
+    const sample = samples[index - offset];
+    return { sample, x: index * BAR_STEP };
+  });
+
+  return (
+    <div className="hh-status-history h-9 rounded-md bg-base-200/50 p-1">
+      <div className="relative h-full">
+        {/* Draw the whole row in one coordinate system so rounding does not split it into pairs. */}
+        <svg
+          className="block h-full w-full"
+          viewBox={`0 0 ${HISTORY_WIDTH} ${HISTORY_HEIGHT}`}
+          preserveAspectRatio="none"
+          shapeRendering="geometricPrecision"
+          aria-hidden="true"
+        >
+          {slots.map(({ x, sample }) => (
+            <rect
+              key={x}
+              x={x}
+              width={BAR_WIDTH}
+              height={HISTORY_HEIGHT}
+              rx={2}
+              className={sample ? BAR_COLORS[sample.state] : "fill-base-300/70"}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 grid" style={HISTORY_TARGETS}>
+          {slots.map(({ x, sample }) =>
+            sample ? (
+              <Tooltip
+                key={x}
+                label={[
+                  t(STATE_LABELS[sample.state]),
+                  sample.status === null ? null : `HTTP ${sample.status}`,
+                  sample.latencyMs === null
+                    ? null
+                    : t("latency", { value: Math.round(sample.latencyMs) }),
+                  new Date(sample.at).toLocaleString(locale),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              >
+                <span className="block h-full" />
+              </Tooltip>
+            ) : (
+              <span key={x} aria-hidden />
+            ),
+          )}
+        </div>
+      </div>
     </div>
   );
 }

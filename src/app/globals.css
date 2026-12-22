@@ -1,23 +1,5 @@
 @import "./suite-theme.css";
 
-/* Use the same width and gap for every heartbeat. Center the unused space at the edges. */
-.hh-status-history {
-  display: grid;
-  grid-template-columns: repeat(var(--status-slots), minmax(0, 1fr));
-  column-gap: 1px;
-}
-
-@supports (width: round(down, 3.5px, 1px)) {
-  .hh-status-history {
-    --status-track-width: calc((100% - (var(--status-slots) - 1) * 1px) / var(--status-slots));
-    grid-template-columns: repeat(
-        var(--status-slots),
-        min(var(--status-track-width), max(1px, round(down, var(--status-track-width), 1px)))
-      );
-    justify-content: center;
-  }
-}
-
 /* Builder grid: a dotted background so the scale is visible. */
 .grid-stack {
   background-image: radial-gradient(

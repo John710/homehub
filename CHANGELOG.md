@@ -5,7 +5,7 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Keep the gaps between Status check bars uniform at all widget widths.
+- Fill the Status check history from edge to edge with equal-width bars and uniform gaps.
 
 - Configure check intervals, retries and maintenance pauses per Status address and view incident history.
 
