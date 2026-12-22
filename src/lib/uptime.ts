@@ -17,6 +17,14 @@ export function isUptimeMethod(value: unknown): value is UptimeMethod {
 
 export type UptimeState = "up" | "warn" | "down";
 
+export const UPTIME_HISTORY_SLOTS = 60;
+export const UPTIME_WINDOWS = { day: 1, week: 7, month: 30 } as const;
+
+export interface UptimeWindow {
+  total: number;
+  up: number;
+}
+
 export interface UptimeSample {
   ok: boolean;
   state: UptimeState;
@@ -35,6 +43,8 @@ export interface UptimeHistoryItem {
   percent: number;
   total: number;
   up: number;
+  /** Availability by check count within each rolling period. */
+  windows: Record<keyof typeof UPTIME_WINDOWS, UptimeWindow>;
   /** Days until the TLS certificate expires (https addresses), or null when unknown or not https. */
   certDaysLeft: number | null;
   samples: UptimeSample[];
@@ -46,6 +56,7 @@ export interface UptimeHistoryItem {
  */
 export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] {
   const raw = Array.isArray(config.items) ? config.items : [];
+  const seen = new Set<string>();
   const items = raw
     .map((entry) => {
       const item = (entry ?? {}) as { url?: unknown; label?: unknown };
@@ -54,7 +65,11 @@ export function parseUptimeItems(config: Record<string, unknown>): UptimeItem[] 
         label: typeof item.label === "string" && item.label.trim() ? item.label.trim() : undefined,
       };
     })
-    .filter((item) => item.url.length > 0);
+    .filter((item) => {
+      if (!item.url || seen.has(item.url)) return false;
+      seen.add(item.url);
+      return true;
+    });
   if (items.length === 0 && typeof config.url === "string" && config.url.trim()) {
     items.push({
       url: config.url.trim(),

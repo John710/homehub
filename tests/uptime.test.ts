@@ -3,6 +3,22 @@ import { describe, it } from "node:test";
 import { classifyStatus, isUptimeMethod, parseUptimeItems, uptimePercent } from "@/lib/uptime";
 
 describe("parseUptimeItems", () => {
+  it("uses the first label for repeated addresses sharing one history", () => {
+    assert.deepEqual(
+      parseUptimeItems({
+        items: [
+          { url: " https://a.example ", label: " First " },
+          { url: "https://a.example", label: "Second" },
+          { url: "https://b.example" },
+        ],
+      }),
+      [
+        { url: "https://a.example", label: "First" },
+        { url: "https://b.example", label: undefined },
+      ],
+    );
+  });
+
   it("reads list and legacy single-address formats, dropping empty addresses", () => {
     assert.deepEqual(
       parseUptimeItems({

@@ -35,6 +35,7 @@
 - Build personal dashboards from pages and widgets.
 - Connect Docker, Proxmox, AdGuard Home, CrowdSec and other services.
 - Display Anchor notes, Speedtest results, FinApp summaries and Familee birthdays.
+- Monitor HTTP services with response history, rolling availability and outage alerts.
 
 ## Related projects
 

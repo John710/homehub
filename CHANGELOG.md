@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Give the Status widget equal-width check bars and add a monitor details panel with rolling uptime, response-time history and recent check results.
+
 ## [0.7.2] - 2026-12-22
 
 - Prevent vertical clipping of brand names and show hover tooltips only after positioning them.

@@ -43,6 +43,8 @@ export async function GET(request: Request) {
   const widgetId = new URL(request.url).searchParams.get("widgetId") ?? "";
   const widget = await getOwnedWidget(session.user.id, widgetId);
   if (!widget) return NextResponse.json(await apiErrorBody("NOT_FOUND"), { status: 404 });
+  if (widget.type !== "status")
+    return NextResponse.json(await apiErrorBody("WRONG_TYPE"), { status: 400 });
 
   return NextResponse.json({ items: await widgetHistory(widget) });
 }

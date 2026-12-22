@@ -10,18 +10,26 @@
  *   · response — shows the raw answer of one request (the old "API" widget).
  */
 
-import { Activity } from "lucide-react";
+import { Activity, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { type CSSProperties, useCallback, useState } from "react";
+import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
-import type { UptimeHistoryItem, UptimeState } from "@/lib/uptime";
+import { chartArea, projectChartSeries, smoothChartPath } from "@/lib/chart-path";
+import {
+  UPTIME_HISTORY_SLOTS,
+  type UptimeHistoryItem,
+  type UptimeState,
+  uptimePercent,
+} from "@/lib/uptime";
 import { useServiceData } from "@/lib/use-service-data";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 const POLL_MS = 60_000;
-/** How many segments we draw in advance: free ones are grey and fill in as checks arrive. */
-const SLOTS = 60;
+const HISTORY_STYLE = { "--status-slots": UPTIME_HISTORY_SLOTS } as CSSProperties;
+const STATE_LABELS = { up: "available", warn: "needsSignIn", down: "unavailable" } as const;
+const PERIOD_LABELS = { day: "periodDay", week: "periodWeek", month: "periodMonth" } as const;
 
 function percentClass(percent: number): string {
   if (percent >= 99) return "text-success";
@@ -62,9 +70,14 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
   const t = useTranslations();
   const locale = useLocale();
   const url = id ? `/api/status?widgetId=${encodeURIComponent(id)}` : null;
-  const { data, error, load } = useServiceData<{ items: UptimeHistoryItem[] }>(url, POLL_MS);
+  const { data, error, load, setData } = useServiceData<{ items: UptimeHistoryItem[] }>(
+    url,
+    POLL_MS,
+  );
   const [checkError, setCheckError] = useState<string | null>(null);
+  const [detailUrl, setDetailUrl] = useState<string | null>(null);
   const items = data?.items ?? [];
+  const detail = items.find((item) => item.url === detailUrl);
   const loading = Boolean(id && !data && !error);
   const check = useCallback(async () => {
     if (!id) return;
@@ -76,19 +89,15 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
         body: JSON.stringify({ widgetId: id }),
       });
       if (!response.ok) throw new Error();
-      await load();
+      const history = (await response.json()) as { items: UptimeHistoryItem[] };
+      setData(history);
+      if (error) await load();
     } catch {
       setCheckError(t("common.genericError"));
     }
-  }, [id, load, t]);
+  }, [error, id, load, setData, t]);
 
   const caption = useStatusCaption(config, check);
-
-  const stateLabel = (state: UptimeState) => {
-    if (state === "up") return t("status.available");
-    if (state === "warn") return t("status.needsSignIn");
-    return t("status.unavailable");
-  };
 
   if (items.length === 0) {
     if (loading) {
@@ -119,10 +128,13 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
           {checkError || error}
         </p>
       )}
-      <ul className="hh-links flex min-h-0 flex-1 flex-col justify-center gap-2 overflow-auto p-1">
+      <ul className="hh-links flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-1">
         {items.map((item) => {
-          const last = item.samples.length > 0 ? item.samples[item.samples.length - 1] : null;
+          const last = item.samples.at(-1);
           const dot = last ? sampleClass(last.state) : "bg-base-content/30";
+          const day = item.windows.day;
+          const percent = day.total ? uptimePercent(day.total, day.up) : null;
+          const offset = Math.max(0, UPTIME_HISTORY_SLOTS - item.samples.length);
           return (
             <li key={item.url} className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
@@ -138,28 +150,43 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
                   }
                   className="min-w-0 flex-1"
                 >
-                  <span className="block truncate text-sm">{item.label || item.url}</span>
+                  <button
+                    type="button"
+                    className="widget-no-drag flex w-full min-w-0 items-center gap-1 text-start text-sm hover:text-primary"
+                    aria-label={t("status.openDetails", { label: item.label || item.url })}
+                    onClick={() => setDetailUrl(item.url)}
+                  >
+                    <span className="truncate">{item.label || item.url}</span>
+                    <ChevronRight className="size-3 shrink-0" aria-hidden />
+                  </button>
                 </Tooltip>
                 {last?.latencyMs != null && (
                   <span className="shrink-0 text-base-content/50 text-xs tabular-nums">
                     {t("status.latency", { value: Math.round(last.latencyMs) })}
                   </span>
                 )}
-                <span className={`shrink-0 text-xs ${percentClass(item.percent)}`}>
-                  {item.percent}%
-                </span>
+                <Tooltip label={t("status.uptimeDay")} className="shrink-0">
+                  <span
+                    className={`text-xs tabular-nums ${percent === null ? "text-base-content/55" : percentClass(percent)}`}
+                  >
+                    {percent === null ? "—" : `${percent}%`}
+                  </span>
+                </Tooltip>
               </div>
-              <div className="flex h-9 items-stretch gap-[2px] rounded-md bg-base-200/50 p-1">
-                {Array.from({ length: SLOTS }, (_, index) => {
+              <div
+                className="hh-status-history h-9 rounded-md bg-base-200/50 p-1"
+                style={HISTORY_STYLE}
+              >
+                {Array.from({ length: UPTIME_HISTORY_SLOTS }, (_, index) => {
                   // On the left are not-yet-checked slots (grey), on the right the actual checks.
-                  const offset = Math.max(0, SLOTS - item.samples.length);
                   const sample = index >= offset ? item.samples[index - offset] : null;
                   if (!sample) {
                     return (
                       <span
                         // biome-ignore lint/suspicious/noArrayIndexKey: empty slots are stable
                         key={`empty-${index}`}
-                        className="flex-1 rounded-[2px] bg-base-300/70"
+                        aria-hidden
+                        className="rounded-[2px] bg-base-300/70"
                       />
                     );
                   }
@@ -167,10 +194,16 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
                     <Tooltip
                       // biome-ignore lint/suspicious/noArrayIndexKey: the bar's slots are not reordered
                       key={`${sample.at}-${index}`}
-                      className="flex-1"
-                      label={`${stateLabel(sample.state)}${
-                        sample.status ? ` (${sample.status})` : ""
-                      } · ${new Date(sample.at).toLocaleString(locale)}`}
+                      label={[
+                        t(`status.${STATE_LABELS[sample.state]}`),
+                        sample.status === null ? null : `HTTP ${sample.status}`,
+                        sample.latencyMs === null
+                          ? null
+                          : t("status.latency", { value: Math.round(sample.latencyMs) }),
+                        new Date(sample.at).toLocaleString(locale),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     >
                       <span
                         className={`block h-full w-full rounded-[2px] transition-opacity hover:opacity-70 ${sampleClass(
@@ -185,7 +218,105 @@ function ChecksStatus({ config, id }: { config: Record<string, unknown>; id?: st
           );
         })}
       </ul>
+      {detail && <CheckDetails item={detail} onClose={() => setDetailUrl(null)} />}
     </div>
+  );
+}
+
+function CheckDetails({ item, onClose }: { item: UptimeHistoryItem; onClose: () => void }) {
+  const t = useTranslations("status");
+  const locale = useLocale();
+  const responseTimes = item.samples.map((sample) =>
+    sample.status === null ? null : sample.latencyMs,
+  );
+  const { segments } = projectChartSeries(responseTimes, 320, 38);
+  const lines = segments
+    .filter((segment) => segment.length >= 2)
+    .map((segment) => {
+      const path = smoothChartPath(segment);
+      return { path, area: chartArea(path, segment, 40) };
+    });
+  const last = item.samples.at(-1);
+  return (
+    <Modal title={item.label || item.url} onClose={onClose} size="lg">
+      <div className="space-y-1">
+        <p className="break-all text-base-content/65 text-sm">{item.url}</p>
+        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <strong>{last ? t(STATE_LABELS[last.state]) : t("noMeasurements")}</strong>
+          {last && (
+            <span className="text-base-content/65">{new Date(last.at).toLocaleString(locale)}</span>
+          )}
+          {item.certDaysLeft !== null && (
+            <span className="text-base-content/65">
+              {t("certDays", { count: item.certDaysLeft })}
+            </span>
+          )}
+        </p>
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        {(["day", "week", "month"] as const).map((period) => {
+          const { total, up } = item.windows[period];
+          const percent = total ? uptimePercent(total, up) : null;
+          return (
+            <div key={period} className="min-w-0 rounded-field bg-base-200/60 p-2">
+              <dt className="text-base-content/70 text-xs">{t(PERIOD_LABELS[period])}</dt>
+              <dd
+                className={`font-semibold tabular-nums ${percent === null ? "" : percentClass(percent)}`}
+              >
+                {percent === null ? "—" : `${percent}%`}
+              </dd>
+              {total > 0 && (
+                <dd className="text-base-content/65 text-xs">
+                  {t("successfulChecks", { up, total })}
+                </dd>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+      {lines.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-medium text-sm">{t("responseHistory")}</h3>
+          <svg viewBox="0 0 320 40" preserveAspectRatio="none" className="h-16 w-full" aria-hidden>
+            <path d={lines.map(({ area }) => area).join(" ")} className="fill-primary/10" />
+            <path
+              d={lines.map(({ path }) => path).join(" ")}
+              className="stroke-primary"
+              fill="none"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </section>
+      )}
+      {item.samples.length > 0 && (
+        <section>
+          <h3 className="mb-1 font-medium text-sm">{t("recentChecks")}</h3>
+          <ul className="divide-y divide-base-300">
+            {item.samples
+              .slice(-8)
+              .reverse()
+              .map((sample) => (
+                <li
+                  key={sample.at}
+                  className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-1.5 text-xs"
+                >
+                  <span className="text-base-content/65">
+                    {new Date(sample.at).toLocaleString(locale)}
+                  </span>
+                  <span className="flex flex-wrap gap-x-2 tabular-nums">
+                    <span>{t(STATE_LABELS[sample.state])}</span>
+                    {sample.status !== null && <span>HTTP {sample.status}</span>}
+                    {sample.latencyMs !== null && (
+                      <span>{t("latency", { value: Math.round(sample.latencyMs) })}</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </Modal>
   );
 }
 

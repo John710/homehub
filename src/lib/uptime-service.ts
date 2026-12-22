@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { page, statusSample, widget } from "@/db/schema";
 import { withDbLock } from "@/lib/db-lock";
@@ -13,6 +13,8 @@ import {
   classifyStatus,
   isUptimeMethod,
   parseUptimeItems,
+  UPTIME_HISTORY_SLOTS,
+  UPTIME_WINDOWS,
   type UptimeHistoryItem,
   uptimePercent,
 } from "@/lib/uptime";
@@ -21,8 +23,7 @@ type WidgetRow = typeof widget.$inferSelect;
 
 /** At most one write per this interval per address: dedup between the widget and the scheduler. */
 export const MIN_SAMPLE_INTERVAL_MS = 45_000;
-/** How many latest checks we return for the bar. */
-const BAR_SAMPLES = 60;
+const DAY_MS = 86_400_000;
 
 function expectOf(config: Record<string, unknown>): number | undefined {
   return typeof config.expectStatus === "number" ? config.expectStatus : undefined;
@@ -151,9 +152,16 @@ async function checkWidgetLocked(row: WidgetRow): Promise<void> {
 /** History by the widget's addresses: the bar of latest checks and availability over all time. */
 export async function widgetHistory(row: WidgetRow): Promise<UptimeHistoryItem[]> {
   const config = safeJson(row.configJson);
+  if (config.mode === "service" || config.mode === "response") return [];
   const items = parseUptimeItems(config);
   const expect = expectOf(config);
   const out: UptimeHistoryItem[] = [];
+  const now = Date.now();
+  const online = eq(statusSample.ok, true);
+  const since = (days: number) => gte(statusSample.checkedAt, new Date(now - days * DAY_MS));
+  const day = since(UPTIME_WINDOWS.day);
+  const week = since(UPTIME_WINDOWS.week);
+  const month = since(UPTIME_WINDOWS.month);
   for (const item of items) {
     const where = and(eq(statusSample.widgetId, row.id), eq(statusSample.url, item.url));
     const recent = await db
@@ -166,21 +174,33 @@ export async function widgetHistory(row: WidgetRow): Promise<UptimeHistoryItem[]
       .from(statusSample)
       .where(where)
       .orderBy(desc(statusSample.checkedAt))
-      .limit(BAR_SAMPLES);
-    const [totalRow] = await db.select({ n: count() }).from(statusSample).where(where).limit(1);
-    const total = totalRow?.n ?? 0;
-    const [upRow] = await db
-      .select({ n: count() })
+      .limit(UPTIME_HISTORY_SLOTS);
+    const [counts] = await db
+      .select({
+        total: count(),
+        up: count(sql`case when ${online} then 1 end`),
+        dayTotal: count(sql`case when ${day} then 1 end`),
+        dayUp: count(sql`case when ${and(day, online)} then 1 end`),
+        weekTotal: count(sql`case when ${week} then 1 end`),
+        weekUp: count(sql`case when ${and(week, online)} then 1 end`),
+        monthTotal: count(sql`case when ${month} then 1 end`),
+        monthUp: count(sql`case when ${and(month, online)} then 1 end`),
+      })
       .from(statusSample)
-      .where(and(where, eq(statusSample.ok, true)))
-      .limit(1);
-    const up = upRow?.n ?? 0;
+      .where(where);
+    const total = counts?.total ?? 0;
+    const up = counts?.up ?? 0;
     out.push({
       url: item.url,
       label: item.label,
       percent: uptimePercent(total, up),
       total,
       up,
+      windows: {
+        day: { total: counts?.dayTotal ?? 0, up: counts?.dayUp ?? 0 },
+        week: { total: counts?.weekTotal ?? 0, up: counts?.weekUp ?? 0 },
+        month: { total: counts?.monthTotal ?? 0, up: counts?.monthUp ?? 0 },
+      },
       certDaysLeft: await certDaysLeft(item.url),
       samples: recent.reverse().map((r) => ({
         ok: r.ok,
