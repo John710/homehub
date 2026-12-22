@@ -4,11 +4,14 @@
 
 import type { integrationConnection } from "@/db/schema";
 import { connectionJson, connectionRaw } from "@/lib/connection-http";
+import { HttpError } from "@/lib/http";
 import {
   type ImmichNamedItem,
+  type ImmichStatistics,
   normalizeImmichAlbums,
   normalizeImmichAssetIds,
   normalizeImmichPeople,
+  normalizeImmichStatistics,
 } from "@/lib/immich";
 
 type ConnectionRow = typeof integrationConnection.$inferSelect;
@@ -102,4 +105,12 @@ export async function fetchImmichThumbnail(
     body: res.body,
     contentType: res.headers.get("content-type") ?? "image/jpeg",
   };
+}
+
+export async function fetchImmichStatistics(conn: ConnectionRow): Promise<ImmichStatistics> {
+  const current = await connectionJson(conn, "/api/server/statistics").catch((error: unknown) => {
+    if (!(error instanceof HttpError) || error.status !== 404) throw error;
+    return connectionJson(conn, "/api/server-info/statistics");
+  });
+  return normalizeImmichStatistics(current);
 }

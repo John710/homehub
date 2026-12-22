@@ -6,6 +6,15 @@ import { IconPicker } from "@/components/icon-picker";
 import { ImageField } from "@/components/image-field";
 import { Modal } from "@/components/modal";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import {
+  CONTAINER_SERVICE_FIELDS,
+  CONTAINER_SERVICE_LIMIT,
+  type ContainerService,
+  containerServiceSchema,
+  detectContainerService,
+  readLegacyContainerService,
+} from "@/lib/container-service";
+import { isHaPickableDomain } from "@/lib/homeassistant";
 import { AGENT_PROVIDER_ID, INFRA_PROVIDERS } from "@/lib/infra";
 import { guessIconRef } from "@/lib/selfhst";
 import {
@@ -17,23 +26,15 @@ import {
 import {
   buildConfig,
   type ContainerRow,
-  type ContainerWidgetForm,
   editorRowId,
   initialForm,
-  readContainerWidgetForms,
   type StatusRow,
 } from "@/lib/widget-form";
-import {
-  CONTAINER_WIDGET_TYPES,
-  type ContainerWidgetType,
-  defaultWidgetConfig,
-  MAX_CONTAINER_WIDGETS,
-  type WidgetData,
-  type WidgetType,
-} from "@/lib/widgets";
+import { defaultWidgetConfig, type WidgetData, type WidgetType } from "@/lib/widgets";
 import type { ConnectionOption } from "./grid-board";
 import {
   HaCameraFields,
+  HaEntityChecklist,
   HaIconsFields,
   HaListFields,
   HaSensorFields,
@@ -1888,6 +1889,10 @@ function ContainerFields({
     const single = form.mode !== "grid";
     const exists = rowsRef.current.find((r) => r.id === id);
     if (exists) {
+      if (single) {
+        set("service", "null");
+        set("legacyServices", "[]");
+      }
       commit(single ? [] : rowsRef.current.filter((r) => r.id !== id));
       return;
     }
@@ -1899,11 +1904,35 @@ function ContainerFields({
       url: "",
       image: container.image,
     };
+    if (single) {
+      set("service", "null");
+      set("legacyServices", "[]");
+    }
     commit(single ? [row] : [...rowsRef.current, row]);
     void autoIcon(id, container.image);
   }
 
   const selectedIds = new Set(rows.map((r) => r.id));
+
+  const target = rows[0];
+  const image = available.find(
+    (container) => container.id === target?.id || container.name === target?.id,
+  )?.image;
+  const provider = image && form.mode !== "grid" ? detectContainerService(image) : undefined;
+  const parsed = containerServiceSchema.safeParse(JSON.parse(form.service || "null"));
+  const currentService =
+    parsed.success && parsed.data.provider === provider ? parsed.data : undefined;
+  const legacy =
+    provider && !currentService
+      ? readLegacyContainerService(JSON.parse(form.legacyServices || "[]"), provider)
+      : undefined;
+
+  useEffect(() => {
+    if (legacy && provider) {
+      set("service", JSON.stringify(legacy));
+      set("legacyServices", "[]");
+    }
+  }, [legacy, provider, set]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -1912,7 +1941,13 @@ function ContainerFields({
         <select
           className={inputClass}
           value={form.connectionId}
-          onChange={(e) => set("connectionId", e.target.value)}
+          onChange={(e) => {
+            setAvailable([]);
+            commit([]);
+            set("service", "null");
+            set("legacyServices", "[]");
+            set("connectionId", e.target.value);
+          }}
         >
           <option value="">{t("field.connectionNone")}</option>
           {dockerConnections.map((c) => (
@@ -2072,108 +2107,100 @@ function ContainerFields({
           })}
         </ul>
       </div>
-      {form.mode !== "grid" && rows.length === 1 && (
-        <ContainerEmbeddedFields
-          value={form.embeddedWidgets}
-          onChange={(value) => set("embeddedWidgets", value)}
-          connections={connections}
-        />
+      {provider && target && (
+        <fieldset className="flex min-w-0 flex-col gap-2 rounded-box border border-base-300 p-2.5">
+          <legend className="px-1 font-medium text-sm">
+            {t("container.serviceSummary")} ·{" "}
+            {INFRA_PROVIDERS.find((item) => item.id === provider)?.name ?? provider}
+          </legend>
+          <label className={labelClass}>
+            <span className="text-base-content/60">{t("field.connection")}</span>
+            <select
+              className={inputClass}
+              value={(currentService ?? legacy)?.connectionId ?? ""}
+              onChange={(event) => {
+                const connectionId = event.target.value;
+                const service: ContainerService | null = connectionId
+                  ? provider === "homeassistant"
+                    ? { provider, connectionId, entityIds: [] }
+                    : { provider, connectionId }
+                  : null;
+                set("service", JSON.stringify(service));
+                set("legacyServices", "[]");
+              }}
+            >
+              <option value="">{t("field.connectionNone")}</option>
+              {connections
+                .filter((connection) => connection.providerId === provider)
+                .map((connection) => (
+                  <option key={connection.id} value={connection.id}>
+                    {connection.name
+                      ? `${connection.name} — ${connection.baseUrl}`
+                      : connection.baseUrl}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {currentService && currentService.provider !== "homeassistant" && (
+            <ContainerMetricFields
+              service={currentService}
+              onChange={(fields) => set("service", JSON.stringify({ ...currentService, fields }))}
+            />
+          )}
+          {currentService?.provider === "homeassistant" && (
+            <>
+              <p className="text-base-content/65 text-xs">{t("container.serviceDevicesHint")}</p>
+              <HaEntityChecklist
+                key={currentService.connectionId}
+                connectionId={currentService.connectionId}
+                selected={currentService.entityIds}
+                onChange={(entityIds) =>
+                  set("service", JSON.stringify({ ...currentService, entityIds }))
+                }
+                filter={(entity) => isHaPickableDomain(entity.domain)}
+                limit={CONTAINER_SERVICE_LIMIT}
+              />
+            </>
+          )}
+        </fieldset>
       )}
     </div>
   );
 }
 
-function ContainerEmbeddedFields({
-  value,
+function ContainerMetricFields({
+  service,
   onChange,
-  connections,
 }: {
-  value: string;
-  onChange: (value: string) => void;
-  connections: ConnectionOption[];
+  service: Exclude<ContainerService, { provider: "homeassistant" }>;
+  onChange: (fields: string[]) => void;
 }) {
-  const t = useTranslations();
-  const rows = readContainerWidgetForms(value);
-  const latest = useRef(rows);
-  latest.current = rows;
-
-  function commit(next: ContainerWidgetForm[]) {
-    latest.current = next;
-    onChange(JSON.stringify(next));
-  }
-
+  const t = useTranslations("container");
+  const fields: readonly string[] = CONTAINER_SERVICE_FIELDS[service.provider];
+  const selected = service.fields ?? fields;
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2 rounded-box border border-base-300 p-2.5">
-      <legend className="px-1 font-medium text-sm">{t("container.embeddedWidgets")}</legend>
-      {rows.map((entry) => (
-        <details key={entry.id} className="rounded-field border border-base-300 p-2">
-          <summary className="cursor-pointer text-sm">{t(`widgetType.${entry.type}`)}</summary>
-          <div className="mt-2 flex flex-col gap-2">
-            <label className={labelClass}>
-              <span className="text-base-content/60">{t("container.embeddedType")}</span>
-              <select
-                className={inputClass}
-                value={entry.type}
-                onChange={(event) => {
-                  const type = event.target.value as ContainerWidgetType;
-                  commit(
-                    latest.current.map((row) =>
-                      row.id === entry.id
-                        ? { ...row, type, form: initialForm(type, defaultWidgetConfig(type)) }
-                        : row,
-                    ),
-                  );
-                }}
-              >
-                {CONTAINER_WIDGET_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`widgetType.${type}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Fields
-              key={entry.type}
-              type={entry.type}
-              form={entry.form}
-              connections={connections}
-              set={(key, field) =>
-                commit(
-                  latest.current.map((row) =>
-                    row.id === entry.id ? { ...row, form: { ...row.form, [key]: field } } : row,
-                  ),
-                )
-              }
-            />
-            <button
-              type="button"
-              className={`${ghostButtonClass} self-end text-error`}
-              onClick={() => commit(latest.current.filter((row) => row.id !== entry.id))}
-            >
-              {t("builder.delete")}
-            </button>
-          </div>
-        </details>
-      ))}
-      {rows.length < MAX_CONTAINER_WIDGETS && (
-        <button
-          type="button"
-          className={`${ghostButtonClass} self-start`}
-          onClick={() => {
-            const type = "note";
-            commit([
-              ...latest.current,
-              {
-                id: editorRowId(),
-                type,
-                form: initialForm(type, defaultWidgetConfig(type)),
-              },
-            ]);
-          }}
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="mb-1 text-base-content/65 text-xs">{t("serviceFieldSelection")}</legend>
+      {fields.map((field) => (
+        <label
+          key={field}
+          className="flex items-center gap-1.5 rounded-field bg-base-200/50 px-2 py-1 text-sm"
         >
-          {t("container.addEmbeddedWidget")}
-        </button>
-      )}
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={selected.includes(field)}
+            disabled={!selected.includes(field) && selected.length >= CONTAINER_SERVICE_LIMIT}
+            onChange={(event) => {
+              const next = new Set(selected);
+              if (event.target.checked) next.add(field);
+              else next.delete(field);
+              onChange(fields.filter((name) => next.has(name)));
+            }}
+          />
+          {t(`serviceFields.${field}`)}
+        </label>
+      ))}
     </fieldset>
   );
 }

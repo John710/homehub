@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { detectContainerService, readContainerService } from "@/lib/container-service";
 import { buildConfig, initialForm } from "@/lib/widget-form";
 import {
   defaultWidgetConfig,
@@ -282,40 +283,65 @@ describe("widget editor configuration", () => {
     assert.equal(result.showTitle, false);
   });
 
-  it("round-trips and validates embedded service widgets on a single container", () => {
+  it("matches the real container image and round-trips the compact service selection", () => {
+    assert.equal(detectContainerService("ghcr.io/immich-app/immich-server:v2"), "immich");
+    assert.equal(
+      detectContainerService("ghcr.io/immich-app/immich-machine-learning:v2"),
+      undefined,
+    );
+    assert.equal(
+      detectContainerService("ghcr.io/home-assistant/qemux86-64-homeassistant@sha256:abc"),
+      "homeassistant",
+    );
+    assert.equal(detectContainerService("adguard/adguardhome:latest"), "adguard");
+    assert.equal(detectContainerService("redis:8"), undefined);
+    const service = { provider: "immich", connectionId: "immich-1", fields: ["photos", "storage"] };
     const form = initialForm("container", {
       connectionId: "docker-1",
-      items: [{ id: "adguard", name: "AdGuard" }],
-      embeddedWidgets: [
-        {
-          id: "embedded-1",
-          type: "adguard",
-          config: { connectionId: "adguard-1", title: "DNS", showTitle: false },
-        },
-      ],
+      items: [{ id: "immich-server" }],
+      service,
     });
     const parsed = validateWidgetConfig("container", buildConfig("container", form));
     assert.ok(parsed.ok);
-    assert.deepEqual(parsed.config.embeddedWidgets, [
-      {
-        id: "embedded-1",
-        type: "adguard",
-        config: { connectionId: "adguard-1", title: "DNS", showTitle: false },
-      },
-    ]);
-    assert.equal(buildConfig("container", { ...form, mode: "grid" }).embeddedWidgets, undefined);
-    const invalid = validateWidgetConfig("container", {
-      embeddedWidgets: [{ id: "wrong", type: "adguard", config: { connectionId: 123 } }],
-    });
-    assert.equal(invalid.ok, false);
-    if (!invalid.ok)
-      assert.deepEqual(invalid.issues[0]?.path, ["embeddedWidgets", 0, "config", "connectionId"]);
+    assert.deepEqual(readContainerService(parsed.config, "immich"), service);
+    assert.equal(readContainerService(parsed.config, "adguard"), undefined);
+    assert.equal(buildConfig("container", { ...form, mode: "grid" }).service, undefined);
+  });
+
+  it("limits Home Assistant to four entities and discards incompatible legacy widgets", () => {
     assert.equal(
       validateWidgetConfig("container", {
-        embeddedWidgets: [{ id: "wrong", type: "container", config: {} }],
+        service: {
+          provider: "homeassistant",
+          connectionId: "ha-1",
+          entityIds: ["sensor.a", "sensor.b", "sensor.c", "sensor.d", "sensor.e"],
+        },
       }).ok,
       false,
     );
+    assert.equal(
+      validateWidgetConfig("container", {
+        service: { provider: "immich", connectionId: "immich-1", fields: ["photos", "ping"] },
+      }).ok,
+      false,
+    );
+    const legacy = {
+      embeddedWidgets: [
+        { type: "proxmox-info", config: { connectionId: "pve" } },
+        { type: "immich", config: { connectionId: "immich-1" } },
+        { type: "homeassistant-switch", config: { connectionId: "ha-1", entity: "switch.test" } },
+      ],
+    };
+    assert.deepEqual(readContainerService(legacy, "immich"), {
+      provider: "immich",
+      connectionId: "immich-1",
+    });
+    assert.deepEqual(readContainerService(legacy, "homeassistant"), {
+      provider: "homeassistant",
+      connectionId: "ha-1",
+      entityIds: ["switch.test"],
+    });
+    assert.equal(readContainerService(legacy, "traefik"), undefined);
   });
 
   it("round-trips separate check policies for each monitor", () => {

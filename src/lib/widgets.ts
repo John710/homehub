@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { containerServiceSchema } from "@/lib/container-service";
 import { DOCKER_ID_RE } from "@/lib/docker-id";
 import { UPTIME_MAX_INTERVAL, UPTIME_MAX_RETRIES } from "@/lib/uptime";
 
@@ -54,67 +55,6 @@ export type WidgetType = (typeof WIDGET_TYPES)[number];
 
 export function isWidgetType(value: unknown): value is WidgetType {
   return typeof value === "string" && (WIDGET_TYPES as readonly string[]).includes(value);
-}
-
-/** Integration widgets that can render without their own saved dashboard card. */
-export const CONTAINER_WIDGET_TYPES = [
-  "note",
-  "note-add",
-  "familee",
-  "finapp-balance",
-  "finapp-accounts",
-  "finapp-month",
-  "finapp-categories",
-  "finapp-budgets",
-  "finapp-debts",
-  "finapp-upcoming",
-  "finapp-add",
-  "homeassistant-switch",
-  "homeassistant-sensor",
-  "homeassistant-list",
-  "homeassistant-icons",
-  "homeassistant-camera",
-  "proxmox",
-  "proxmox-node",
-  "proxmox-guest",
-  "proxmox-storage",
-  "proxmox-tasks",
-  "proxmox-backups",
-  "proxmox-info",
-  "proxmox-rrd",
-  "proxmox-replication",
-  "proxmox-ha",
-  "proxmox-network",
-  "openwrt",
-  "3x-ui",
-  "3x-ui-stats",
-  "immich",
-  "forkop",
-  "speedtest",
-  "traefik",
-  "crowdsec",
-  "databasus",
-  "zerobyte",
-  "adguard",
-] as const satisfies readonly WidgetType[];
-
-export type ContainerWidgetType = (typeof CONTAINER_WIDGET_TYPES)[number];
-export const MAX_CONTAINER_WIDGETS = 4;
-const embeddedWidgetsSchema = z
-  .array(
-    z.object({
-      id: z.string().min(1).max(64),
-      type: z.enum(CONTAINER_WIDGET_TYPES),
-      config: z.record(z.string(), z.unknown()),
-    }),
-  )
-  .max(MAX_CONTAINER_WIDGETS)
-  .refine((widgets) => new Set(widgets.map(({ id }) => id)).size === widgets.length);
-
-export function readContainerWidgets(config: Record<string, unknown>) {
-  if (config.mode === "grid") return [];
-  const parsed = embeddedWidgetsSchema.safeParse(config.embeddedWidgets);
-  return parsed.success ? parsed.data : [];
 }
 
 /** The host metrics the "System" widget can show, in the order they are laid out. */
@@ -326,7 +266,7 @@ export const configSchemas = {
     title: z.string().trim().max(120).optional(),
     showTitle: z.boolean().optional(),
     mode: z.enum(["single", "grid"]).default("single"),
-    embeddedWidgets: embeddedWidgetsSchema.optional(),
+    service: containerServiceSchema.optional(),
     resources: z.enum(["numbers", "charts"]).default("numbers"),
     items: z
       .array(
@@ -603,25 +543,8 @@ export function validateWidgetConfig(
   const parsed = configSchemas[type].safeParse(config ?? {});
   if (!parsed.success) return { ok: false, issues: parsed.error.issues };
   const validated = parsed.data as Record<string, unknown>;
-  if (type !== "container" || validated.embeddedWidgets === undefined) {
-    return { ok: true, config: validated };
-  }
-
-  const embeddedWidgets = [];
-  for (const [index, entry] of readContainerWidgets(validated).entries()) {
-    const child = validateWidgetConfig(entry.type, entry.config);
-    if (!child.ok) {
-      return {
-        ok: false,
-        issues: child.issues.map((issue) => ({
-          ...issue,
-          path: ["embeddedWidgets", index, "config", ...issue.path],
-        })),
-      };
-    }
-    embeddedWidgets.push({ ...entry, config: child.config });
-  }
-  return { ok: true, config: { ...validated, embeddedWidgets } };
+  if (type === "container" && validated.mode === "grid") delete validated.service;
+  return { ok: true, config: validated };
 }
 
 /** The default widget config for a new element. */

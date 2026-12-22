@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Detect supported services from the Docker image and show up to four selected metrics or Home Assistant entities in a single-container card.
+
 ## [0.7.3] - 2026-12-22
 
 - Embed connected service widgets in the single-container card.

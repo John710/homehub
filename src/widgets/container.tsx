@@ -9,14 +9,16 @@ import {
   Square,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/modal";
 import { Tooltip } from "@/components/tooltip";
+import { detectContainerService, readContainerService } from "@/lib/container-service";
 import { formatBytes } from "@/lib/format";
 import { useDismissable } from "@/lib/use-dismissable";
 import { useServiceData } from "@/lib/use-service-data";
 import { ContainerLogs } from "@/widgets/container-logs";
+import { ContainerServiceRow } from "@/widgets/container-service-row";
 import { Sparkline } from "@/widgets/sparkline";
 import { WidgetCaption } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
@@ -366,13 +368,7 @@ function StatCard({ label, value, sub }: { label: string; value: string; sub?: s
 }
 
 /** "Containers" widget: one container as a card or several as icons. */
-export function ContainerWidget({
-  config,
-  children,
-}: {
-  config: Record<string, unknown>;
-  children?: ReactNode;
-}) {
+export function ContainerWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
   const connectionId =
@@ -558,7 +554,6 @@ export function ContainerWidget({
     );
   }
   const container = findContainer(target);
-  const integrations = Children.count(children) > 0 && <div className="grid gap-2">{children}</div>;
   if (!loaded) {
     return (
       <div className="flex h-full flex-col gap-1">
@@ -578,12 +573,13 @@ export function ContainerWidget({
           <span className="text-sm">{target.name || target.id}</span>
           <span className="text-base-content/60 text-xs">{error ?? t("container.notFound")}</span>
         </div>
-        {integrations}
       </div>
     );
   }
 
   const running = container.state === "running";
+  const provider = detectContainerService(container.image);
+  const service = provider ? readContainerService(config, provider) : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 overflow-auto p-2">
@@ -652,6 +648,8 @@ export function ContainerWidget({
         </div>
       </div>
 
+      {service && <ContainerServiceRow service={service} />}
+
       {resources === "charts" ? (
         <div className="mt-auto grid grid-cols-2 gap-2">
           <Sparkline
@@ -707,7 +705,6 @@ export function ContainerWidget({
         </button>
       )}
 
-      {integrations}
       {logsModal}
     </div>
   );

@@ -5,7 +5,12 @@ import { db } from "@/db";
 import { integrationConnection } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
 import { auth } from "@/lib/auth";
-import { fetchImmichAlbums, fetchImmichAssetIds, fetchImmichPeople } from "@/lib/immich-api";
+import {
+  fetchImmichAlbums,
+  fetchImmichAssetIds,
+  fetchImmichPeople,
+  fetchImmichStatistics,
+} from "@/lib/immich-api";
 
 /**
  * GET /api/immich — the pickers' and the widget's data through a connection.
@@ -41,6 +46,9 @@ export async function GET(request: Request) {
   }
 
   try {
+    if (kind === "statistics") {
+      return NextResponse.json({ statistics: await fetchImmichStatistics(conn) });
+    }
     if (kind === "albums") {
       return NextResponse.json({ items: await fetchImmichAlbums(conn) });
     }

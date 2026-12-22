@@ -19,6 +19,7 @@ import {
   normalizeImmichAlbums,
   normalizeImmichAssetIds,
   normalizeImmichPeople,
+  normalizeImmichStatistics,
 } from "@/lib/immich";
 import { normalizeOpenwrtBoard } from "@/lib/openwrt";
 import {
@@ -586,6 +587,23 @@ describe("normalizeXuiStatus", () => {
 });
 
 describe("immich normalizers", () => {
+  it("reads only server-wide Immich totals, including legacy storage units", () => {
+    assert.deepEqual(
+      normalizeImmichStatistics({
+        usageByUser: [{ userName: "private" }, { userName: "private" }],
+        photos: 17,
+        videos: 0,
+        usage: 1024,
+      }),
+      { users: 2, photos: 17, videos: 0, storage: 1024 },
+    );
+    assert.deepEqual(normalizeImmichStatistics({ usage: "9 GiB" }), {
+      users: null,
+      photos: null,
+      videos: null,
+      storage: "9 GiB",
+    });
+  });
   it("reads albums and people answer shapes", () => {
     assert.deepEqual(
       normalizeImmichAlbums([{ id: "a1", albumName: "Trip" }, { albumName: "No id" }]),

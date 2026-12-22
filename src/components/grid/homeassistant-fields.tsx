@@ -223,27 +223,7 @@ function HaMultiFields({
   resources?: boolean;
 }) {
   const t = useTranslations();
-  const { available, loading, error } = useHaCatalogue(form.connectionId);
-  const [query, setQuery] = useState("");
-
   const selected = form.entities ? form.entities.split(",").filter(Boolean) : [];
-
-  function toggle(entityId: string) {
-    const next = selected.includes(entityId)
-      ? selected.filter((id) => id !== entityId)
-      : [...selected, entityId];
-    set("entities", next.join(","));
-  }
-
-  const term = query.trim().toLowerCase();
-  const offered = available.filter(filter);
-  const shown = term
-    ? offered.filter(
-        (entity) =>
-          entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
-      )
-    : offered;
-
   return (
     <div className="flex flex-col gap-3">
       <HaConnectionField form={form} set={set} connections={connections} />
@@ -260,42 +240,86 @@ function HaMultiFields({
       </label>
 
       {form.connectionId && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-base-content/60 text-sm">{t("homeassistant.devices")}</span>
-            <span className="text-base-content/60 text-xs">
-              {t("homeassistant.selected", { count: selected.length })}
-            </span>
-          </div>
-          <input
-            className={inputClass}
-            placeholder={t("homeassistant.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {loading && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
-          {error && <span className="text-error text-xs">{error}</span>}
-          <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
-            {shown.map((entity) => (
-              <li key={entity.entityId}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    checked={selected.includes(entity.entityId)}
-                    onChange={() => toggle(entity.entityId)}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm">{entity.name}</span>
-                  <span className="shrink-0 text-base-content/50 text-xs">{entity.domain}</span>
-                </label>
-              </li>
-            ))}
-            {!loading && shown.length === 0 && (
-              <li className="px-1 py-1 text-base-content/60 text-xs">{t("homeassistant.none")}</li>
-            )}
-          </ul>
-        </div>
+        <HaEntityChecklist
+          key={form.connectionId}
+          connectionId={form.connectionId}
+          selected={selected}
+          onChange={(ids) => set("entities", ids.join(","))}
+          filter={filter}
+        />
       )}
+    </div>
+  );
+}
+
+/** Searchable entity picker shared by dashboard cards and container summaries. */
+export function HaEntityChecklist({
+  connectionId,
+  selected,
+  onChange,
+  filter,
+  limit = Number.POSITIVE_INFINITY,
+}: {
+  connectionId: string;
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  filter: (entity: HaListItem) => boolean;
+  limit?: number;
+}) {
+  const t = useTranslations();
+  const { available, loading, error } = useHaCatalogue(connectionId);
+  const [query, setQuery] = useState("");
+
+  function toggle(entityId: string) {
+    if (selected.includes(entityId)) onChange(selected.filter((id) => id !== entityId));
+    else if (selected.length < limit) onChange([...selected, entityId]);
+  }
+
+  const term = query.trim().toLowerCase();
+  const offered = available.filter(filter);
+  const shown = term
+    ? offered.filter(
+        (entity) =>
+          entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
+      )
+    : offered;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-base-content/60 text-sm">{t("homeassistant.devices")}</span>
+        <span className="text-base-content/60 text-xs">
+          {t("homeassistant.selected", { count: selected.length })}
+        </span>
+      </div>
+      <input
+        className={inputClass}
+        placeholder={t("homeassistant.search")}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {loading && <span className="text-base-content/60 text-xs">{t("common.loading")}</span>}
+      {error && <span className="text-error text-xs">{error}</span>}
+      <ul className="flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-box border border-base-300 p-1">
+        {shown.map((entity) => (
+          <li key={entity.entityId}>
+            <label className="flex cursor-pointer items-center gap-2 rounded-field px-1 py-1 hover:bg-base-200">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={selected.includes(entity.entityId)}
+                disabled={selected.length >= limit && !selected.includes(entity.entityId)}
+                onChange={() => toggle(entity.entityId)}
+              />
+              <span className="min-w-0 flex-1 truncate text-sm">{entity.name}</span>
+              <span className="shrink-0 text-base-content/50 text-xs">{entity.domain}</span>
+            </label>
+          </li>
+        ))}
+        {!loading && shown.length === 0 && (
+          <li className="px-1 py-1 text-base-content/60 text-xs">{t("homeassistant.none")}</li>
+        )}
+      </ul>
     </div>
   );
 }

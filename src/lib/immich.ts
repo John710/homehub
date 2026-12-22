@@ -83,3 +83,29 @@ export function normalizeImmichAssetIds(raw: unknown): string[] {
   }
   return out;
 }
+
+export interface ImmichStatistics {
+  users: number | null;
+  photos: number | null;
+  videos: number | null;
+  storage: number | string | null;
+}
+
+function readCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** Only totals are returned to the dashboard, never per-user statistics or identifiers. */
+export function normalizeImmichStatistics(raw: unknown): ImmichStatistics {
+  const row = recordOf(raw);
+  const legacyStorage =
+    typeof row.usage === "string" && /^\d+(?:[.,]\d+)?\s*(?:[KMGTPE]i?)?B$/i.test(row.usage.trim())
+      ? row.usage.trim()
+      : null;
+  return {
+    users: Array.isArray(row.usageByUser) ? row.usageByUser.length : null,
+    photos: readCount(row.photos),
+    videos: readCount(row.videos),
+    storage: readCount(row.usage) ?? legacyStorage,
+  };
+}
