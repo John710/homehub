@@ -5,6 +5,8 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-22
+
 - Embed connected service widgets in the single-container card.
 - Show Anchor note headings and backgrounds, improve Proxmox cluster information, and link to monitored addresses from incident history.
 
