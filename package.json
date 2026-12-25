@@ -20,12 +20,12 @@
     "check": "biome check ."
   },
   "dependencies": {
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.31",
     "better-sqlite3": "13.2.0",
     "clsx": "2.1.1",
     "drizzle-orm": "0.45.4",
     "gridstack": "14.1.1",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.95.0",
     "maxmind": "5.1.1",
     "mysql2": "3.27.0",
     "next": "16.5.3",
