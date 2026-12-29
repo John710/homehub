@@ -72,7 +72,13 @@ export function AnchorEditor({
       if (disposed || !host.current) return;
       registerAnchorFormats(QuillClass);
       const delta = editorDelta(initial.current, QuillClass);
-      const instance: Quill = new QuillClass(host.current, {
+      class AnchorQuill extends QuillClass {
+        override getSemanticHTML(): never {
+          // Anchor stores Delta JSON and has no HTML export.
+          throw new Error("Anchor does not export HTML");
+        }
+      }
+      const instance: Quill = new AnchorQuill(host.current, {
         theme: "snow",
         placeholder: messages.current.placeholder,
         modules: {
