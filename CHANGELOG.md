@@ -5,6 +5,9 @@ versions вЂ” [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-29
+
+- Update npm and Shoutrrr dependencies, disable HTML export in the Anchor editor, and apply Alpine security updates at build time.
 - Ship only the standalone runtime, required migrations and startup scripts in the container image.
 
 ## [0.8.0] - 2026-12-29
