@@ -29,7 +29,7 @@ let sqlite: Database.Database;
 const ownerId = randomUUID();
 let sequence = 0;
 
-function signup(name: string, code: string) {
+function signup(name: string, code: string, fields: Record<string, unknown> = {}) {
   return auth.handler(
     new Request(`${origin}/api/auth/sign-up/email`, {
       method: "POST",
@@ -42,17 +42,19 @@ function signup(name: string, code: string) {
       body: JSON.stringify({
         email: `${name}@example.com`,
         name,
+        username: `fixture_${sequence}`,
         password: "fixture-password-123",
         inviteCode: code,
+        ...fields,
       }),
     }),
   );
 }
-async function invitation(code: string) {
+async function invitation(code: string, email: string | null = null) {
   const id = randomUUID();
   await db
     .insert(schema.invite)
-    .values({ id, code, createdBy: ownerId, createdAt: new Date(), role: "user" });
+    .values({ id, code, email, createdBy: ownerId, createdAt: new Date(), role: "user" });
   return id;
 }
 async function receipt(id: string) {
@@ -87,6 +89,42 @@ before(async () => {
 });
 
 describe("HomeHub invitation HTTP lifecycle", () => {
+  it("binds new invitations to the recipient email", async () => {
+    const id = await invitation("email-bound", "recipient@example.com");
+    const mismatch = await signup("wrongrecipient", "email-bound");
+    assert.equal(mismatch.status, 403);
+    assert.equal((await mismatch.json()).code, "INVITATION_EMAIL_MISMATCH");
+    assert.equal((await receipt(id)).usedAt, null);
+    assert.equal((await receipt(id)).reservationToken, null);
+    assert.equal(await user("wrongrecipient"), undefined);
+
+    assert.equal(
+      (await signup("recipient", "email-bound", { email: "Recipient@example.com" })).status,
+      200,
+    );
+    assert.equal((await receipt(id)).usedBy, (await user("recipient"))?.id);
+  });
+
+  it("rejects a blank name without consuming the invitation", async () => {
+    const id = await invitation("invalid-name");
+    const invalid = await signup("nametest", "invalid-name", { name: " " });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).code, "NAME_REQUIRED");
+    assert.equal((await receipt(id)).usedAt, null);
+    assert.equal(await user("nametest"), undefined);
+  });
+
+  it("requires a valid login as well as an email without consuming the invitation", async () => {
+    const id = await invitation("invalid-login");
+    for (const username of [undefined, "invalid-login"]) {
+      const response = await signup("logintest", "invalid-login", { username });
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).code, "INVALID_USERNAME");
+    }
+    assert.equal((await receipt(id)).usedAt, null);
+    assert.equal(await user("logintest"), undefined);
+  });
+
   it("releases user-INSERT failures for retry", async () => {
     const id = await invitation("user-failure");
     sqlite.exec(

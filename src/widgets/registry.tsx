@@ -16,6 +16,7 @@ import {
   FinappMonthWidget,
   FinappUpcomingWidget,
 } from "@/widgets/finapp-widgets";
+import { FitAppWidget } from "@/widgets/fitapp";
 import { ForkopWidget } from "@/widgets/forkop";
 import {
   HaCameraWidget,
@@ -116,6 +117,8 @@ export function WidgetView({
       return <FinappUpcomingWidget config={config} />;
     case "finapp-add":
       return <FinappAddWidget config={config} />;
+    case "fitapp":
+      return <FitAppWidget config={config} />;
     case "proxmox":
       return <ProxmoxWidget config={config} />;
     case "proxmox-node":

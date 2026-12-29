@@ -2,7 +2,9 @@
 import { useTranslations } from "next-intl";
 import { AccountForm } from "@/components/auth/account-form";
 import { useOidcAction } from "@/components/auth/oidc-adapter";
+import { registrationFields } from "@/components/auth/registration-fields";
 import { useRouter } from "@/i18n/navigation";
+import { isAccountLogin } from "@/lib/account-login";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
 export function SetupForm({
@@ -23,32 +25,19 @@ export function SetupForm({
       submitLabel={t("createAccount")}
       initialError={oidcFailed ? t("oidcFailed") : null}
       oidc={oidcProviderName ? { providerName: oidcProviderName, start } : undefined}
-      fields={[
-        { name: "name", label: t("name"), autoComplete: "name", required: true },
-        { name: "email", label: t("email"), type: "email", autoComplete: "email", required: true },
-        {
-          name: "password",
-          label: t("password"),
-          type: "password",
-          autoComplete: "new-password",
-          required: true,
-        },
-        {
-          name: "passwordConfirm",
-          label: t("passwordConfirm"),
-          type: "password",
-          autoComplete: "new-password",
-          required: true,
-        },
-      ]}
+      fields={registrationFields(t, tr("registration.invalidLogin"))}
       onSubmit={async (values) => {
+        if (!isAccountLogin(values.username)) throw new Error(tr("registration.invalidLogin"));
         const result = await authClient.signUp.email({
-          name: values.name,
+          name: values.username,
+          username: values.username,
           email: values.email,
           password: values.password,
         });
         if (result.error) throw new Error(authErrorMessage(result.error, tr));
-        router.replace("/");
+        const signedOut = await authClient.signOut();
+        if (signedOut.error) throw new Error(authErrorMessage(signedOut.error, tr));
+        router.replace("/sign-in");
         router.refresh();
       }}
     />

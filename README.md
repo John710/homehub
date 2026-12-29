@@ -4,6 +4,9 @@
 
 <h1 align="center">HomeHub</h1>
 
+On phones, open **All panels** to pin up to three panels to the bottom bar.
+Pins are saved in the current browser for each account.
+
 <p align="center">A self-hosted dashboard for your home services.</p>
 
 <p align="center">
@@ -41,6 +44,7 @@
 
 - [HomeBro](https://github.com/John710/homebro) — an agent for monitoring remote Linux hosts and Docker.
 - [FinApp](https://github.com/John710/finapp) — personal finances, budgets and savings goals. HomeHub has widgets for financial summaries and adding transactions.
+- [FitApp](https://github.com/John710/fitapp) — a health diary. Connect your FitApp account with an API key to see today's calories, water, weight and workouts.
 - [Familee](https://github.com/John710/familee) — a family tree and archive. HomeHub has a birthday widget.
 
 ## Quick start
@@ -60,6 +64,21 @@ docker compose up -d
 ```
 
 Open `http://localhost:3000/setup` and create the administrator. Use the actual host and port if you changed them.
+
+### OpenID Connect
+
+Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to show the provider
+on the sign-in page. Register the application's public URL followed by
+`/api/auth/callback/oidc` as the callback. Use a confidential client with the
+authorization-code grant and the `openid profile email` scopes. In Docker,
+mount a secret and set `OIDC_CLIENT_SECRET_FILE` as the alternative to
+`OIDC_CLIENT_SECRET`.
+
+### Account email
+
+Set `AUTH_SMTP_URL_FILE` (or `AUTH_SMTP_URL`) and `AUTH_SMTP_FROM` to enable email
+confirmation and password recovery. Use an SMTP relay with STARTTLS (`smtp://`) or
+implicit TLS (`smtps://`). See [.env.example](.env.example) for the variable names.
 
 ## Documentation
 

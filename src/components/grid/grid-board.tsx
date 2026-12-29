@@ -375,6 +375,7 @@ export function GridBoard({
       weather: [4, 3],
       status: [4, 3],
       familee: [3, 3],
+      fitapp: [3, 3],
       checklist: [3, 3],
       "finapp-accounts": [3, 3],
       "finapp-categories": [3, 3],
@@ -462,6 +463,7 @@ export function GridBoard({
   const hasFamilee = connections.some((c) => c.providerId === "familee");
   const hasHomeAssistant = connections.some((c) => c.providerId === "homeassistant");
   const hasFinapp = connections.some((c) => c.providerId === "finapp");
+  const hasFitApp = connections.some((c) => c.providerId === "fitapp");
 
   /** Whether a widget type is offered in the picker at all (connection-gated types, the legacy combined ones). */
   function typeAvailable(type: WidgetType): boolean {
@@ -469,6 +471,7 @@ export function GridBoard({
     // Each finapp block and each Home Assistant arrangement is its own widget, grouped under
     // one card per project.
     if (type === "familee") return hasFamilee;
+    if (type === "fitapp") return hasFitApp;
     if (type.startsWith("finapp-")) return hasFinapp;
     if (type.startsWith("homeassistant-")) return hasHomeAssistant;
     return true;
@@ -620,11 +623,12 @@ export function GridBoard({
       )}
 
       {/* Buttons on the right, centered in the footer bar: "Add" appears in edit mode above "Done". */}
-      <div className="widget-no-drag fixed right-6 bottom-3 z-30 flex flex-col items-end gap-2">
+      <div className="widget-no-drag fixed right-4 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2 md:right-6 md:bottom-3">
         {editing && (
           <button
             type="button"
             className="btn btn-secondary gap-2 shadow-lg"
+            aria-label={t("builder.add")}
             onClick={() => setPicker(true)}
           >
             <Plus className="size-5" />
@@ -635,6 +639,7 @@ export function GridBoard({
           type="button"
           className="btn btn-primary group gap-0 shadow-lg"
           onClick={() => void toggleEditing()}
+          aria-label={editing ? t("builder.done") : t("builder.editPage")}
           title={editing ? t("builder.done") : t("builder.editPage")}
         >
           {editing ? <Check className="size-5" /> : <Pencil className="size-5" />}

@@ -8,6 +8,7 @@ export const invite = sqliteTable(
   {
     id: text("id").primaryKey(),
     code: text("code").notNull(),
+    email: text("email"),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

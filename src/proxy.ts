@@ -7,10 +7,17 @@
  * of the (app) group, not here.
  */
 
+import { NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { routing } from "@/i18n/routing";
 
-export default createMiddleware(routing);
+const intl = createMiddleware(routing);
+
+export default function proxy(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.set("x-homehub-return-path", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return intl(new NextRequest(request, { headers }));
+}
 
 export const config = {
   /**

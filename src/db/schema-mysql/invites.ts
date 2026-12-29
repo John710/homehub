@@ -8,6 +8,7 @@ export const invite = mysqlTable(
   {
     id: varchar("id", { length: 64 }).primaryKey(),
     code: varchar("code", { length: 191 }).notNull(),
+    email: varchar("email", { length: 254 }),
     createdBy: varchar("created_by", { length: 64 })
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

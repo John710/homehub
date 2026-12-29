@@ -49,7 +49,12 @@ it("revokes cached sessions immediately and delivers tomorrow and today birthday
   try {
     const { auth } = await import("@/lib/auth");
     const signedUp = await auth.api.signUpEmail({
-      body: { name: "Test", email: "regression@example.com", password: "regression-password-123" },
+      body: {
+        name: "Test",
+        username: "regression",
+        email: "regression@example.com",
+        password: "regression-password-123",
+      },
       asResponse: true,
     });
     assert.equal(signedUp.status, 200);
@@ -71,9 +76,10 @@ it("revokes cached sessions immediately and delivers tomorrow and today birthday
       })
       .run();
     const registrations = await Promise.all(
-      ["race-one@example.com", "race-two@example.com"].map((email) => {
+      ["race-one@example.com", "race-two@example.com"].map((email, index) => {
         const body = {
           name: "Race",
+          username: `race_${index}`,
           email,
           password: "regression-password-123",
           inviteCode: "one-use",

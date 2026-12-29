@@ -5,6 +5,19 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-29
+
+- Add mobile access to all dashboards and browser-local dashboard pins.
+- Split settings into focused pages and diagnose HomeBro reachability, authentication and Docker access separately.
+
+- Use the shared username and email fields for password registration and prefill the recipient email on new invitation links.
+
+- Validate the name and localize credential errors during registration.
+- Add a FitApp connection and a daily health summary widget.
+- Make compact Home Assistant controls clickable and let users rename selected devices in both compact and standalone widgets.
+
+- Sample compose: add memory/CPU resource limits to the app and the Docker socket proxy, matching the home-server ceilings, and pin both services to static addresses on an explicit subnet.
+
 ## [0.7.4] - 2026-12-23
 
 - Detect supported services from the Docker image and show up to four selected metrics or Home Assistant entities in a single-container card.

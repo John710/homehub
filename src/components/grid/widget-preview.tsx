@@ -169,6 +169,7 @@ export function WidgetPreview({ type }: { type: WidgetType }) {
           <Line className="w-5" />
         </div>
       );
+    case "fitapp":
     case "finapp-accounts":
       return (
         <div className="flex w-full flex-col gap-1.5">

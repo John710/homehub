@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { haEntityLabelsSchema } from "@/lib/homeassistant";
 import { guessIconRef } from "@/lib/selfhst";
 
 export const CONTAINER_SERVICE_LIMIT = 4;
@@ -33,7 +34,12 @@ export const containerServiceSchema = z
       connectionId,
       fields: z.array(z.string()).max(CONTAINER_SERVICE_LIMIT).optional(),
     }),
-    z.object({ provider: z.literal("homeassistant"), connectionId, entityIds }),
+    z.object({
+      provider: z.literal("homeassistant"),
+      connectionId,
+      entityIds,
+      entityLabels: haEntityLabelsSchema.optional(),
+    }),
   ])
   .refine(
     (service) => {

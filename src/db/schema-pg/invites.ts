@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 /* ── Invite codes ── */
@@ -8,6 +8,7 @@ export const invite = pgTable(
   {
     id: text("id").primaryKey(),
     code: text("code").notNull(),
+    email: varchar("email", { length: 254 }),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

@@ -55,7 +55,7 @@ export interface HaEntity {
 const POLL_MS = 10_000;
 
 /** The states of the given entities, refreshed every ten seconds. `ids` is the joined id list. */
-export function useHaEntities(connectionId: string, ids: string) {
+export function useHaEntities(connectionId: string, ids: string, labels?: Record<string, string>) {
   const url =
     connectionId && ids
       ? `/api/homeassistant?connectionId=${encodeURIComponent(connectionId)}&ids=${encodeURIComponent(ids)}`
@@ -65,8 +65,58 @@ export function useHaEntities(connectionId: string, ids: string) {
   const entities = ids
     .split(",")
     .map((id) => byId.get(id))
-    .filter((entity): entity is HaEntity => Boolean(entity));
+    .filter((entity): entity is HaEntity => Boolean(entity))
+    .map((entity) => {
+      const label = labels?.[entity.entityId]?.trim();
+      return label ? { ...entity, name: label } : entity;
+    });
   return { entities, error, loading: Boolean(url && !data && !error), load };
+}
+
+/** Domains whose press toggles: the small button in a row, the tile press, the big button. */
+const TOGGLE_DOMAINS = [
+  "switch",
+  "light",
+  "input_boolean",
+  "fan",
+  "valve",
+  "siren",
+  "humidifier",
+  "automation",
+];
+
+/** Domains that only fire: a press runs them, there is no state to toggle back. */
+const ACTIVATE_DOMAINS = ["scene", "script", "button"];
+
+export function isToggleDomain(domain: string): boolean {
+  return TOGGLE_DOMAINS.includes(domain);
+}
+
+export function isActivateDomain(domain: string): boolean {
+  return ACTIVATE_DOMAINS.includes(domain);
+}
+
+/** The service that fires an activate domain. */
+export function activateService(domain: string): string {
+  return domain === "button" ? "press" : "turn_on";
+}
+
+/** What a press on the tile does, per domain — or null when the tile is only a reading. */
+export function haPressService(entity: HaEntity): string | null {
+  if (isToggleDomain(entity.domain)) return "toggle";
+  if (isActivateDomain(entity.domain)) return activateService(entity.domain);
+  switch (entity.domain) {
+    case "cover":
+      return boolAttr(entity, "is_closed") === false || entity.state === "open"
+        ? "close_cover"
+        : "open_cover";
+    case "lock":
+      return entity.state === "locked" ? "unlock" : "lock";
+    case "media_player":
+      return entity.state === "playing" ? "media_pause" : "media_play";
+    default:
+      return null;
+  }
 }
 
 /** One allowlisted service call on an entity ("media_play", "set_temperature" with data, …). */

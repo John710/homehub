@@ -23,6 +23,16 @@ export interface IntegrationPack {
 
 export const INTEGRATION_PACKS: IntegrationPack[] = [
   {
+    id: "fitapp",
+    name: "FitApp",
+    descriptionKey: "connections.packs.fitapp.description",
+    defaultBaseUrl: "http://fitapp.local:6254",
+    authType: "bearer",
+    defaultExtra: {},
+    secretLabelKey: "connections.packs.fitapp.secretLabel",
+    secretHelpKey: "connections.packs.fitapp.secretHelp",
+  },
+  {
     id: "finapp",
     name: "finapp",
     descriptionKey: "connections.packs.finapp.description",

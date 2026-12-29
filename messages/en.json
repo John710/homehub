@@ -1,4 +1,27 @@
 {
+  "mobileNav": {
+    "allPanels": "All panels",
+    "favorite": "Pin {page} to the mobile navigation",
+    "favoriteLimit": "You can pin up to three panels.",
+    "noPanels": "Your additional panels will appear here."
+  },
+  "registration": {
+    "invitationEmailMismatch": "This invitation was issued to a different email address.",
+    "loginTaken": "This login is already taken.",
+    "invalidEmail": "Enter a valid email address.",
+    "emailTaken": "This email address is already in use.",
+    "invalidLogin": "Use 3 to 30 characters: Latin letters, digits, a period, or an underscore."
+  },
+  "fitapp": {
+    "noConnection": "Connect a FitApp account to show this summary.",
+    "unreachable": "FitApp is unavailable.",
+    "calories": "Calories, kcal",
+    "water": "Water, ml",
+    "weight": "Weight, kg",
+    "workout": "Workout",
+    "progress": "{value, number} / {target, number}",
+    "completed": "{count, plural, one {# completed} other {# completed}}"
+  },
   "app": {
     "name": "HomeHub",
     "updateAvailable": "update {version} available",
@@ -109,6 +132,9 @@
     "invalidInviteCode": "Invalid invitation code",
     "registrationClosed": "Registration is closed: an invitation is required.",
     "emailRequired": "Email is required",
+    "nameRequired": "Enter your name.",
+    "passwordTooShort": "Use a password with at least 12 characters.",
+    "passwordTooLong": "Use a password with at most 128 characters.",
     "invalidCredentials": "Invalid email or password",
     "userExists": "A user with this email already exists"
   },
@@ -565,6 +591,17 @@
     "addConnectionHint": "Add a familee connection in “Settings → Connections”."
   },
   "connections": {
+    "agentDiagnostic": {
+      "test": "Test HomeBro",
+      "checking": "Checking…",
+      "ready": "Agent reachable, token accepted, Docker available.",
+      "dockerUnavailable": "Agent reachable, token accepted, Docker unavailable.",
+      "dockerUnknown": "Agent reachable, token accepted, Docker status unavailable.",
+      "invalidToken": "Agent reachable. Check the token.",
+      "unreachable": "Could not reach the agent.",
+      "unexpected": "Unexpected response from the agent.",
+      "requestFailed": "Could not check the saved connection."
+    },
     "geoip": {
       "downloads": "IPinfo Downloads",
       "attribution": "IP data by IPinfo",
@@ -717,6 +754,11 @@
       }
     },
     "packs": {
+      "fitapp": {
+        "description": "Today's calories, water, weight and workouts",
+        "secretLabel": "FitApp API key",
+        "secretHelp": "Create a dedicated API key under Settings in FitApp."
+      },
       "finapp": {
         "description": "Finances",
         "secretLabel": "API token",
@@ -762,6 +804,8 @@
     "numbers": "Numbers",
     "charts": "Chart",
     "search": "Search devices",
+    "selectedDevices": "Selected devices",
+    "deviceLabel": "Display name for {name}",
     "selected": "Selected: {count}",
     "none": "Nothing found",
     "open": "Open",
@@ -1012,6 +1056,7 @@
     "inUseError": "The icon is in use: remove it from the widget, page or connection first."
   },
   "widgetType": {
+    "fitapp": "FitApp",
     "link": "Link",
     "note": "Note",
     "note-add": "Create note",
@@ -1413,7 +1458,7 @@
     "invite": "Accept invitation",
     "inviteHint": "Create your account to accept this invitation.",
     "reset": "Set a new password",
-    "resetHint": "Use the secure link provided by your administrator.",
+    "resetHint": "Use the secure link to choose a new password.",
     "name": "Display name",
     "email": "Email",
     "username": "Username",
@@ -1439,6 +1484,18 @@
     "useBackup": "Use backup code",
     "verificationFailed": "The verification code was not accepted.",
     "checkingInvitation": "Checking invitation…",
+    "expiredInvitation": "This invitation has expired.",
+    "usedInvitation": "This invitation has already been used.",
+    "invitationUnavailable": "The invitation check is temporarily unavailable.",
+    "retryInvitation": "Try again",
+    "changeAccountEmail": "Change email",
+    "recoverAccount": "Forgot your password?",
+    "newAccountEmail": "New email",
+    "sendAccountLink": "Send link",
+    "accountEmailLinkSent": "Check your mailbox to confirm the change.",
+    "accountResetLinkSent": "If this email has an account, you’ll receive a reset link.",
+    "accountResetInvalid": "The password reset link is invalid or expired.",
+    "accountResetPasswordLength": "This password is too long. Use fewer characters.",
     "invalidInvitation": "This invitation is invalid or has expired.",
     "accountCreated": "Account created."
   },

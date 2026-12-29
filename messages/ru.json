@@ -1,4 +1,27 @@
 {
+  "mobileNav": {
+    "allPanels": "Все панели",
+    "favorite": "Закрепить «{page}» в мобильной навигации",
+    "favoriteLimit": "Можно закрепить до трёх панелей.",
+    "noPanels": "Здесь появятся ваши дополнительные панели."
+  },
+  "registration": {
+    "invitationEmailMismatch": "Это приглашение выдано на другой адрес электронной почты.",
+    "loginTaken": "Этот логин уже занят.",
+    "invalidEmail": "Введите корректный адрес электронной почты.",
+    "emailTaken": "Этот адрес электронной почты уже используется.",
+    "invalidLogin": "Используйте от 3 до 30 символов: латинские буквы, цифры, точку или подчёркивание."
+  },
+  "fitapp": {
+    "noConnection": "Подключите аккаунт FitApp для просмотра сводки.",
+    "unreachable": "FitApp недоступен.",
+    "calories": "Калории, ккал",
+    "water": "Вода, мл",
+    "weight": "Вес, кг",
+    "workout": "Тренировка",
+    "progress": "{value, number} / {target, number}",
+    "completed": "Завершено: {count, number}"
+  },
   "app": {
     "name": "HomeHub",
     "updateAvailable": "Доступно обновление {version}",
@@ -109,6 +132,9 @@
     "invalidInviteCode": "Недействительный код приглашения",
     "registrationClosed": "Регистрация закрыта: требуется приглашение.",
     "emailRequired": "Email обязателен",
+    "nameRequired": "Введите имя.",
+    "passwordTooShort": "В пароле должно быть не менее 12 символов.",
+    "passwordTooLong": "В пароле должно быть не более 128 символов.",
     "invalidCredentials": "Неверный email или пароль",
     "userExists": "Пользователь с таким email уже существует"
   },
@@ -565,6 +591,17 @@
     "addConnectionHint": "Добавьте подключение familee в «Настройки → Подключения»."
   },
   "connections": {
+    "agentDiagnostic": {
+      "test": "Проверить HomeBro",
+      "checking": "Проверяем…",
+      "ready": "Агент доступен, токен принят, Docker доступен.",
+      "dockerUnavailable": "Агент доступен, токен принят, Docker недоступен.",
+      "dockerUnknown": "Агент доступен, токен принят, состояние Docker неизвестно.",
+      "invalidToken": "Агент доступен. Проверьте токен.",
+      "unreachable": "Не удалось связаться с агентом.",
+      "unexpected": "Агент вернул неожиданный ответ.",
+      "requestFailed": "Не удалось проверить сохранённое подключение."
+    },
     "geoip": {
       "downloads": "Страница загрузок IPinfo",
       "attribution": "Данные об IP-адресах от IPinfo",
@@ -717,6 +754,11 @@
       }
     },
     "packs": {
+      "fitapp": {
+        "description": "Калории, вода, вес и тренировки за сегодня",
+        "secretLabel": "API-ключ FitApp",
+        "secretHelp": "Создайте отдельный API-ключ в настройках FitApp."
+      },
       "finapp": {
         "description": "Финансы",
         "secretLabel": "API-токен",
@@ -762,6 +804,8 @@
     "numbers": "Цифры",
     "charts": "График",
     "search": "Поиск устройства",
+    "selectedDevices": "Выбранные устройства",
+    "deviceLabel": "Имя в виджете для {name}",
     "selected": "Выбрано: {count}",
     "none": "Ничего не найдено",
     "open": "Открыто",
@@ -1012,6 +1056,7 @@
     "inUseError": "Иконка используется: сначала уберите её из виджета, страницы или подключения."
   },
   "widgetType": {
+    "fitapp": "FitApp",
     "link": "Ссылка",
     "note": "Заметка",
     "note-add": "Создать заметку",
@@ -1413,7 +1458,7 @@
     "invite": "Принять приглашение",
     "inviteHint": "Создайте учётную запись, чтобы принять приглашение.",
     "reset": "Установить новый пароль",
-    "resetHint": "Используйте защищённую ссылку от администратора.",
+    "resetHint": "Используйте защищённую ссылку, чтобы задать новый пароль.",
     "name": "Отображаемое имя",
     "email": "Электронная почта",
     "username": "Имя пользователя",
@@ -1439,6 +1484,18 @@
     "useBackup": "Использовать резервный код",
     "verificationFailed": "Код подтверждения не принят.",
     "checkingInvitation": "Проверяем приглашение…",
+    "expiredInvitation": "Срок действия приглашения истёк.",
+    "usedInvitation": "Это приглашение уже использовано.",
+    "invitationUnavailable": "Проверка приглашения временно недоступна.",
+    "retryInvitation": "Повторить",
+    "changeAccountEmail": "Изменить email",
+    "recoverAccount": "Забыли пароль?",
+    "newAccountEmail": "Новый email",
+    "sendAccountLink": "Отправить ссылку",
+    "accountEmailLinkSent": "Проверьте почту и подтвердите изменение адреса.",
+    "accountResetLinkSent": "Если к этому адресу привязан аккаунт, на почту придёт ссылка.",
+    "accountResetInvalid": "Ссылка для сброса пароля недействительна или просрочена.",
+    "accountResetPasswordLength": "Пароль слишком длинный. Используйте меньше символов.",
     "invalidInvitation": "Приглашение недействительно или истекло.",
     "accountCreated": "Учётная запись создана."
   },

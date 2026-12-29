@@ -6,11 +6,16 @@ import { db } from "@/db";
 import { deleteReturning, insertReturning } from "@/db/helpers";
 import { invite } from "@/db/schema";
 import { apiErrorBody } from "@/i18n/server-messages";
+import { normalizeAccountEmail } from "@/lib/account-login";
 import { getSession, isAdmin } from "@/lib/guard";
 import { toInviteSummary } from "@/lib/invites";
 import { rejectUntrustedMutation } from "@/lib/mutation-origin";
 
 const createSchema = z.object({
+  email: z
+    .string()
+    .transform((value) => normalizeAccountEmail(value) ?? "")
+    .pipe(z.string().min(1)),
   role: z.enum(["user", "admin"]).default("user"),
   expiresInDays: z.number().int().min(0).max(3650).optional(),
 });
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
     {
       id: randomUUID(),
       code: randomBytes(16).toString("base64url"),
+      email: parsed.data.email,
       createdBy: session.user.id,
       role: parsed.data.role,
       expiresAt,

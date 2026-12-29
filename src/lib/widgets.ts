@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { containerServiceSchema } from "@/lib/container-service";
 import { DOCKER_ID_RE } from "@/lib/docker-id";
+import { haEntityLabelsSchema } from "@/lib/homeassistant";
 import { UPTIME_MAX_INTERVAL, UPTIME_MAX_RETRIES } from "@/lib/uptime";
 
 /** Supported MVP widget types. */
@@ -27,6 +28,7 @@ export const WIDGET_TYPES = [
   "finapp-debts",
   "finapp-upcoming",
   "finapp-add",
+  "fitapp",
   "system",
   "proxmox",
   "openwrt",
@@ -155,6 +157,7 @@ const finappBlockConfig = z.object({
  * or a list of devices — and (for sensors) numbers or a chart.
  */
 const haWidgetBase = {
+  entityLabels: haEntityLabelsSchema.optional(),
   connectionId: z.string().trim().max(64).optional(),
   title: z.string().trim().max(120).optional(),
   /** The caption above the widget: shown unless the owner turned it off (absent means shown). */
@@ -345,6 +348,7 @@ export const configSchemas = {
   "finapp-debts": finappBlockConfig,
   "finapp-upcoming": finappBlockConfig,
   "finapp-add": finappBlockConfig,
+  fitapp: finappBlockConfig,
   /** Proxmox cluster: nodes with their guests (through a proxmox connection). */
   proxmox: z.object({
     connectionId: z.string().trim().max(64).optional(),
@@ -585,6 +589,7 @@ export function defaultWidgetConfig(type: WidgetType): Record<string, unknown> {
     case "finapp-debts":
     case "finapp-upcoming":
     case "finapp-add":
+    case "fitapp":
       return { connectionId: "", showTitle: true };
     case "proxmox":
       return { connectionId: "", showTitle: true, showGuests: true };

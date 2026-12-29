@@ -41,15 +41,20 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
+import { readHaEntityLabels } from "@/lib/homeassistant";
 import { readServiceResponse, useServiceData } from "@/lib/use-service-data";
 import {
+  activateService,
   boolAttr,
   callHaService,
   DomainIcon,
   HaCaption,
   type HaEntity,
   HaSlider,
+  haPressService,
+  isActivateDomain,
   isOnState,
+  isToggleDomain,
   isUnavailable,
   MiniSpark,
   numAttr,
@@ -63,34 +68,6 @@ import { WidgetFreshness } from "@/widgets/widget-caption";
 import { WidgetSkeleton } from "@/widgets/widget-skeleton";
 
 type Translator = ReturnType<typeof useTranslations>;
-
-/** Domains whose press toggles: the small button in a row, the tile press, the big button. */
-const TOGGLE_DOMAINS = [
-  "switch",
-  "light",
-  "input_boolean",
-  "fan",
-  "valve",
-  "siren",
-  "humidifier",
-  "automation",
-];
-
-/** Domains that only fire: a press runs them, there is no state to toggle back. */
-const ACTIVATE_DOMAINS = ["scene", "script", "button"];
-
-function isToggleDomain(domain: string): boolean {
-  return TOGGLE_DOMAINS.includes(domain);
-}
-
-function isActivateDomain(domain: string): boolean {
-  return ACTIVATE_DOMAINS.includes(domain);
-}
-
-/** The service that fires an activate domain. */
-function activateService(domain: string): string {
-  return domain === "button" ? "press" : "turn_on";
-}
 
 function formatTemp(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
@@ -236,7 +213,17 @@ function useWidgetConfig(config: Record<string, unknown>) {
   );
   const resources = config.resources === "charts" ? "charts" : "numbers";
   const groupByDomain = config.groupByDomain === true;
-  return { connectionId, title, showTitle, entity, entities, resources, groupByDomain };
+  const entityLabels = readHaEntityLabels(config.entityLabels);
+  return {
+    connectionId,
+    title,
+    showTitle,
+    entity,
+    entities,
+    resources,
+    groupByDomain,
+    entityLabels,
+  };
 }
 
 // ── One control entity, shown large ────────────────────────────────────────────────────────────
@@ -245,8 +232,14 @@ function useWidgetConfig(config: Record<string, unknown>) {
 export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
-  const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
-  const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entity: entityId,
+    entityLabels,
+  } = useWidgetConfig(config);
+  const { entities, error, loading, load } = useHaEntities(connectionId, entityId, entityLabels);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -774,8 +767,15 @@ export function HaSwitchWidget({ config }: { config: Record<string, unknown> }) 
 export function HaSensorWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
   const locale = useLocale();
-  const { connectionId, title, showTitle, entity: entityId, resources } = useWidgetConfig(config);
-  const { entities, error, loading, load } = useHaEntities(connectionId, entityId);
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entity: entityId,
+    resources,
+    entityLabels,
+  } = useWidgetConfig(config);
+  const { entities, error, loading, load } = useHaEntities(connectionId, entityId, entityLabels);
   const entity = entities[0] ?? null;
   const historyUrl =
     resources === "charts" && connectionId && entityId
@@ -947,9 +947,10 @@ export function HaListWidget({ config }: { config: Record<string, unknown> }) {
     entities: configEntities,
     resources,
     groupByDomain,
+    entityLabels,
   } = useWidgetConfig(config);
   const ids = configEntities.join(",");
-  const { entities, error, loading, load } = useHaEntities(connectionId, ids);
+  const { entities, error, loading, load } = useHaEntities(connectionId, ids, entityLabels);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const pendingRef = useRef(new Set<string>());
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1220,9 +1221,10 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
     entities: configEntities,
     resources,
     groupByDomain,
+    entityLabels,
   } = useWidgetConfig(config);
   const ids = configEntities.join(",");
-  const { entities, error, loading, load } = useHaEntities(connectionId, ids);
+  const { entities, error, loading, load } = useHaEntities(connectionId, ids, entityLabels);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const pendingRef = useRef(new Set<string>());
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1275,28 +1277,10 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
     );
   }
 
-  /** What a press on the tile does, per domain — or null when the tile is only a reading. */
-  const pressService = (entity: HaEntity): string | null => {
-    if (isToggleDomain(entity.domain)) return "toggle";
-    if (isActivateDomain(entity.domain)) return activateService(entity.domain);
-    switch (entity.domain) {
-      case "cover":
-        return boolAttr(entity, "is_closed") === false || entity.state === "open"
-          ? "close_cover"
-          : "open_cover";
-      case "lock":
-        return entity.state === "locked" ? "unlock" : "lock";
-      case "media_player":
-        return entity.state === "playing" ? "media_pause" : "media_play";
-      default:
-        return null;
-    }
-  };
-
   const tileFor = (entity: HaEntity) => {
     const tint = tileTint(entity, t);
     const unavailable = isUnavailable(entity);
-    const service = pressService(entity);
+    const service = haPressService(entity);
     const points = series[entity.entityId] ?? [];
     const isCamera = entity.domain === "camera" && failedCameras[entity.entityId] !== tick;
     const tileClass = `widget-no-drag flex flex-col items-center justify-center gap-1 rounded-field p-1.5 text-center ${tint.tile} ${service && !tint.tile ? "hover:bg-base-200" : ""} ${service ? "cursor-pointer" : ""}`;
@@ -1382,7 +1366,13 @@ export function HaIconsWidget({ config }: { config: Record<string, unknown> }) {
 /** The "homeassistant-camera" widget: a camera's snapshot, refreshed every thirty seconds. */
 export function HaCameraWidget({ config }: { config: Record<string, unknown> }) {
   const t = useTranslations();
-  const { connectionId, title, showTitle, entity: entityId } = useWidgetConfig(config);
+  const {
+    connectionId,
+    title,
+    showTitle,
+    entity: entityId,
+    entityLabels,
+  } = useWidgetConfig(config);
   const [tick, setTick] = useState(0);
   const [failedSource, setFailedSource] = useState<string | null>(null);
 
@@ -1401,7 +1391,7 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1 p-1">
       <HaCaption
-        title={title || t("widgetType.homeassistant-camera")}
+        title={title || entityLabels[entityId]?.trim() || t("widgetType.homeassistant-camera")}
         showTitle={showTitle}
         onRefresh={() => setTick((value) => value + 1)}
       />
@@ -1414,7 +1404,7 @@ export function HaCameraWidget({ config }: { config: Record<string, unknown> }) 
         // biome-ignore lint/performance/noImgElement: our own route serves the snapshot
         <img
           src={src}
-          alt={entityId}
+          alt={entityLabels[entityId]?.trim() || entityId}
           className="min-h-0 w-full flex-1 rounded-box border border-base-300 object-cover"
           onError={() => setFailedSource(src)}
         />

@@ -29,6 +29,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    # Resources: same ceilings as on the home server (peak ~200 MiB there).
+    mem_limit: 768m
+    mem_reservation: 384m
+    cpus: "0.50"
+    networks:
+      default:
+        ipv4_address: 172.28.0.2
 
   # Proxy to the Docker socket for the "Containers" widget.
   # In the panel settings, add a Docker connection with the base URL
@@ -49,3 +56,16 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # Resources: same ceilings as on the home server.
+    mem_limit: 64m
+    mem_reservation: 32m
+    cpus: "0.25"
+    networks:
+      default:
+        ipv4_address: 172.28.0.3
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

@@ -14,6 +14,13 @@ const envSchema = z.object({
   // Additional trusted origins for better-auth (comma-separated). BASE_URL is always trusted.
   TRUSTED_ORIGINS: z.string().default(""),
   TRUSTED_PROXIES: z.string().default(""),
+  AUTH_SMTP_URL: z
+    .string()
+    .url()
+    .regex(/^smtps?:\/\//)
+    .or(z.literal(""))
+    .optional(),
+  AUTH_SMTP_FROM: z.string().optional(),
   DATABASE_URL: z.string().default("file:./data/homehub.db"),
   DATA_DIR: optionalString,
   // Preserve the existing raw base64 key. Validation belongs to the crypto adapter.

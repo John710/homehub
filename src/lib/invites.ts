@@ -11,6 +11,7 @@ export interface InviteSummary {
   id: string;
   code: string;
   role: string;
+  email: string | null;
   expiresAt: string | null;
   usedAt: string | null;
   createdAt: string;
@@ -21,6 +22,7 @@ export function toInviteSummary(row: {
   id: string;
   code: string;
   role: string;
+  email: string | null;
   expiresAt: Date | null;
   usedAt: Date | null;
   createdAt: Date;
@@ -29,6 +31,7 @@ export function toInviteSummary(row: {
     id: row.id,
     code: row.code,
     role: row.role,
+    email: row.email,
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     usedAt: row.usedAt ? row.usedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),

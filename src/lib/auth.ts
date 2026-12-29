@@ -5,6 +5,20 @@ import { genericOAuth, twoFactor, username } from "better-auth/plugins";
 import { and, count, eq } from "drizzle-orm";
 import { db, dialect, schema } from "@/db";
 import { invite, user as userTable } from "@/db/schema";
+import {
+  ACCOUNT_LOGIN_MAX,
+  ACCOUNT_LOGIN_MIN,
+  hasAccountLoginCharacters,
+  isAccountLogin,
+  matchesInvitationEmail,
+  normalizeAccountEmail,
+} from "@/lib/account-login";
+import {
+  accountEmailOptions,
+  accountMailEnabled,
+  accountVerification,
+  sendAccountMail,
+} from "@/lib/account-mail";
 import { acquireDbLock } from "@/lib/db-lock";
 import { env } from "@/lib/env";
 import type { InviteCreation } from "@/lib/invite-lease";
@@ -50,22 +64,44 @@ const registrationGate: BetterAuthPlugin = {
       {
         matcher: (ctx) => ctx.path === "/sign-up/email",
         handler: createAuthMiddleware(async (ctx) => {
-          const body = (ctx.body ?? {}) as { email?: string; inviteCode?: string };
+          const body = (ctx.body ?? {}) as {
+            email?: unknown;
+            inviteCode?: unknown;
+            name?: unknown;
+            username?: unknown;
+          };
+          if (typeof body.name !== "string" || !body.name.trim()) {
+            throw APIError.from("BAD_REQUEST", {
+              code: "NAME_REQUIRED",
+              message: "Name is required",
+            });
+          }
+          if (typeof body.username !== "string" || !isAccountLogin(body.username)) {
+            throw APIError.from("BAD_REQUEST", {
+              code: "INVALID_USERNAME",
+              message: "Invalid username",
+            });
+          }
+          if (typeof body.email !== "string" || !normalizeAccountEmail(body.email)) {
+            throw APIError.from("BAD_REQUEST", { code: "INVALID_EMAIL", message: "Invalid email" });
+          }
           const [{ value: userCount }] = await db.select({ value: count() }).from(userTable);
           // The first user is created without an invite: this is the first-run setup
           // (there is no admin to issue an invite yet).
           if (userCount === 0) return;
-          const inv = await findUsableInvite(body.inviteCode ?? "");
+          const inv = await findUsableInvite(
+            typeof body.inviteCode === "string" ? body.inviteCode : "",
+          );
           if (!inv) {
             throw APIError.from("BAD_REQUEST", {
               code: "INVALID_INVITE_CODE",
               message: "Invalid invitation code",
             });
           }
-          if (!body.email) {
-            throw APIError.from("BAD_REQUEST", {
-              code: "EMAIL_REQUIRED",
-              message: "Email is required",
+          if (!matchesInvitationEmail(inv.email, body.email)) {
+            throw APIError.from("FORBIDDEN", {
+              code: "INVITATION_EMAIL_MISMATCH",
+              message: "This invitation was issued to a different email address",
             });
           }
           (ctx.context as InviteContext).homehubInviteCode = inv.code;
@@ -129,7 +165,15 @@ export const auth = betterAuth({
   trustedOrigins,
   secret: env.AUTH_SECRET,
   database: drizzleAdapter(db, { provider: dialect, usePlural: false }),
+  ...(accountMailEnabled ? { emailVerification: accountVerification } : {}),
   emailAndPassword: {
+    ...(accountMailEnabled
+      ? {
+          revokeSessionsOnPasswordReset: true,
+          sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) =>
+            sendAccountMail(user.email, url, "reset"),
+        }
+      : {}),
     minPasswordLength: NEW_PASSWORD_MIN,
     maxPasswordLength: NEW_PASSWORD_MAX,
     enabled: true,
@@ -152,6 +196,7 @@ export const auth = betterAuth({
     },
   },
   user: {
+    changeEmail: accountEmailOptions,
     additionalFields: {
       locale: { type: "string", required: false, input: false },
       bootstrapKey: { type: "string", required: false, input: false, returned: false },
@@ -165,6 +210,12 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (
+        ctx.path === "/change-email" &&
+        (typeof ctx.body?.newEmail !== "string" || !normalizeAccountEmail(ctx.body.newEmail))
+      ) {
+        throw APIError.from("BAD_REQUEST", { code: "INVALID_EMAIL", message: "Invalid email" });
+      }
       if (ctx.path === "/unlink-account" && typeof ctx.body?.accountId === "string") {
         const session = await getSessionFromCtx(ctx);
         if (session) {
@@ -238,6 +289,12 @@ export const auth = betterAuth({
             });
           }
           if (inv && context) {
+            if (!matchesInvitationEmail(inv.email, userRecord.email)) {
+              throw APIError.from("FORBIDDEN", {
+                code: "INVITATION_EMAIL_MISMATCH",
+                message: "This invitation was issued to a different email address",
+              });
+            }
             const claim = await inviteLease.reserve(inv.id);
             if (!claim)
               throw APIError.from("FORBIDDEN", {
@@ -275,7 +332,11 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    username(),
+    username({
+      minUsernameLength: ACCOUNT_LOGIN_MIN,
+      maxUsernameLength: ACCOUNT_LOGIN_MAX,
+      usernameValidator: hasAccountLoginCharacters,
+    }),
     registrationGate,
     // TOTP second factor for password sign-ins. The plugin challenges only
     // the credential sign-in endpoints, so OIDC sign-ins rely on the

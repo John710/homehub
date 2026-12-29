@@ -8,11 +8,26 @@ import {
   isHaControlDomain,
   isHaPickableDomain,
   isHaSensorDomain,
+  readHaEntityLabels,
 } from "@/lib/homeassistant";
 import type { ConnectionOption } from "./grid-board";
 
 const inputClass = "input w-full";
 const labelClass = "flex flex-col gap-1 text-sm";
+const entityLabelPrefix = "ha-entity-label:";
+
+export function readHaEntityLabelsFromForm(
+  form: HTMLFormElement,
+): Record<string, string> | undefined {
+  const values = [...new FormData(form)].filter(([name]) => name.startsWith(entityLabelPrefix));
+  if (values.length === 0) return undefined;
+  return Object.fromEntries(
+    values.flatMap(([name, value]) => {
+      const label = typeof value === "string" ? value.trim() : "";
+      return label ? [[name.slice(entityLabelPrefix.length), label]] : [];
+    }),
+  );
+}
 
 /** One Home Assistant entity, as the picker lists it. */
 export interface HaListItem {
@@ -186,7 +201,10 @@ function HaSingleFields({
         <select
           className={inputClass}
           value={form.entity}
-          onChange={(e) => set("entity", e.target.value)}
+          onChange={(e) => {
+            set("entity", e.target.value);
+            set("entityLabels", "");
+          }}
         >
           <option value="">{t("field.entity")}</option>
           {offered.map((entity) => (
@@ -202,6 +220,12 @@ function HaSingleFields({
         <p className="text-base-content/60 text-xs">{t("homeassistant.none")}</p>
       )}
 
+      <HaEntityLabelFields
+        key={form.connectionId}
+        selected={form.entity ? [form.entity] : []}
+        available={available}
+        labels={readHaEntityLabels(JSON.parse(form.entityLabels || "{}"))}
+      />
       {resources && <HaResourcesField form={form} set={set} />}
       <HaTitleFields form={form} set={set} />
     </div>
@@ -244,7 +268,11 @@ function HaMultiFields({
           key={form.connectionId}
           connectionId={form.connectionId}
           selected={selected}
-          onChange={(ids) => set("entities", ids.join(","))}
+          onChange={(ids, labels) => {
+            set("entities", ids.join(","));
+            set("entityLabels", JSON.stringify(labels));
+          }}
+          labels={readHaEntityLabels(JSON.parse(form.entityLabels || "{}"))}
           filter={filter}
         />
       )}
@@ -258,31 +286,46 @@ export function HaEntityChecklist({
   selected,
   onChange,
   filter,
+  labels,
   limit = Number.POSITIVE_INFINITY,
 }: {
   connectionId: string;
   selected: string[];
-  onChange: (selected: string[]) => void;
+  onChange: (selected: string[], labels: Record<string, string>) => void;
   filter: (entity: HaListItem) => boolean;
   limit?: number;
+  labels: Record<string, string>;
 }) {
   const t = useTranslations();
   const { available, loading, error } = useHaCatalogue(connectionId);
   const [query, setQuery] = useState("");
 
   function toggle(entityId: string) {
-    if (selected.includes(entityId)) onChange(selected.filter((id) => id !== entityId));
-    else if (selected.length < limit) onChange([...selected, entityId]);
+    if (selected.includes(entityId)) {
+      const next = { ...labels };
+      delete next[entityId];
+      onChange(
+        selected.filter((id) => id !== entityId),
+        next,
+      );
+    } else if (selected.length < limit) {
+      onChange([...selected, entityId], labels);
+    }
   }
 
   const term = query.trim().toLowerCase();
   const offered = available.filter(filter);
-  const shown = term
+  const matching = term
     ? offered.filter(
         (entity) =>
           entity.name.toLowerCase().includes(term) || entity.entityId.toLowerCase().includes(term),
       )
     : offered;
+  const byId = new Map(matching.map((entity) => [entity.entityId, entity]));
+  const shown = [
+    ...selected.flatMap((id) => byId.get(id) ?? []),
+    ...matching.filter((entity) => !selected.includes(entity.entityId)),
+  ];
 
   return (
     <div className="flex flex-col gap-2">
@@ -320,7 +363,43 @@ export function HaEntityChecklist({
           <li className="px-1 py-1 text-base-content/60 text-xs">{t("homeassistant.none")}</li>
         )}
       </ul>
+      <HaEntityLabelFields selected={selected} available={available} labels={labels} />
     </div>
+  );
+}
+
+function HaEntityLabelFields({
+  selected,
+  available,
+  labels,
+}: {
+  selected: string[];
+  available: HaListItem[];
+  labels: Record<string, string>;
+}) {
+  const t = useTranslations("homeassistant");
+  if (selected.length === 0) return null;
+  const names = new Map(available.map((entity) => [entity.entityId, entity.name]));
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2 rounded-box border border-base-300 p-2">
+      <legend className="px-1 text-sm">{t("selectedDevices")}</legend>
+      {selected.map((id) => {
+        const name = names.get(id) ?? id;
+        return (
+          <label key={id} className={labelClass} title={id}>
+            <span className="truncate text-base-content/65 text-xs">{name}</span>
+            <input
+              className={inputClass}
+              aria-label={t("deviceLabel", { name })}
+              placeholder={name}
+              maxLength={120}
+              name={`${entityLabelPrefix}${id}`}
+              defaultValue={labels[id] ?? ""}
+            />
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }
 

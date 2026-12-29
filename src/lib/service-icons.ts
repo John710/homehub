@@ -7,6 +7,7 @@ import { guessIconRef } from "@/lib/selfhst";
 export const SERVICE_ICONS: Record<string, string> = {
   familee: "/icons/familee.svg",
   finapp: "/icons/finapp.svg",
+  fitapp: "/icons/fitapp.svg",
   homehub: "/icons/homehub.svg",
 };
 

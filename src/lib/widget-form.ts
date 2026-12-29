@@ -186,6 +186,7 @@ export function initialForm(
     case "homeassistant-switch":
     case "homeassistant-camera":
       return {
+        entityLabels: config.entityLabels ? JSON.stringify(config.entityLabels) : "",
         connectionId: get("connectionId"),
         entity: get("entity"),
         title: get("title"),
@@ -193,6 +194,7 @@ export function initialForm(
       };
     case "homeassistant-sensor":
       return {
+        entityLabels: config.entityLabels ? JSON.stringify(config.entityLabels) : "",
         connectionId: get("connectionId"),
         entity: get("entity"),
         resources: get("resources") || "numbers",
@@ -201,6 +203,7 @@ export function initialForm(
       };
     case "homeassistant-list":
       return {
+        entityLabels: config.entityLabels ? JSON.stringify(config.entityLabels) : "",
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
         resources: get("resources") || "numbers",
@@ -210,6 +213,7 @@ export function initialForm(
       };
     case "homeassistant-icons":
       return {
+        entityLabels: config.entityLabels ? JSON.stringify(config.entityLabels) : "",
         connectionId: get("connectionId"),
         entities: (Array.isArray(config.entities) ? config.entities : []).join(","),
         resources: get("resources") || "numbers",
@@ -238,6 +242,7 @@ export function initialForm(
     case "finapp-debts":
     case "finapp-upcoming":
     case "finapp-add":
+    case "fitapp":
       return {
         connectionId: get("connectionId"),
         title: get("title"),
@@ -524,6 +529,7 @@ export function buildConfig(
     case "homeassistant-switch":
     case "homeassistant-camera":
       return {
+        ...(form.entityLabels ? { entityLabels: parseFormJson(form.entityLabels) } : {}),
         connectionId: optional(form.connectionId),
         entity: optional(form.entity),
         title: optional(form.title),
@@ -531,6 +537,7 @@ export function buildConfig(
       };
     case "homeassistant-sensor":
       return {
+        ...(form.entityLabels ? { entityLabels: parseFormJson(form.entityLabels) } : {}),
         connectionId: optional(form.connectionId),
         entity: optional(form.entity),
         resources: form.resources || "numbers",
@@ -539,6 +546,7 @@ export function buildConfig(
       };
     case "homeassistant-list":
       return {
+        ...(form.entityLabels ? { entityLabels: parseFormJson(form.entityLabels) } : {}),
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         resources: form.resources || "numbers",
@@ -548,6 +556,7 @@ export function buildConfig(
       };
     case "homeassistant-icons":
       return {
+        ...(form.entityLabels ? { entityLabels: parseFormJson(form.entityLabels) } : {}),
         connectionId: optional(form.connectionId),
         entities: (form.entities ? form.entities.split(",") : []).filter(Boolean),
         resources: form.resources || "numbers",
@@ -590,6 +599,7 @@ export function buildConfig(
     case "finapp-debts":
     case "finapp-upcoming":
     case "finapp-add":
+    case "fitapp":
       return {
         connectionId: optional(form.connectionId),
         title: optional(form.title),

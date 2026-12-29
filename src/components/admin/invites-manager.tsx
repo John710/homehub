@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useConfirm } from "@/components/providers/confirm-provider";
+import { ACCOUNT_EMAIL_MAX } from "@/lib/account-login";
 import type { InviteSummary } from "@/lib/invites";
 
 const inputClass = "input w-full";
@@ -43,17 +44,20 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
+    const email = new FormData(form).get("email");
     setError(null);
     setPending(true);
     try {
       const res = await fetch("/api/invites", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ role, expiresInDays: Number(days) || 0 }),
+        body: JSON.stringify({ email, role, expiresInDays: Number(days) || 0 }),
       });
       if (!res.ok) throw new Error("request failed");
       const { invite } = (await res.json()) as { invite: InviteSummary };
       setInvites((prev) => [invite, ...prev]);
+      form.reset();
     } catch {
       setError(t("common.genericError"));
     } finally {
@@ -74,6 +78,16 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
         onSubmit={create}
         className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 bg-base-100 p-4"
       >
+        <label className={labelClass}>
+          <span className={labelTextClass}>{t("suiteAuth.email")}</span>
+          <input
+            name="email"
+            type="email"
+            className={inputClass}
+            maxLength={ACCOUNT_EMAIL_MAX}
+            required
+          />
+        </label>
         <label className={`${labelClass} max-w-48`}>
           <span className={labelTextClass}>{t("invites.role")}</span>
           <select className={selectClass} value={role} onChange={(e) => setRole(e.target.value)}>
@@ -108,6 +122,7 @@ export function InvitesManager({ initialInvites }: { initialInvites: InviteSumma
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <code className="truncate text-sm">{inviteLink(inv.code)}</code>
+                {inv.email && <span className="break-all text-sm">{inv.email}</span>}
                 <span className="flex items-center gap-2 text-base-content/60 text-xs">
                   {inv.role}
                   <span className={STATUS_BADGE[inv.status]}>{t(STATUS_LABELS[inv.status])}</span>

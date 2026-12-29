@@ -8,6 +8,23 @@
  * keys), so nothing else can be called whatever a widget config says.
  */
 
+import { z } from "zod";
+
+export const haEntityLabelsSchema = z
+  .record(
+    z
+      .string()
+      .regex(/^[a-z0-9_]+\.[a-z0-9_]+$/)
+      .max(255),
+    z.string().max(120),
+  )
+  .refine((labels) => Object.keys(labels).length <= 200);
+
+export function readHaEntityLabels(value: unknown): Record<string, string> {
+  const result = haEntityLabelsSchema.safeParse(value);
+  return result.success ? result.data : {};
+}
+
 /** Shown as a button that toggles: a press turns the entity on or off (the legacy "switch" behaviour). */
 export const HA_SWITCH_DOMAINS = ["switch", "light", "input_boolean", "fan"] as const;
 

@@ -15,14 +15,31 @@ export function authErrorMessage(
   switch (error.code) {
     case "INVALID_INVITE_CODE":
       return t("validation.invalidInviteCode");
+    case "INVITATION_EMAIL_MISMATCH":
+      return t("registration.invitationEmailMismatch");
     case "REGISTRATION_CLOSED":
       return t("validation.registrationClosed");
     case "EMAIL_REQUIRED":
       return t("validation.emailRequired");
+    case "NAME_REQUIRED":
+      return t("validation.nameRequired");
+    case "INVALID_EMAIL":
+      return t("registration.invalidEmail");
+    case "PASSWORD_TOO_SHORT":
+      return t("validation.passwordTooShort");
+    case "PASSWORD_TOO_LONG":
+      return t("validation.passwordTooLong");
+    case "INVALID_USERNAME":
+    case "USERNAME_TOO_SHORT":
+    case "USERNAME_TOO_LONG":
+      return t("registration.invalidLogin");
+    case "USERNAME_IS_ALREADY_TAKEN":
+      return t("registration.loginTaken");
     case "INVALID_EMAIL_OR_PASSWORD":
       return t("validation.invalidCredentials");
     case "USER_ALREADY_EXISTS":
-      return t("validation.userExists");
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return t("registration.emailTaken");
     default:
       return error.message || t("common.genericError");
   }

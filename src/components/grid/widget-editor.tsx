@@ -39,6 +39,7 @@ import {
   HaListFields,
   HaSensorFields,
   HaSwitchFields,
+  readHaEntityLabelsFromForm,
 } from "./homeassistant-fields";
 
 import { ClockFields, WeatherFields } from "./location-fields";
@@ -96,6 +97,19 @@ export function WidgetEditor({
     setPending(true);
     try {
       const config = buildConfig(effectiveType, form);
+      if (effectiveType === "container" || effectiveType.startsWith("homeassistant-")) {
+        const labels = readHaEntityLabelsFromForm(event.currentTarget);
+        if (labels !== undefined) {
+          if (effectiveType === "container") {
+            const service = containerServiceSchema.safeParse(config.service);
+            if (service.success && service.data.provider === "homeassistant") {
+              config.service = { ...service.data, entityLabels: labels };
+            }
+          } else {
+            config.entityLabels = labels;
+          }
+        }
+      }
       const res = widget
         ? await fetch(`/api/widgets/${widget.id}`, {
             method: "PATCH",
@@ -1196,6 +1210,10 @@ function Fields({
     case "finapp-upcoming":
     case "finapp-add":
       return <FinappBlockFields form={form} set={set} connections={connections} />;
+    case "fitapp":
+      return (
+        <FinappBlockFields form={form} set={set} connections={connections} provider="fitapp" />
+      );
     default:
       return null;
   }
@@ -1754,13 +1772,15 @@ function FinappBlockFields({
   form,
   set,
   connections,
+  provider = "finapp",
 }: {
   form: Record<string, string>;
   set: (key: string, value: string) => void;
   connections: ConnectionOption[];
+  provider?: "finapp" | "fitapp";
 }) {
   const t = useTranslations();
-  const finappConnections = connections.filter((c) => c.providerId === "finapp");
+  const providerConnections = connections.filter((c) => c.providerId === provider);
 
   return (
     <div className="flex flex-col gap-3">
@@ -1772,15 +1792,15 @@ function FinappBlockFields({
           onChange={(e) => set("connectionId", e.target.value)}
         >
           <option value="">{t("field.connectionNone")}</option>
-          {finappConnections.map((c) => (
+          {providerConnections.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name ? `${c.name} — ${c.baseUrl}` : c.baseUrl}
             </option>
           ))}
         </select>
       </label>
-      {finappConnections.length === 0 && (
-        <p className="text-base-content/60 text-xs">{t("finapp.noConnection")}</p>
+      {providerConnections.length === 0 && (
+        <p className="text-base-content/60 text-xs">{t(`${provider}.noConnection`)}</p>
       )}
 
       <label className={labelClass}>
@@ -2154,9 +2174,10 @@ function ContainerFields({
                 key={currentService.connectionId}
                 connectionId={currentService.connectionId}
                 selected={currentService.entityIds}
-                onChange={(entityIds) =>
-                  set("service", JSON.stringify({ ...currentService, entityIds }))
+                onChange={(entityIds, entityLabels) =>
+                  set("service", JSON.stringify({ ...currentService, entityIds, entityLabels }))
                 }
+                labels={currentService.entityLabels ?? {}}
                 filter={(entity) => isHaPickableDomain(entity.domain)}
                 limit={CONTAINER_SERVICE_LIMIT}
               />

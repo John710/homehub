@@ -21,7 +21,13 @@ import {
 } from "./runtime-env.mjs";
 import { startApplication } from "./runtime-start.mjs";
 
-loadSecretFiles(["DATABASE_URL", "AUTH_SECRET", "APP_ENCRYPTION_KEY", "OIDC_CLIENT_SECRET"]);
+loadSecretFiles([
+  "AUTH_SMTP_URL",
+  "DATABASE_URL",
+  "AUTH_SECRET",
+  "APP_ENCRYPTION_KEY",
+  "OIDC_CLIENT_SECRET",
+]);
 
 // Validate before generating secrets, migrating a database or starting Next's standalone server.
 process.env.PORT = String(parsePositiveInteger(process.env.PORT, 3000, "PORT", 65535));

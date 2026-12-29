@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { AgentDiagnostic } from "@/components/connections/agent-diagnostic";
 import { GeoDatabaseField } from "@/components/connections/geo-database-field";
 import { HostIcon } from "@/components/host-icon";
 import { ImageField } from "@/components/image-field";
@@ -704,6 +705,9 @@ export function ConnectionsManager({
                 </div>
               </div>
               <div className="flex gap-1">
+                {c.providerId === AGENT_PROVIDER_ID && (
+                  <AgentDiagnostic key={c.id + c.baseUrl} id={c.id} />
+                )}
                 <button
                   type="button"
                   className={ghostButtonClass}

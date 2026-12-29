@@ -25,7 +25,7 @@ export default async function InvitePage({ params }: { params: Promise<Params> }
     return <Notice title={t("invite.title")} message={t("invite.expired")} />;
   }
 
-  return <InviteForm code={code} />;
+  return <InviteForm code={code} email={row.email} />;
 }
 
 function Notice({ title, message }: { title: string; message: string }) {

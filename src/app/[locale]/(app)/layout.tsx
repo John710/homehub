@@ -1,11 +1,14 @@
+import { headers } from "next/headers";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/layout/app-header";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteFrame } from "@/components/layout/site-frame";
 import { localeNames } from "@/i18n/locale-names";
 import { redirect } from "@/i18n/navigation";
 import { listPages } from "@/lib/page-service";
+import { safeNextPath } from "@/lib/safe-next";
 import { getCurrentUser } from "@/lib/session";
 import { shellLabels } from "@/lib/shell-types";
 
@@ -25,7 +28,8 @@ export default async function AppLayout({
 
   const user = await getCurrentUser();
   if (!user) {
-    redirect({ href: "/sign-in", locale });
+    const next = safeNextPath((await headers()).get("x-homehub-return-path"));
+    redirect({ href: `/sign-in?next=${encodeURIComponent(next)}`, locale });
     return null;
   }
 
@@ -42,6 +46,7 @@ export default async function AppLayout({
       skipLabel={t("suiteAuth.skipToContent")}
     >
       {children}
+      <MobileNav key={user.id} userId={user.id} pages={pages} />
     </SiteFrame>
   );
 }

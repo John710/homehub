@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { AdguardStats } from "@/lib/adguard";
 import {
   CONTAINER_SERVICE_FIELDS,
@@ -18,7 +18,9 @@ import type { TraefikState } from "@/lib/traefik";
 import { useServiceData } from "@/lib/use-service-data";
 import type { ZerobyteBackup, ZerobyteRepository } from "@/lib/zerobyte";
 import {
+  callHaService,
   DomainIcon,
+  haPressService,
   isOnState,
   isUnavailable,
   useHaEntities,
@@ -29,6 +31,8 @@ type Cell = {
   label: string;
   value: string;
   icon?: ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
 };
 
 function SummaryRow({ cells, error }: { cells: Cell[]; error: string | null }) {
@@ -41,16 +45,25 @@ function SummaryRow({ cells, error }: { cells: Cell[]; error: string | null }) {
       className="grid min-w-0 shrink-0 gap-1"
       style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}
     >
-      {cells.map(({ key, label, value, icon }) => (
+      {cells.map(({ key, label, value, icon, onPress, disabled }) => (
         <div
           key={key}
-          className="min-w-0 rounded-field bg-base-200/65 px-1.5 py-1 text-center"
+          className="relative min-w-0 rounded-field bg-base-200/65 px-1.5 py-1 text-center"
           title={`${label}: ${value}${error ? ` · ${t("common.staleData")}` : ""}`}
         >
           <dt className="truncate text-base-content/70 text-[10px]">{label}</dt>
           <dd className="flex items-center justify-center gap-1 font-semibold text-xs tabular-nums">
             {icon}
             <span className="min-w-0 truncate">{value}</span>
+            {onPress && (
+              <button
+                type="button"
+                className="widget-no-drag absolute inset-0 rounded-field enabled:cursor-pointer enabled:hover:bg-base-content/10 focus-visible:outline focus-visible:outline-primary"
+                aria-label={`${label}: ${value}`}
+                disabled={disabled}
+                onClick={onPress}
+              />
+            )}
           </dd>
         </div>
       ))}
@@ -61,14 +74,36 @@ function SummaryRow({ cells, error }: { cells: Cell[]; error: string | null }) {
 function HomeAssistantSummary({
   connectionId,
   entityIds,
+  entityLabels,
 }: Extract<ContainerService, { provider: "homeassistant" }>) {
   const t = useTranslations("homeassistant");
   const ids = entityIds.slice(0, CONTAINER_SERVICE_LIMIT);
-  const { entities, error } = useHaEntities(connectionId, ids.join(","));
+  const { entities, error, load } = useHaEntities(connectionId, ids.join(","), entityLabels);
+  const tCommon = useTranslations("common");
+  const inFlight = useRef(new Set<string>());
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function press(id: string, service: string) {
+    if (inFlight.current.has(id)) return;
+    inFlight.current.add(id);
+    setPending(new Set(inFlight.current));
+    setActionError(null);
+    try {
+      await callHaService(connectionId, id, service);
+      await load();
+    } catch (reason) {
+      setActionError(reason instanceof Error ? reason.message : tCommon("genericError"));
+    } finally {
+      inFlight.current.delete(id);
+      setPending(new Set(inFlight.current));
+    }
+  }
   const byId = new Map(entities.map((entity) => [entity.entityId, entity]));
   const cells = ids.map((key) => {
     const entity = byId.get(key);
-    if (!entity) return { key, label: key, value: "—" };
+    if (!entity) return { key, label: entityLabels?.[key]?.trim() || key, value: "—" };
+    const service = haPressService(entity);
     const state = entity.state;
     const value = isUnavailable(entity)
       ? t("unavailable")
@@ -78,6 +113,8 @@ function HomeAssistantSummary({
     return {
       key,
       label: entity.name,
+      onPress: service ? () => void press(key, service) : undefined,
+      disabled: Boolean(error) || isUnavailable(entity) || pending.has(key),
       value,
       icon: (
         <DomainIcon
@@ -87,7 +124,16 @@ function HomeAssistantSummary({
       ),
     };
   });
-  return <SummaryRow cells={cells} error={error} />;
+  return (
+    <>
+      <SummaryRow cells={cells} error={error} />
+      {actionError && (
+        <p role="alert" className="text-error text-xs">
+          {actionError}
+        </p>
+      )}
+    </>
+  );
 }
 
 interface MetricData {
@@ -211,7 +257,7 @@ function MetricsSummary({
 
 export function ContainerServiceRow({ service }: { service: ContainerService }) {
   return service.provider === "homeassistant" ? (
-    <HomeAssistantSummary {...service} />
+    <HomeAssistantSummary key={service.connectionId} {...service} />
   ) : (
     <MetricsSummary {...service} />
   );

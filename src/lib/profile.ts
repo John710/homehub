@@ -15,7 +15,7 @@ export const profileApi = createProfileApi({
   locales,
   avatar: avatars,
   origin: rejectUntrustedMutation,
-  usernameRequired: false,
+  hasPassword: hasPasswordCredential,
   async actor(request) {
     const session = await auth.api.getSession({ headers: request.headers });
     return session ? session.user.id : null;

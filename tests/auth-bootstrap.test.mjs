@@ -63,9 +63,14 @@ await it("bootstrap permits one administrator under a concurrent COUNT schedule"
   timeout: 30_000,
 }, async () => {
   const outcomes = await Promise.all(
-    ["bootstrap-one@example.com", "bootstrap-two@example.com"].map((email) =>
+    ["bootstrap-one@example.com", "bootstrap-two@example.com"].map((email, index) =>
       auth.api.signUpEmail({
-        body: { email, password: "bootstrap-password-123", name: "Bootstrap" },
+        body: {
+          email,
+          username: `bootstrap_${index}`,
+          password: "bootstrap-password-123",
+          name: "Bootstrap",
+        },
         asResponse: true,
       }),
     ),
