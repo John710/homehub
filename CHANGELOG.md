@@ -1,9 +1,11 @@
 # Changelog
 
-All notable changes to the project. Format — [Keep a Changelog](https://keepachangelog.com/),
-versions — [Semantic Versioning](https://semver.org/).
+All notable changes to the project. Format вЂ” [Keep a Changelog](https://keepachangelog.com/),
+versions вЂ” [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+- Ship only the standalone runtime, required migrations and startup scripts in the container image.
 
 ## [0.8.0] - 2026-12-29
 
@@ -158,7 +160,7 @@ versions — [Semantic Versioning](https://semver.org/).
 - Stage only SQLite's active native binding, without its sources or foreign prebuilds.
 - Expand integration/editor regression coverage and consolidate obsolete incident test scaffolding.
 
-## [0.6.15] — 2026-12-12
+## [0.6.15] вЂ” 2026-12-12
 
 ### Fixed
 
@@ -193,7 +195,7 @@ versions — [Semantic Versioning](https://semver.org/).
 - Forward shutdown signals from the container entrypoint; enable Compose init, a shutdown grace period and no-new-privileges.
 - Exclude server-only Compose, local tooling and TypeScript build metadata from the Docker context; test the Go sender in CI and track its dependencies with Dependabot.
 
-## [0.6.14] — 2026-12-12
+## [0.6.14] вЂ” 2026-12-12
 
 - **Profile notifications and active sessions, as in FinApp**: the push card now follows
   FinApp's state machine (unsupported / subscribed with test+disable / no keys hint /
@@ -225,7 +227,7 @@ versions — [Semantic Versioning](https://semver.org/).
   (version, quorum, online nodes), RRD history charts for a node or guest,
   replication jobs, HA resources and groups, and one node's network interfaces.
 - **Proxmox token ID field in the connection form**: one field takes the token owner
-  (`root@pam!homehub`) beside the bare secret, and the full `PVEAPIToken=…` header is
+  (`root@pam!homehub`) beside the bare secret, and the full `PVEAPIToken=вЂ¦` header is
   assembled from them (the notification watcher uses the same assembly).
 - **Proxmox token shorthand tolerated**: a secret pasted as `user@realm!id=secret` (the
   value Proxmox shows, without the `PVEAPIToken=` prefix) now gets the prefix added by
@@ -235,7 +237,7 @@ versions — [Semantic Versioning](https://semver.org/).
   sent/received rates, period average and cumulative totals, plus a connections chart
   with TCP/UDP counts), and one OpenWrt card opening into the router widget and Forkop.
 - **Forkop widget for OpenWrt**: a second widget beside the router one, over sing-box's
-  Clash API — it shows the selector group's current connection type and its measured
+  Clash API вЂ” it shows the selector group's current connection type and its measured
   delay, lists every protocol with its delay, and switches the group on click (with a
   confirmation).
 - **Markdown toolbar in the note editor**: undo/redo, bold/italic/underline/strike,
@@ -245,38 +247,38 @@ versions — [Semantic Versioning](https://semver.org/).
   lists and images).
 - **OpenWrt over self-signed HTTPS**: connections can now opt into skipping certificate
   verification (a checkbox in the connection form, for the router and similar panels),
-  and the ubus login uses the zero session rpcd expects instead of null — the router
+  and the ubus login uses the zero session rpcd expects instead of null вЂ” the router
   widget and the new-device watcher work against a stock self-signed LuCI.
 - **Immich moved to infrastructure connections**: like Proxmox and OpenWrt, Immich now
-  lives among the infra providers in Settings → Connections instead of the integration
+  lives among the infra providers in Settings в†’ Connections instead of the integration
   packs (an Immich connection created as a pack keeps working and can be recreated as
   infra).
 - **Profile and notifications styled as in FinApp's settings**: the profile page is now
   sections stacked like FinApp's settings (serif section headings, no outer card), the
   notifications area is split into the same three bordered cards (push, VAPID keys,
   shoutrrr) with the test buttons living in their cards, and the per-source switch groups
-  start collapsed — all of them except account security.
+  start collapsed вЂ” all of them except account security.
 
-## [0.6.13] — 2026-12-11
+## [0.6.13] вЂ” 2026-12-11
 
 - **Proxmox, OpenWrt, 3x-ui and Immich widgets**: proxmox shows cluster nodes with their
   guests, openwrt the router's board line and DHCP leases, 3x-ui the panel snapshot (Xray,
   CPU/memory/disk) over its inbounds, and immich rotates one photo at a time from a chosen
   album or person (the rotation interval is a widget setting). Home Assistant "entity
   unavailable" notifications now ring only for entities actually placed on pages as
-  widgets — a profile switch ("from all HA entities") restores the old all-entities depth.
+  widgets вЂ” a profile switch ("from all HA entities") restores the old all-entities depth.
 - **Push hint in the profile**: when the VAPID keys exist but this browser has no push
   subscription yet, the profile now says so under the buttons instead of letting a test
   push silently reach nobody.
 - **Shoutrrr provider picker and test, as in FinApp**: the profile's shoutrrr field gained
   the provider dropdown (the placeholder shows the picked service's address shape, a docs
-  link rides along, and an address that does not match the provider — above all a bare
-  token without a scheme, which shoutrrr silently cannot route — is refused instead of
+  link rides along, and an address that does not match the provider вЂ” above all a bare
+  token without a scheme, which shoutrrr silently cannot route вЂ” is refused instead of
   stored). A test button now sends a shoutrrr message on demand, and generic webhooks carry
   a `message` field so Gotify's `/message` endpoint accepts them. The VAPID generate dialog
   also stopped saying "regenerate" on the first generation.
 
-## [0.6.12] — 2026-12-11
+## [0.6.12] вЂ” 2026-12-11
 
 - **Every notification source, with per-source switches**: the watchers now also ring on a
   container that stopped, a status check recovering or turning slow, a certificate expiring
@@ -296,24 +298,24 @@ versions — [Semantic Versioning](https://semver.org/).
   all three channels; test push and test bell buttons live in the profile too.
 - **Real notifications, as in FinApp**: a notifications table (message keys + params, so the
   bell speaks the reader's language), `notifyUser` with unread-duplicate suppression, and a
-  working header bell — unread badge polled every minute, list on open, mark-read on open with
+  working header bell вЂ” unread badge polled every minute, list on open, mark-read on open with
   a deep link to the subject, and read-all. The first sources: a container image gaining an
   update in the registry, and a status check going down.
 
-## [0.6.11] — 2026-12-11
+## [0.6.11] вЂ” 2026-12-11
 
 - **System charts fit the card**: the full-width graphs stay one per row, but tighter spacing
   between them (and a slightly shorter chart line) lets a host's graphs fit a standard card
   instead of scrolling, with load/uptime pinned to the bottom.
 
-- **Real panel search**: Ctrl+K now searches everything — pages, links inside link widgets,
+- **Real panel search**: Ctrl+K now searches everything вЂ” pages, links inside link widgets,
   widgets by caption/text/names/entities, connections, live Home Assistant entities by friendly
-  name and FinApp transactions by note — grouped with icons and highlighted matches; widget
+  name and FinApp transactions by note вЂ” grouped with icons and highlighted matches; widget
   results deep-link to the card (it scrolls into view and rings for a moment), recent picks
   are offered when the query is empty, and the palette gained actions (add a widget, toggle
   theme, new page).
 
-## [0.6.10] — 2026-12-11
+## [0.6.10] вЂ” 2026-12-11
 
 - **Live container logs**: with Follow on, the logs viewer now streams a real tail
   (`follow=1` through a server-sent stream with incremental frame demultiplexing) instead of
@@ -326,9 +328,9 @@ versions — [Semantic Versioning](https://semver.org/).
   container-style tiles (the older icons arrangement draws the same way) under the name
   "Icons", and the widget editor gained a red circular close button in its top-right corner.
 - **Copy the pull command from the update dot**: the yellow update dot on a container tile (and
-  the update banner on the single card) now copies `docker pull <image>` — with the tag from
+  the update banner on the single card) now copies `docker pull <image>` вЂ” with the tag from
   the image as configured (a pinned version stays pinned, a bare name or `latest` pulls
-  `:latest`) — and turns into a green check so the copy is visible.
+  `:latest`) вЂ” and turns into a green check so the copy is visible.
 - **Per-link availability**: each link can override the widget-wide availability dot (show or
   hide it just for this link), and the list view of links now shows the host under the name.
 - **Clock caption and city**: with the caption off the city disappears too; with it on, the
@@ -337,7 +339,7 @@ versions — [Semantic Versioning](https://semver.org/).
 - **Container dot menu no longer clips**: in the tiles view the actions menu now opens in a
   portal fixed to the viewport, so it fits at the grid edges instead of needing a scroll.
 
-## [0.6.9] — 2026-12-11
+## [0.6.9] вЂ” 2026-12-11
 
 ### Fixed
 
@@ -350,27 +352,27 @@ versions — [Semantic Versioning](https://semver.org/).
   width on the certificate, so check names stay readable; hovering a name shows the address
   and the days left on its certificate together.
 - **Refresh buttons reveal on hover**: the caption's manual-refresh button stays hidden until
-  the cursor is over the widget (keyboard focus still reveals it) — hovering anywhere on the
+  the cursor is over the widget (keyboard focus still reveals it) вЂ” hovering anywhere on the
   widget now reveals it, not only the caption line.
 - **Clock city search**: the clock settings gained a city search (in any language, answered in
   the panel's language) that sets the timezone and keeps the chosen city name on the widget
   instead of the English zone tail; hand-typed zones still derive their label as before.
-- **Clock dials**: the analog clock gained a choice of faces — minimal (the current hour as a
+- **Clock dials**: the analog clock gained a choice of faces вЂ” minimal (the current hour as a
   number), classic (full numerals and pointed hands), sport (bold bars with a seconds progress
-  ring) and a 24-hour military dial — with a smoothly sweeping second hand everywhere and
+  ring) and a 24-hour military dial вЂ” with a smoothly sweeping second hand everywhere and
   seconds shown small in the digital view.
 - **Links redesigned**: cards are now wide tiles with the mark in a tinted tile, the name and
   its host, and an arrow on hover; list rows and icon tiles share the same tinted mark, group
   subheadings show their link count, and an optional availability dot (checked like the status
-  widget) can be turned on per widget. The container logs viewer is drawn like Dozzle's — a
+  widget) can be turned on per widget. The container logs viewer is drawn like Dozzle's вЂ” a
   dark terminal panel with muted timestamps, level badges, kept ANSI colours, search, wrap
   and follow-tail, and download.
 
-## [0.6.8] — 2026-12-11
+## [0.6.8] вЂ” 2026-12-11
 
 ### Added
 
-- **Home Assistant, as separate widgets**: the one combined widget is split the finapp way — under
+- **Home Assistant, as separate widgets**: the one combined widget is split the finapp way вЂ” under
   one "Home Assistant" card in the picker: a control widget (one device with its domain's own
   controls: a light's brightness, a fan's percentage, a cover's buttons and position, a climate's
   target temperature and mode, a media player's transport and volume, a lock, a vacuum's commands,
@@ -389,16 +391,16 @@ versions — [Semantic Versioning](https://semver.org/).
   and the service mode shows the version a service reports; in both container arrangements the
   state dot opens the start/stop/restart menu with the logs viewer inside it; the system widget can
   stack several hosts and shows network throughput and CPU temperature where the host reports
-  them; the weather widget gained an hourly strip, a week of forecast and a °C/°F choice.
+  them; the weather widget gained an hourly strip, a week of forecast and a В°C/В°F choice.
 - **FinApp accounts as their own widget**, next to the other blocks.
 - **Home Assistant extras**: list and tiles can group devices by kind (power, climate, covers,
-  media, locks, scenes, sensors, …), tiles can show camera snapshots and sensor mini-charts, and
+  media, locks, scenes, sensors, вЂ¦), tiles can show camera snapshots and sensor mini-charts, and
   the control widget gained fan preset modes and climate fan modes.
 
 - **One caption everywhere**: links, note, checklist, clock, status, container, system and weather
   share the same small caption (mark plus the owner's label or the widget name) with the same
   "Show label" toggle the project widgets already had; data widgets also gained a manual-refresh
-  button in the caption and skeleton placeholders while loading instead of "Loading…" lines.
+  button in the caption and skeleton placeholders while loading instead of "LoadingвЂ¦" lines.
 - **Smarter starting sizes and auto-height**: widgets are added at a size that suits them (a
   camera and a list start bigger than a balance), and list-like widgets (links, Home Assistant
   list/tiles, checklist) fit their height to their content.
@@ -409,36 +411,36 @@ versions — [Semantic Versioning](https://semver.org/).
   and the submit button use the compact height now, so the whole form fits the default 3x2 card
   without scrolling.
 
-## [0.6.7] — 2026-12-11
+## [0.6.7] вЂ” 2026-12-11
 
 ### Added
 
 - **A caption toggle for the project widgets**: the finapp widgets (combined, each block and the
-  form), the familee widget and the Home Assistant widget share one caption now — the project's
-  mark plus the owner's caption, or the project name when no caption is set — and a "Show label"
+  form), the familee widget and the Home Assistant widget share one caption now вЂ” the project's
+  mark plus the owner's caption, or the project name when no caption is set вЂ” and a "Show label"
   checkbox in their settings turns it off entirely. The finapp caption itself is now the small
   uppercase line of the familee widget instead of the big tiled header.
 
-## [0.6.6] — 2026-12-11
+## [0.6.6] вЂ” 2026-12-11
 
 ### Added
 
 - **Grouped widget picker**: the "add widget" window now shows one FinApp card (with a chevron);
-  opening it shows the group's own window — the seven standalone finapp widgets — with a Back
+  opening it shows the group's own window вЂ” the seven standalone finapp widgets вЂ” with a Back
   button to the full list. Groups are declared in `WIDGET_GROUPS` (`src/lib/widgets.ts`), so the
   next project's widgets join the same way.
 
-## [0.6.5] — 2026-12-11
+## [0.6.5] вЂ” 2026-12-11
 
 ### Fixed
 
 - **Every widget string comes from the translations**: a full pass over all the widgets found no
-  hardcoded captions left, just two spots that now follow the panel language — the analog clock's
+  hardcoded captions left, just two spots that now follow the panel language вЂ” the analog clock's
   accessible name goes through the translations instead of a literal, and the status widget's
   check time is formatted in the panel locale instead of the browser's. The Russian and English
   message files stay in exact key parity (496 keys).
 
-## [0.6.4] — 2026-12-11
+## [0.6.4] вЂ” 2026-12-11
 
 ### Added
 
@@ -454,7 +456,7 @@ versions — [Semantic Versioning](https://semver.org/).
   above it and a leading icon, on a softly filled background at full height, instead of bare
   small inputs with placeholder-only labels.
 
-## [0.6.3] — 2026-12-11
+## [0.6.3] вЂ” 2026-12-11
 
 ### Changed
 
@@ -466,7 +468,7 @@ versions — [Semantic Versioning](https://semver.org/).
   segmented control and confirms a saved transaction in green. The settings, the data and the
   finapp API calls are unchanged, so existing widgets keep working as they are.
 
-## [0.6.2] — 2026-12-11
+## [0.6.2] вЂ” 2026-12-11
 
 ### Added
 
@@ -481,7 +483,7 @@ versions — [Semantic Versioning](https://semver.org/).
   credential endpoints. This adds the `two_factor` table and the
   `two_factor_enabled` user flag in all three database dialects.
 
-## [0.6.1] — 2026-12-11
+## [0.6.1] вЂ” 2026-12-11
 
 ### Fixed
 
@@ -493,23 +495,23 @@ versions — [Semantic Versioning](https://semver.org/).
   configuration fails fast instead of silently hiding the button, and a
   provider name falls back to `preferred_username`/given name/email when the
   `name` claim is missing. Most importantly, account creation is now gated in
-  the create-user hook — the first user (setup form or first OIDC sign-in)
+  the create-user hook вЂ” the first user (setup form or first OIDC sign-in)
   becomes the administrator, everyone else still needs an invitation, and an
   OIDC sign-in only ever enters an existing (invited) account, linked
   automatically when the provider marks the email verified. Register
   `<BASE_URL>/api/auth/callback/oidc` as the redirect URI at the provider.
 
-## [0.6.0] — 2026-12-11
+## [0.6.0] вЂ” 2026-12-11
 
 ### Changed
 
 - **The database is a choice, not a lock-in**: SQLite stays the default (zero-config), and
-  `postgres://…` or `mysql://…` in `DATABASE_URL` run the same app on PostgreSQL or MariaDB —
+  `postgres://вЂ¦` or `mysql://вЂ¦` in `DATABASE_URL` run the same app on PostgreSQL or MariaDB вЂ”
   schema copies and migration sets per dialect, chosen by the URL scheme.
 - **A standalone runtime image** (like Familee's): the published image drops from 350 MB to
   about 97 MB; the Postgres/MySQL drivers the migrator loads directly are staged explicitly.
 
-## [0.5.0] — 2026-12-11
+## [0.5.0] вЂ” 2026-12-11
 
 ### Changed
 
@@ -524,7 +526,7 @@ versions — [Semantic Versioning](https://semver.org/).
   Traefik on its own subdomain, like Familee and FinApp. The data directory, the database and the
   secrets are unchanged; the direct host port is gone.
 
-## [0.4.33] — 2026-12-11
+## [0.4.33] вЂ” 2026-12-11
 
 ### Changed
 
@@ -533,33 +535,33 @@ versions — [Semantic Versioning](https://semver.org/).
   (`John710/homebro`, image `ghcr.io/john710/homebro`). The provider id (`agent`), the token
   and the URLs already configured do not change.
 
-## [0.4.32] — 2026-12-11
+## [0.4.32] вЂ” 2026-12-11
 
 ### Changed
 
 - **Dependencies updated to the latest versions**, pinned exactly as always: lucide-react,
-  next-intl, daisyui, tailwind-merge and @types/node refreshed, and TypeScript goes 5.9 → 7.0
+  next-intl, daisyui, tailwind-merge and @types/node refreshed, and TypeScript goes 5.9 в†’ 7.0
   (the typecheck and the production build both pass on it).
 
-## [0.4.31] — 2026-12-11
+## [0.4.31] вЂ” 2026-12-11
 
 ### Changed
 
 - **Suite hygiene, aligned with familee and finapp**: a public `GET /api/health` liveness probe
-  and a matching compose healthcheck; ESLint (and its config) removed — Biome is the only linter,
+  and a matching compose healthcheck; ESLint (and its config) removed вЂ” Biome is the only linter,
   as in the other apps, and `format` now runs `biome check --write .` like `npm run format` there.
 
-## [0.4.30] — 2026-12-11
+## [0.4.30] вЂ” 2026-12-11
 
 ### Changed
 
 - **One localization standard for the household suite** (ADR 0005, as in familee): each
   `messages/<code>.json` now names its language under `locale.name`, and the switchers read the
-  names from the files through a server helper instead of a static map in code — adding a
+  names from the files through a server helper instead of a static map in code вЂ” adding a
   language is dropping in one translated file. The same standard was applied to finapp the
   same day.
 
-## [0.4.29] — 2026-12-11
+## [0.4.29] вЂ” 2026-12-11
 
 ### Changed
 
@@ -572,18 +574,18 @@ versions — [Semantic Versioning](https://semver.org/).
   error codes to translations. Internal log and validation messages are English, as the code
   comments are.
 
-## [0.4.28] — 2026-12-10
+## [0.4.28] вЂ” 2026-12-10
 
 ### Added
 
 - The **"Link" widget got a caption and a third arrangement**: the caption (with the link mark) sits
   above the buttons, as the familee widget draws its own, and the new "icons" view lays the buttons
-  out as square tiles in a grid — the shape the "Containers" widget uses for its services.
+  out as square tiles in a grid вЂ” the shape the "Containers" widget uses for its services.
 - The **Home Assistant widget got the "icons" mode**: the chosen entities as square tiles, the name
-  above and the state below ("on"/"off" for a switch — a tap toggles it, the reading for a sensor).
+  above and the state below ("on"/"off" for a switch вЂ” a tap toggles it, the reading for a sensor).
   Its caption is drawn with the Home Assistant mark on top of the card, in every mode.
 
-## [0.4.27] — 2026-12-10
+## [0.4.27] вЂ” 2026-12-10
 
 ### Changed
 
@@ -592,7 +594,7 @@ versions — [Semantic Versioning](https://semver.org/).
   (`Sparkline` gained an `overlay` mode).
 - **"Sign out" is red in the profile menu**, as in the other apps of the household.
 
-## [0.4.26] — 2026-12-10
+## [0.4.26] вЂ” 2026-12-10
 
 ### Changed
 
@@ -601,7 +603,7 @@ versions — [Semantic Versioning](https://semver.org/).
   sign, so all three services of the household are drawn in the same style. The icon is served
   locally, without asking selfh.st.
 
-## [0.4.25] — 2026-12-10
+## [0.4.25] вЂ” 2026-12-10
 
 ### Added
 
@@ -611,89 +613,89 @@ versions — [Semantic Versioning](https://semver.org/).
   no way out simply shows its version. The release helpers (`parseVersion`, `compareVersions`,
   `isNewer`, `versionFromRelease`) live in `src/lib/app-version.ts`, as in familee and finapp.
 
-## [0.4.24] — 2026-12-10
+## [0.4.24] вЂ” 2026-12-10
 
 ### Added
 
-- A **“FinApp” widget**: the blocks the owner chooses — the balance, the month's income and expense,
-  the top categories, the budgets, the debts and the upcoming payments — or a small form that adds a
+- A **вЂњFinAppвЂќ widget**: the blocks the owner chooses вЂ” the balance, the month's income and expense,
+  the top categories, the budgets, the debts and the upcoming payments вЂ” or a small form that adds a
   transaction. It is offered only when a finapp connection exists; the API token stays on the server.
 
-## [0.4.23] — 2026-12-10
+## [0.4.23] вЂ” 2026-12-10
 
 ### Added
 
-- The profile menu links to the project: “Star on GitHub” and “Have an issue?”.
+- The profile menu links to the project: вЂњStar on GitHubвЂќ and вЂњHave an issue?вЂќ.
 
-## [0.4.22] — 2026-12-10
+## [0.4.22] вЂ” 2026-12-10
 
 ### Added
 
-- “Weather” widget: two sizes — **large** (the reading, the details and the four-day forecast) and
+- вЂњWeatherвЂќ widget: two sizes вЂ” **large** (the reading, the details and the four-day forecast) and
   **small** (today only, for a normal card).
 
 ### Fixed
 
-- “Weather” widget: picking a city no longer clears the field — the chosen place stays visible.
-- “Home Assistant” widget: the chart averages the period into fixed buckets, so a sensor that
+- вЂњWeatherвЂќ widget: picking a city no longer clears the field вЂ” the chosen place stays visible.
+- вЂњHome AssistantвЂќ widget: the chart averages the period into fixed buckets, so a sensor that
   changes every second no longer draws a jagged line.
 
-## [0.4.21] — 2026-12-10
+## [0.4.21] вЂ” 2026-12-10
 
 ### Added
 
-- “Home Assistant” widget: two modes, as in the container widget — **one** entity shown large (a
+- вЂњHome AssistantвЂќ widget: two modes, as in the container widget вЂ” **one** entity shown large (a
   switch becomes a big button, a sensor a large reading) or **several** as a list. A single sensor
   can also be drawn as a **chart** of its history (taken from Home Assistant's own recorder).
 
-## [0.4.20] — 2026-12-10
+## [0.4.20] вЂ” 2026-12-10
 
 ### Added
 
-- A **“Weather” widget**: the current reading (temperature, what it feels like, wind, humidity,
+- A **вЂњWeatherвЂќ widget**: the current reading (temperature, what it feels like, wind, humidity,
   precipitation) with an icon for the weather, plus a four-day forecast.
 - Its source is chosen in the settings: **Open-Meteo** (a city search, no key needed) or a **Home
-  Assistant** `weather.*` entity — the choice appears only when Home Assistant is connected.
+  Assistant** `weather.*` entity вЂ” the choice appears only when Home Assistant is connected.
 
-## [0.4.19] — 2026-12-10
+## [0.4.19] вЂ” 2026-12-10
 
 ### Changed
 
-- The “Edit” button in the builder is an icon that unfolds its label on hover (or on keyboard focus).
+- The вЂњEditвЂќ button in the builder is an icon that unfolds its label on hover (or on keyboard focus).
 
-## [0.4.18] — 2026-12-10
+## [0.4.18] вЂ” 2026-12-10
 
 ### Added
 
-- “Home Assistant” widget: a switch-like device (light, switch, input_boolean, fan) shows a button
+- вЂњHome AssistantвЂќ widget: a switch-like device (light, switch, input_boolean, fan) shows a button
   that toggles it, and a sensor shows its reading with an icon for its kind (temperature, humidity,
-  battery, power, …).
+  battery, power, вЂ¦).
 
 ### Changed
 
-- “Home Assistant” widget: the picker offers only switches and sensors, so the hundreds of
+- вЂњHome AssistantвЂќ widget: the picker offers only switches and sensors, so the hundreds of
   automations, updates and scripts no longer drown the useful devices.
 
-## [0.4.17] — 2026-12-10
+## [0.4.17] вЂ” 2026-12-10
 
 ### Added
 
-- A **“Home Assistant” widget**: pick the connection, then any of its devices (with a search) — the
+- A **вЂњHome AssistantвЂќ widget**: pick the connection, then any of its devices (with a search) вЂ” the
   state of each is shown with a light and refreshed every ten seconds.
 
 ### Changed
 
-- **“Uptime”, “Infra” and “API” are one widget, “Status”,** with a mode: _checks_ (a list of addresses
+- **вЂњUptimeвЂќ, вЂњInfraвЂќ and вЂњAPIвЂќ are one widget, вЂњStatusвЂќ,** with a mode: _checks_ (a list of addresses
   with the availability bar), _service_ (one service through a connection, with a light) and
   _response_ (the raw answer of a request). Existing widgets are converted automatically
   (`0009_status_modes`).
-- The **“Birthdays” widget is gone**: it showed the same list as “Familee”, which stays. Existing
-  widgets become “Familee” ones (`0010_birthdays_to_familee`).
-- The **“Add widget” window is a grid of three cards per row**, each with a small schematic of the
-  widget. “Familee” and “Home Assistant” are offered only when a connection of theirs exists.
-- Widget names start with a capital letter everywhere (“Familee”).
+- The **вЂњBirthdaysвЂќ widget is gone**: it showed the same list as вЂњFamileeвЂќ, which stays. Existing
+  widgets become вЂњFamileeвЂќ ones (`0010_birthdays_to_familee`).
+- The **вЂњAdd widgetвЂќ window is a grid of three cards per row**, each with a small schematic of the
+  widget. вЂњFamileeвЂќ and вЂњHome AssistantвЂќ are offered only when a connection of theirs exists.
+- Widget names start with a capital letter everywhere (вЂњFamileeвЂќ).
 
-## [0.4.16] — 2026-12-10
+## [0.4.16] вЂ” 2026-12-10
 
 ### Changed
 
@@ -702,14 +704,14 @@ versions — [Semantic Versioning](https://semver.org/).
 - The pages appear in the top bar (the current one is highlighted), so switching a page takes one
   click.
 
-## [0.4.15] — 2026-12-10
+## [0.4.15] вЂ” 2026-12-10
 
 ### Added
 
-- The “System” widget shows which host it belongs to (the machine icon and the connection name), so
+- The вЂњSystemвЂќ widget shows which host it belongs to (the machine icon and the connection name), so
   several hosts on one dashboard are told apart at a glance.
 
-## [0.4.14] — 2026-12-10
+## [0.4.14] вЂ” 2026-12-10
 
 ### Build and release
 
@@ -718,21 +720,21 @@ versions — [Semantic Versioning](https://semver.org/).
   manifest list (`.github/workflows/docker.yml`), so the same tag installs on a server and on a
   Raspberry Pi.
 
-## [0.4.13] — 2026-12-10
+## [0.4.13] вЂ” 2026-12-10
 
 ### Added
 
 - The icon gallery shows a delete button on hover (the same red cross the dashboard widgets use);
   a used icon keeps its mark and cannot be removed.
 
-## [0.4.12] — 2026-12-10
+## [0.4.12] вЂ” 2026-12-10
 
 ### Added
 
-- **An icon library.** Wherever an icon is chosen (a link widget, a connection, a page, …) the
+- **An icon library.** Wherever an icon is chosen (a link widget, a connection, a page, вЂ¦) the
   already uploaded icons are offered in a gallery with a viewer, so the same icon is reused instead
   of being uploaded again.
-- **“Uploaded icons” in the settings:** each icon shows whether something uses it; a used icon is
+- **вЂњUploaded iconsвЂќ in the settings:** each icon shows whether something uses it; a used icon is
   marked and cannot be deleted (the server refuses it too).
 
 ### Changed
@@ -740,88 +742,88 @@ versions — [Semantic Versioning](https://semver.org/).
 - The agent connection's icon is an uploaded icon now (the machine type icon stays the default), not
   an inline image.
 
-## [0.4.11] — 2026-12-10
+## [0.4.11] вЂ” 2026-12-10
 
 ### Added
 
 - **Remote hosts through the HomeHub agent** (a separate project, `homehub-agent`; image
   `ghcr.io/john710/homehub-agent`): a tiny service for another host that reports its metrics and,
   optionally, its Docker API, behind a token.
-- **Remote hosts in the “System” widget:** choose “This host” or an agent connection in the widget
+- **Remote hosts in the вЂњSystemвЂќ widget:** choose вЂњThis hostвЂќ or an agent connection in the widget
   settings; every host keeps its own history (`0008_system_host_history`).
 - **Agent connections** in the settings: the machine type (server, Raspberry Pi, NAS, router,
   computer, laptop, other) with a built-in icon and an optional uploaded one.
-- The “Containers” widget, the image-update check and the container history accept an agent
+- The вЂњContainersвЂќ widget, the image-update check and the container history accept an agent
   connection, so a remote host's containers sit next to the local ones.
 
 ### Changed
 
-- “System” widget: the load and uptime cards are centered.
+- вЂњSystemвЂќ widget: the load and uptime cards are centered.
 
-## [0.4.10] — 2026-12-10
+## [0.4.10] вЂ” 2026-12-10
 
 ### Changed
 
-- “System” widget: the 5- and 15-minute load values are stacked next to the 1-minute value, so all
+- вЂњSystemвЂќ widget: the 5- and 15-minute load values are stacked next to the 1-minute value, so all
   three fit even in a narrow card.
 
-## [0.4.9] — 2026-12-10
+## [0.4.9] вЂ” 2026-12-10
 
 ### Added
 
-- “System” widget: the owner chooses which metrics to show (CPU, memory, disks, load, uptime) in the
+- вЂњSystemвЂќ widget: the owner chooses which metrics to show (CPU, memory, disks, load, uptime) in the
   widget settings.
-- “System” widget: every disk of the host, not only the root one. The compose file mounts the host
+- вЂњSystemвЂќ widget: every disk of the host, not only the root one. The compose file mounts the host
   root read-only (`/:/host:ro`); the widget reads the host's mount table and keeps a per-disk history
   (`0007_system_disk_history`).
 
 ### Changed
 
-- “System” widget: the load and uptime cards dropped their captions, so all three load values fit.
+- вЂњSystemвЂќ widget: the load and uptime cards dropped their captions, so all three load values fit.
 
-## [0.4.8] — 2026-12-10
+## [0.4.8] вЂ” 2026-12-10
 
 ### Changed
 
-- “System” widget: the chart cards keep the caption on top and let the chart span the whole
+- вЂњSystemвЂќ widget: the chart cards keep the caption on top and let the chart span the whole
   card, with a smaller chart height; the load and uptime cards are one-liners, with the
   5/15-minute load values to the right of the 1-minute value.
 
-## [0.4.7] — 2026-12-10
+## [0.4.7] вЂ” 2026-12-10
 
 ### Fixed
 
-- The “Birthdays”/“familee” widgets show an upstream error (for example HTTP 401 from an auth
-  proxy in front of the service) instead of a misleading “no birthdays”.
+- The вЂњBirthdaysвЂќ/вЂњfamileeвЂќ widgets show an upstream error (for example HTTP 401 from an auth
+  proxy in front of the service) instead of a misleading вЂњno birthdaysвЂќ.
 
 ### Changed
 
 - The analog clock in the 24-hour format shows the afternoon hours as 13..23 (colour by dial
   position: 12 red, 3/6/9 green).
 
-## [0.4.6] — 2026-12-10
+## [0.4.6] вЂ” 2026-12-10
 
 ### Changed
 
-- “System” widget: the load card is compact (1-minute value large, 5/15 minutes small) with a
+- вЂњSystemвЂќ widget: the load card is compact (1-minute value large, 5/15 minutes small) with a
   hint explaining load average; the charts are shorter.
 
-## [0.4.5] — 2026-12-10
+## [0.4.5] вЂ” 2026-12-10
 
 ### Changed
 
-- The “Birthdays” widget has a “days ahead” field (1..365) appended to the URL as `days=`; the
-  “familee” widget’s field allows up to 365 again.
+- The вЂњBirthdaysвЂќ widget has a вЂњdays aheadвЂќ field (1..365) appended to the URL as `days=`; the
+  вЂњfamileeвЂќ widgetвЂ™s field allows up to 365 again.
 
-## [0.4.4] — 2026-12-10
+## [0.4.4] вЂ” 2026-12-10
 
 ### Changed
 
-- “System” widget: load average and uptime are styled as cards; the charts mode uses full-width
+- вЂњSystemвЂќ widget: load average and uptime are styled as cards; the charts mode uses full-width
   horizontal chart cards stacked in a column.
 - Widget skeletons follow the grid gap (no more stuck-together areas).
 
-## [0.4.3] — 2026-12-10
+## [0.4.3] вЂ” 2026-12-10
 
 ### Changed
 
@@ -835,7 +837,7 @@ versions — [Semantic Versioning](https://semver.org/).
 - `/invite/<code>` page: an invitee opens the link, enters a name, e-mail and password, and is
   signed in. The Settings invite list now shows a copyable invite link.
 
-## [0.4.2] — 2026-12-10
+## [0.4.2] вЂ” 2026-12-10
 
 ### Changed
 
@@ -844,69 +846,69 @@ versions — [Semantic Versioning](https://semver.org/).
   first-run setup).
 - Widget skeletons are shown in the widget positions until the grid is ready (no top-left pile-up).
 
-## [0.4.1] — 2026-12-10
+## [0.4.1] вЂ” 2026-12-10
 
 ### Changed
 
 - Code comments and test descriptions are in English; the rule is recorded in CLAUDE.md.
 
-## [0.4.0] — 2026-12-10
+## [0.4.0] вЂ” 2026-12-10
 
 ### Added
 
-- “System” widget: a numbers/charts switch with saved history (`system_stat`, sampled by the
+- вЂњSystemвЂќ widget: a numbers/charts switch with saved history (`system_stat`, sampled by the
   scheduler).
 
-## [0.3.4] — 2026-12-10
+## [0.3.4] вЂ” 2026-12-10
 
 ### Fixed
 
 - Container charts scale strictly to the history: the maximum value is drawn at the top edge.
 
-## [0.3.3] — 2026-12-10
+## [0.3.3] вЂ” 2026-12-10
 
 ### Fixed
 
-- The “Edit” button sits in the middle of the footer band (lower).
-- Container charts scale to the data (steady load no longer looks like “no change”).
+- The вЂњEditвЂќ button sits in the middle of the footer band (lower).
+- Container charts scale to the data (steady load no longer looks like вЂњno changeвЂќ).
 
 ### Changed
 
-- The “days ahead” maximum of the “Birthdays”/“familee” widget is 365 (was 90).
+- The вЂњdays aheadвЂќ maximum of the вЂњBirthdaysвЂќ/вЂњfamileeвЂќ widget is 365 (was 90).
 
-## [0.3.2] — 2026-12-10
+## [0.3.2] вЂ” 2026-12-10
 
 ### Fixed
 
 - The container widget in charts mode: the cards are shorter, no scrollbar appears.
 
-## [0.3.1] — 2026-12-10
+## [0.3.1] вЂ” 2026-12-10
 
 ### Fixed
 
-- The “Edit” button is on the right, in the middle of the footer band (with “Add” above it).
+- The вЂњEditвЂќ button is on the right, in the middle of the footer band (with вЂњAddвЂќ above it).
 
-## [0.3.0] — 2026-12-10
+## [0.3.0] вЂ” 2026-12-10
 
 ### Added
 
-- “familee” widget: a container of familee data through a connection (API key), currently the
+- вЂњfamileeвЂќ widget: a container of familee data through a connection (API key), currently the
   birthdays.
 - Container widget: a numbers/charts switch; the usage history is kept in the database and sampled
   by the background scheduler.
 
-## [0.2.0] — 2026-12-10
+## [0.2.0] вЂ” 2026-12-10
 
 ### Added
 
-- “Containers” widget: Docker through a connection (`docker-socket-proxy` in compose), modes “one
-  container” (status, image, ports, CPU/RAM, start/stop/restart) and “icons” (a tile with status).
+- вЂњContainersвЂќ widget: Docker through a connection (`docker-socket-proxy` in compose), modes вЂњone
+  containerвЂќ (status, image, ports, CPU/RAM, start/stop/restart) and вЂњiconsвЂќ (a tile with status).
 - selfh.st/icons: index search, variants (default/light/dark), auto-match by image name and custom
   uploads.
-- “Uptime” widget (formerly status): a list of addresses with an availability bar; the whole check
+- вЂњUptimeвЂќ widget (formerly status): a list of addresses with an availability bar; the whole check
   history is kept in the database, plus a background scheduler.
-- “System” widget: host CPU load, memory, disk, load average and uptime.
-- “Birthdays” widget: reads an external JSON endpoint; offered only when a familee connection
+- вЂњSystemвЂќ widget: host CPU load, memory, disk, load average and uptime.
+- вЂњBirthdaysвЂќ widget: reads an external JSON endpoint; offered only when a familee connection
   exists.
 - HUD hint (a custom tooltip instead of `title`), a shared dropdown hook (`useDismissable`) and
   provider-based confirmations (`useConfirm`).
@@ -916,10 +918,10 @@ versions — [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Builder: the “Edit”/“Add” buttons moved to the bottom centre; the widget type is chosen in a
+- Builder: the вЂњEditвЂќ/вЂњAddвЂќ buttons moved to the bottom centre; the widget type is chosen in a
   separate window.
 
-## [0.1.0] — 2026-12-09
+## [0.1.0] вЂ” 2026-12-09
 
 ### Added
 
@@ -934,4 +936,4 @@ versions — [Semantic Versioning](https://semver.org/).
 - Server-side proxy guarded against SSRF.
 - Admin: invites and the registration mode; profile, search, notifications.
 - RU/EN localization (`messages/*.json`); a daisyUI design system (warm palette, Inter + Literata).
-- “Out of the box” start: auto-generated secrets, an optional `.env`, a configurable `HOST_PORT`.
+- вЂњOut of the boxвЂќ start: auto-generated secrets, an optional `.env`, a configurable `HOST_PORT`.
